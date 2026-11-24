@@ -12,8 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         ca-certificates \
         cmake \
+        git \
         libboost-dev \
-        libboost-json-dev \
         libboost-thread-dev \
         liblua5.4-dev \
         libnghttp2-dev \
@@ -21,6 +21,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libyaml-cpp-dev \
         pkg-config \
     && rm -rf /var/lib/apt/lists/*
+
+# Dannan, the stack's network layer, at the release CMakeLists.txt pins: library only.
+ARG DANNAN_TAG=0.12.1
+RUN git clone --quiet --depth 1 --branch "${DANNAN_TAG}" https://github.com/tomdionysus/dannan.git /dannan-src \
+    && cmake -S /dannan-src -B /dannan-build -DCMAKE_BUILD_TYPE=Release -DDANNAN_BUILD_TOOLS=OFF \
+    && cmake --build /dannan-build -j"$(nproc)" \
+    && cmake --install /dannan-build \
+    && rm -rf /dannan-src /dannan-build
 
 WORKDIR /src
 COPY CMakeLists.txt ./
@@ -47,13 +55,15 @@ FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
-        libboost-json1.83.0 \
         libboost-thread1.83.0 \
         liblua5.4-0 \
         libnghttp2-14 \
         libssl3 \
         libyaml-cpp0.8 \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /usr/local/lib/libdannan.so* /usr/local/lib/
+RUN ldconfig
 
 COPY --from=build /src/build/athenasip /usr/local/bin/athenasip
 

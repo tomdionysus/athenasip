@@ -1,15 +1,22 @@
 # AthenaSIP - Active Work
 
-Work happens on `develop`; `main` carries the last release, `0.13.0` (2026-11-20), tagged,
-released on GitHub and in the apt repository for amd64 and arm64. Every release from `0.5.0`
-on is tagged. Line numbers refer to the current tree; update them as files move.
+Work happens on `develop`; `main` carries the last release, `0.13.2` (2026-11-23), tagged and
+on node-b and node-c from its arm64 package. `0.13.0` is the last released on GitHub and in the
+apt repository for amd64 and arm64; `0.13.1` and `0.13.2` wait there for the maintainer. Every
+release from `0.5.0` on is tagged. Line numbers refer to the current tree; update them as files move.
 
-**Resume here (2026-11-23, evening).** `0.13.2` is tagged and on node-b and node-c from the arm64
+**Resume here (2026-11-24).** Since the entry below: the RESP client replaced `boost::redis`, the
+build moved to Debian 13's Boost 1.83 with Boost.MQTT5 vendored, and both are on `develop` with CI
+green (`COMPLETED.md`, 2026-11-23 to 2026-11-24). The stack moves to Boost 1.92.0 in Dannan 0.14.0
+(its item under Next). Part B is under way on `feature/dannan-pin`: Dannan pinned at
+`0.12.1`, the release Dagda 0.5.0 is built on.
+
+**Before that (2026-11-23, evening).** `0.13.2` is tagged and on node-b and node-c from the arm64
 package (GitHub release and apt staging wait for the maintainer). Stack part A is done but for
 `live.json`. Decided today (Decisions, 2026-11-23): in the stack, AthenaSIP uses Dagda and Dannan
 in-process for storage and messaging, and every existing backend stays. So node-c does not join
 node-b over cross-site Redis and MQTT: it waits, stopped, for the in-process drivers (Next, The
-third node). Nine commits on `develop` wait for the maintainer's word to push.
+third node).
 
 **Before that (2026-11-22, evening).** `0.13.0` is out (`COMPLETED.md`, Releases). On `develop`
 since: the leaks at exit are gone and LeakSanitizer is back on in `tools/ci.sh asan`; two of them
@@ -22,9 +29,10 @@ What is waiting on the maintainer is the first list below; read it before anythi
 
 The stack: AthenaSIP is one of the Cluster Stack's projects (Decisions, 2026-11-20), and
 `TODO/2026-11-20-stack-integration.md` is the plan for what it takes from Dannan, Dagda, Lir,
-Mimir and Lugh. Dannan `0.11.1` is the release to pin (2026-11-23: Dagda `0.4.0` needs `0.11.1` or
-later, and the in-process datastore and bus will use Dagda); the datastore and the bus wait on Dagda's
-leases (D5), register map with `walk_from` (D6) and log (D9).
+Mimir and Lugh. Dannan `0.12.1` is the release to pin (2026-11-24, from the coordinating session:
+Dagda `0.5.0`, with the register map (D6) and leases (D5) the in-process datastore needs, is built
+on Dannan 0.12, and Dagda's library is tied to its exact Dannan; 0.12.1 has packages for both
+architectures). The datastore and the bus wait on Dagda 0.5.0 and its log (D9).
 
 **Do not prefer nodes** (the maintainer, 2026-11-23, through the coordinating session): a job that
 needs cores takes whichever build machine has them free now, never a particular one for its warm
@@ -591,7 +599,7 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
 - [ ] `test/interop/live.json` still describes the old node-b (the carrier trunk, node-a's trunk
       to it): bring it to node-b as it is, or `verify.py` fails there.
 
-Then part B, on Dannan `0.11.1`: inter-node TLS and the CA from Dannan, and
+Then part B, on Dannan `0.12.1`: inter-node TLS and the CA from Dannan, and
 `dannan::config` with the stack's naming (the integration plan has both). Later, each gated in
 that document: Lugh sign-in; the in-process `dagda://` datastore and `dannan://` event system on
 one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved against Lir and the
@@ -636,7 +644,9 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] A client generated from the OpenAPI document in place of the hand-written one; every
       operation in `docs/api/openapi.yaml` carries an `operationId` for it.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard
-      rule), when Lugh tags `0.1.0` (integration plan, part C).
+      rule): Lugh is on Dannan 0.12.1 on its `develop` (`d567841`, 2026-11-24) and `lugh_client`
+      builds on it; its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
+      starts: AthenaSIP pins releases, not commits (integration plan, part C).
 
 ### Smaller, unblocked
 

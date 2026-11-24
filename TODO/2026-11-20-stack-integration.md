@@ -12,11 +12,11 @@ Louhi, Mimir, Kvasir, Macha, and AthenaSIP since 2026-11-20. Dagda's stack maste
 
 | Project | What it is | Version | For AthenaSIP today |
 |---|---|---|---|
-| Dannan | The substrate: membership, agreement (CASPaxos registers), hybrid clock, channels, identity and CA, a mutual-TLS listener, layered config | 0.11.1 (as of 2026-11-23) | Usable. ABI kept within a minor; pin the exact release. Its listener and its config stand alone, without a node in-process |
-| Dagda | The store: heads with an owner's merge, objects, claims, node-local spaces, leases | 0.4.0 (2026-11-23, on Dannan 0.11.1; arm64 packages `libdagda0.4.0`, `libdagda-dev`, `dagda-tools` in the apt repository, amd64 to follow) | Usable but 0.x, any minor may change a call. Missing what AthenaSIP needs: durable leases (D5), the register map (D6, in its gate), logs (D9), TTL, counters |
+| Dannan | The substrate: membership, agreement (CASPaxos registers), hybrid clock, channels, identity and CA, a mutual-TLS listener, layered config | 0.12.1 (2026-11-24; packages for amd64 and arm64) | Usable. ABI kept within a minor; pin the exact release. Its listener and its config stand alone, without a node in-process |
+| Dagda | The store: heads with an owner's merge, objects, claims, node-local spaces, leases | 0.4.0 (2026-11-23, on Dannan 0.11.1); 0.5.0 coming on Dannan 0.12, with D5 and D6 | Usable but 0.x, any minor may change a call. Missing what AthenaSIP needs: durable leases (D5), the register map (D6, in its gate), logs (D9), TTL, counters |
 | Lir | The MQTT broker | none; rewritten from scratch | Not usable. No retained messages, wills or QoS 1 until Dagda's D5, D6, D9 |
 | Mimir | Redis-protocol store | 0.1.0 untagged | Not usable. In memory only; multi-key writes refused until Dannan's atomic commit |
-| Lugh | Directory and sign-on (OIDC) | 0.1.0 coming (as of 2026-11-20) | Usable on one node. Its client library links Dannan |
+| Lugh | Directory and sign-on (OIDC) | 0.6.0 (on Dannan 0.11); `develop` on Dannan 0.12.1 (2026-11-24), 0.7.0 on asking | Usable on one node. Its client library links Dannan, so AthenaSIP takes it at 0.7.0 |
 | Kvasir | MySQL-protocol database | in development | Nothing AthenaSIP needs |
 | Louhi | Container orchestrator | 0.1.0 releasing | A way to deploy AthenaSIP later, not a dependency |
 | Macha | Media and file server | 0.95.1 pending | Nothing; shares node-b's HAProxy |
@@ -78,8 +78,15 @@ through the coordinating session.
   what mqtt5 takes from Beast's websocket). Dannan takes headers only, plus Boost.JSON with its
   HTTP core.
 
-Dannan's releases: pin `0.11.1` (2026-11-23, from the coordinating session: Dagda `0.4.0`, also
-tagged, needs it or later). `0.11.0` changed the ABI, so a pin moves to it in one step; `0.11.1` is
+Dannan's releases: pin `0.12.1` (2026-11-24, from the coordinating session, in place of the
+`0.11.1` pinned the day before: Dagda `0.5.0`, which the `dagda://` datastore needs, is built on
+Dannan 0.12, and Dagda's library is tied to its exact Dannan, so AthenaSIP moves once onto the
+pair). `0.12.0` changed the ABI; `0.12.1` is a patch on it and the first with arm64 packages.
+`0.12.0` adds `add_listener_settings` (a listener's address, port and TLS paths named alike in
+every program), `supervise::run_node_program` (a node binary's main, settings reader, signals and
+drain), keyed rate limits, the stored password (Argon2id, PHC strings) and a process runner; its
+adoption notes ask a node binary to take the helper and to replace its own rate limiter, password
+hashing and process runner. Read 2026-11-24, for part B. Before that, 2026-11-23: `0.11.0` changed the ABI, so a pin moves to it in one step; `0.11.1` is
 a patch on the same ABI. Read "Adopting 0.11.0" and the `0.11.1` entry of its `CHANGELOG.md` before
 pinning. What they mean for AthenaSIP, read 2026-11-23:
 
@@ -111,8 +118,6 @@ pinning. What they mean for AthenaSIP, read 2026-11-23:
 - `0.11.1` adds ordered channel delivery (`Delivery::ordered`), which a `dannan://` event system
   wants for one node's status reports.
 
-`0.12.0` brings the HTTP core and the credential helper; no date for it.
-
 
 ## The plan, in the order it can be worked
 
@@ -138,11 +143,11 @@ pinning. What they mean for AthenaSIP, read 2026-11-23:
 - **`mqtt://` takes a list of brokers** and reconnects to the next with backoff and jitter. Useful
   with any broker pair today, and what Lir asks of a client until its DNS name exists.
 
-### B. Dannan 0.11.1, tagged: open once Boost is settled
+### B. Dannan 0.12.1, tagged: under way
 
-Pin `GIT_TAG 0.11.1` or `find_package(dannan 0.11.1 CONFIG REQUIRED)`; read "Adopting 0.11.0" and
-the `0.11.1` entry of its `CHANGELOG.md` first (summarised above), settle the Boost.JSON overlap,
-and note in the pinning commit what of AthenaSIP's own it replaces.
+`find_package(dannan 0.12.1 CONFIG REQUIRED)`, Boost.JSON from libdannan alone, and Dannan built
+at the tag by `tools/ci.sh` with each step's compiler and sanitizer (`feature/dannan-pin`,
+2026-11-24). Note in the pinning commit what of AthenaSIP's own it replaces.
 
 **`cluster.*` is Dannan's** (the maintainer, 2026-11-22: it belongs to the node settings, and no
 hosted system uses it for its own listener). Dannan's `add_node_settings` adds, under `cluster.`:
@@ -187,7 +192,7 @@ goes to Dannan to check against `node_config()` when part B is drawn. Existing n
   `query(name, type)` interface so its tests stay. Dannan sends the shape before any code; ours
   was offered as a reference (RFC 5452 checks, negative caching, the fuzz target).
 
-### C. When Lugh tags 0.1.0
+### C. Lugh 0.7.0, on Dannan 0.12.1 (ask Lugh for the tag when this starts)
 
 - Lugh as a second identity source for the admin API, one code path for both: the six roles
   as scopes `athenasip:<role>`, verified offline by `lugh_client`'s `RelyingParty`; the console
@@ -203,7 +208,8 @@ goes to Dannan to check against `node_config()` when part B is drawn. Existing n
   log keyed by hybrid clock; counters merged by sum. What it needs is
   `TODO/2026-11-23-dagda-requirements.md`. The contract's version moves if its shape does.
 - **Available now (2026-11-23):** D6, the register map, is public on Dagda's `develop` (`00e0a9f`),
-  contract version 3 (1 and 2 still served), on Dannan 0.11.1, ahead of 0.5.0, which adds D5.
+  contract version 3 (1 and 2 still served), on Dannan 0.11.1, ahead of 0.5.0, which adds D5 and
+  moves to Dannan 0.12.
   `dagda::Context::registers()` offers `open`, `commit`, `get`, `get_register`, `list` and
   `changed`, each with a deadline and evidence; registers order by (hybrid clock stamp, node id);
   a register may carry an expiry (bindings, presence); a commit names each key's new version and a

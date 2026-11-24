@@ -4028,3 +4028,27 @@ Findings 43 and 44.
 - [x] **This machine's test build** no longer matters: every build and test run is on the build
       cluster, never on the maintainer's Mac (the maintainer, 2026-11-22). Its GoogleTest mismatch
       (headers from one install, library from another) was a reconfigure.
+
+## 2026-11-23 to 2026-11-24: Redis by hand, Debian's Boost
+
+- [x] **A RESP client by hand for `redis://`** (decided 2026-11-23): `src/datastores/resp.*`
+      (RESP2, bounded, RESP3 refused) and `src/datastores/resp_connection.*` (TCP or verified TLS,
+      `AUTH` and `SELECT` first, pipelining, a deadline per request, reconnect with backoff and
+      jitter); the driver's requests and its five scripts unchanged, `boost::redis` gone, each
+      connect logged through the node's logger. `RespTest` (11) and `RespConnectionTest` (9),
+      failing first against a stub. Suite with Redis and a broker on a build machine 1684 passed,
+      5 skipped; fuzz target 857282 runs in 61 s, nothing found; CI green on every job, ASan and
+      TSan included (run 45296826980, 4c5818e).
+- [x] **The build on Debian 13's Boost 1.83** (decided 2026-11-23): Boost.MQTT5 vendored in
+      `third_party/boost-mqtt5` from the 1.89.0 release (the maintainer chose vendoring over a
+      fetch, 2026-11-24); only `thread` and `json` linked; `tools/ci.sh deps` installs Debian's
+      packages; CI drops its Boost cache; the package Build-Depends on Debian's Boost and links
+      it shared; the image no longer builds Boost. Built from scratch on a build machine with
+      warnings as errors; suite there 1614 passed, 75 skipped (no Redis or broker on it); CI green
+      on every job with Redis and a broker (run 45304276662, 0529f5b).
+- Handoff: the stack moves to Boost 1.92.0 in Dannan 0.14.0 (mid-December), when the vendored
+  MQTT5 goes; Dannan says when the package is staged. Dannan 0.13.0 (about 2026-12-05) brings a
+  DNS client with NAPTR, onto which the SIP locator moves (integration plan, part B2). Dagda's
+  register map is public ahead of 0.5.0. Next in the plan: part B, linking libdannan on 1.83.
+  Waiting on the maintainer: the GitHub releases and apt staging of 0.13.1 and 0.13.2,
+  `live.json`'s subscribers, inverbeg's router forwards, `CODECOV_TOKEN`.

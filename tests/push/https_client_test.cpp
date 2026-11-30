@@ -45,6 +45,27 @@ plugins::Result<HttpsResponse> post(HttpsClient& client, const std::string& url,
 
 }  // namespace
 
+// A push service's RSA certificate is refused, though a trusted authority signed it, unless its host is a named
+// exception (servers/tls_policy.h); then that host alone is accepted.
+TEST(HttpsClientTest, AnRsaServerIsRefusedUnlessItsHostIsAnException) {
+  TestHttpsServer server([](const TestHttpsServer::Request&) { return TestHttpsServer::Reply{}; }, TestHttpsServer::rsa_cert_file(),
+                         TestHttpsServer::rsa_key_file());
+
+  HttpsClient strict(std::make_shared<MockLogger>(), trusting_snakeoil());
+  EXPECT_FALSE(post(strict, server.url("/")).ok);
+  EXPECT_TRUE(server.requests().empty());
+
+  auto options = trusting_snakeoil();
+  options.rsa.hosts = {"localhost"};
+  HttpsClient other_host(std::make_shared<MockLogger>(), options);
+  EXPECT_FALSE(post(other_host, server.url("/")).ok);
+
+  options.rsa.hosts = {"127.0.0.1"};
+  HttpsClient excepted(std::make_shared<MockLogger>(), options);
+  const auto accepted = post(excepted, server.url("/"));
+  EXPECT_TRUE(accepted.ok) << accepted.error;
+}
+
 TEST(HttpsClientTest, PostsTheRequestAndReturnsTheResponse) {
   TestHttpsServer server([](const TestHttpsServer::Request&) {
     TestHttpsServer::Reply reply;

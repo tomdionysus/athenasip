@@ -71,9 +71,14 @@ class TestHttpsServer {
   static std::string key_file() { return std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/snakeoil.key"; }
   static std::string ca_file() { return std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/ca/snakeca.crt"; }
 
-  explicit TestHttpsServer(Responder responder) : _responder(std::move(responder)), _ssl(boost::asio::ssl::context::tls_server), _acceptor(_io) {
-    _ssl.use_certificate_chain_file(cert_file());
-    _ssl.use_private_key_file(key_file(), boost::asio::ssl::context::pem);
+  // The RSA certificate the tests use to prove RSA is refused, signed by the same CA.
+  static std::string rsa_cert_file() { return std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/rsa-test.cer"; }
+  static std::string rsa_key_file() { return std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/rsa-test.key"; }
+
+  explicit TestHttpsServer(Responder responder, const std::string& cert = cert_file(), const std::string& key = key_file())
+      : _responder(std::move(responder)), _ssl(boost::asio::ssl::context::tls_server), _acceptor(_io) {
+    _ssl.use_certificate_chain_file(cert);
+    _ssl.use_private_key_file(key, boost::asio::ssl::context::pem);
 
     const boost::asio::ip::tcp::endpoint endpoint(boost::asio::ip::make_address("127.0.0.1"), 0);
     _acceptor.open(endpoint.protocol());

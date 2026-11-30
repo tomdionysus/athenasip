@@ -35,9 +35,10 @@ std::string ca_file() { return std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/ca/sn
 // client finished the handshake and sent anything after it, which a client that trusts it does at once.
 class TlsListener {
  public:
-  TlsListener() : _ssl(boost::asio::ssl::context::tls_server), _acceptor(_io) {
-    _ssl.use_certificate_chain_file(cert_file());
-    _ssl.use_private_key_file(key_file(), boost::asio::ssl::context::pem);
+  explicit TlsListener(const std::string& cert = cert_file(), const std::string& key = key_file())
+      : _ssl(boost::asio::ssl::context::tls_server), _acceptor(_io) {
+    _ssl.use_certificate_chain_file(cert);
+    _ssl.use_private_key_file(key, boost::asio::ssl::context::pem);
 
     const boost::asio::ip::tcp::endpoint endpoint(boost::asio::ip::make_address("127.0.0.1"), 0);
     _acceptor.open(endpoint.protocol());
@@ -115,6 +116,14 @@ TEST(RedisTlsTest, AServerSignedByTheConfiguredCaIsSpokenTo) {
   TlsListener listener;
   EXPECT_TRUE(reached(listener, "ca_file: " + ca_file()));
   EXPECT_TRUE(listener.handshaken());
+}
+
+// RSA is refused (servers/tls_policy.h): a Redis whose certificate is RSA is told nothing, though the configured CA
+// signed it. The server is the operator's, and its key the operator's choice.
+TEST(RedisTlsTest, AServerWithAnRsaCertificateIsToldNothing) {
+  TlsListener listener(std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/rsa-test.cer", std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/rsa-test.key");
+  EXPECT_FALSE(reached(listener, "ca_file: " + ca_file()));
+  EXPECT_FALSE(listener.handshaken());
 }
 
 // redis.ca_file is one of the driver's settings, so a misspelt key is named at startup.

@@ -23,6 +23,9 @@ struct Http2ClientOptions {
   std::string ca_file;
   // From the moment a request is made to the last byte of its response.
   std::chrono::milliseconds timeout{std::chrono::seconds(10)};
+  // The hosts whose RSA certificates are accepted: APNs, which serves nothing else. RSA is refused from every other
+  // host (servers/tls_policy.h).
+  servers::tls::RsaExceptions rsa;
 };
 
 // HTTP/2 over TLS (RFC 9113), for the push services that speak nothing else: APNs. The

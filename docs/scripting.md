@@ -209,6 +209,7 @@ A trunk is a carrier or a PBX, kept over the API (`/api/v1/trunks`, role
 | `register` | `{enabled, expires, contact_user}`: whether the node registers to the carrier, for how long (60 to 86400 seconds), and the user part of the Contact it registers, where the carrier sends calls; the username when not set |
 | `inbound_addresses` | The addresses or CIDR ranges the carrier's calls come from |
 | `tls_ca` | A CA file for TLS to the carrier; empty is the system's store |
+| `tls_allow_rsa` | `true` accepts the carrier's RSA certificate, which is otherwise refused ([certificates](certificates.md#no-rsa)), warned of at startup, at each connection and by `--check` |
 | `attributes` | Anything a script reads; the node reads none of it |
 
 One node of a cluster registers each trunk that asks to be, holding a lease on it in the

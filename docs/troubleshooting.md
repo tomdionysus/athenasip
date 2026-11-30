@@ -159,6 +159,8 @@ for one request.
 | `--check-trunks` says `no answer in 4 s` | | The carrier is not reachable from this host on that transport and port, or ignores OPTIONS from an address it does not know. A firewall on either side is the usual cause. |
 | Nothing registers | No `Registering to trunk` line on any node | The trunk has no `register.enabled`, or the datastore cannot hold the lease (`Cannot read the trunks - <error>`). |
 | TLS to the carrier fails | `Cannot load <file> for TLS to a trunk - <error>` | The trunk's `tls_ca` cannot be read by the service user. |
+| TLS to the carrier fails | `TLS to <host> failed - ... application verification failure` | The carrier serves an RSA certificate, which is refused. Set `tls_allow_rsa: true` on the trunk to accept it from that carrier ([certificates](certificates.md#no-rsa)). |
+| A listener does not start | `<file>: the certificate ... has an RSA key. RSA is refused` | RSA is refused in what the node serves. Issue an EC certificate (certbot does by default) and leave RSA cross-certificates out of the chain. |
 | A call out is 404 | `No trunk carries <number> - 404` | No trunk's `prefixes` match the number, after `country` is applied. |
 | A call out is 403 | `Trunk <name> refused this node's credentials - 403` | The carrier rejected the answer to its challenge: the credentials, or a carrier that also checks the From (`from_domain`, `caller_id`). |
 | A call out is 403 | `Trunk <name> challenged with nothing this node can answer` | The carrier asks for a Digest algorithm the node does not support, or the trunk has no username. |

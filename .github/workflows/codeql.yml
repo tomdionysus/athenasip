@@ -30,13 +30,14 @@ jobs:
       - uses: actions/checkout@v7
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: tools/ci.sh deps
+      - run: tools/ci.sh dannan codeql
       - uses: github/codeql-action/init@v3
         with:
           languages: c-cpp
           queries: security-and-quality
           build-mode: manual
       - run: |
-          cmake -S . -B build-codeql -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-codeql -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build-ci-dannan-codeql"
           cmake --build build-codeql -j"$(nproc)"
       - uses: github/codeql-action/analyze@v3
         with:

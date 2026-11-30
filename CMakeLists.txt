@@ -115,7 +115,17 @@ endif()
 
 # Debian 13's Boost, as the rest of the stack builds on (decided 2026-11-23). Boost.MQTT5 is newer than it and is
 # vendored in third_party/boost-mqtt5; redis:// speaks RESP through src/datastores/resp*, not boost::redis.
-find_package(Boost 1.83.0 CONFIG REQUIRED COMPONENTS thread json)
+find_package(Boost 1.83.0 CONFIG REQUIRED COMPONENTS thread)
+
+# The stack's network layer (TODO/2026-11-20-stack-integration.md, part B). From 0.6.0 Dannan keeps its ABI within a
+# minor, so this finds 0.12.1 or a later 0.12 patch, never another minor: 0.12 is what Dagda 0.5.0 (the register map and
+# leases the dagda:// datastore needs) is built on, and Dagda's library is tied to its Dannan. 0.12.1 has packages for
+# both architectures.
+# Boost.JSON's compiled part comes from libdannan, which carries it once for the whole stack; linking Boost.JSON's own
+# library as well would put it in the process twice. A sanitizer build needs a Dannan built with the same sanitizer
+# (DANNAN_SANITIZE), which tools/ci.sh builds and checks.
+set(ATHENA_DANNAN_MINIMUM 0.12.1)
+find_package(dannan ${ATHENA_DANNAN_MINIMUM} CONFIG REQUIRED)
 find_package(OpenSSL REQUIRED COMPONENTS SSL Crypto)
 
 find_package(yaml-cpp CONFIG REQUIRED)
@@ -199,7 +209,7 @@ endif()
 target_link_libraries(athena_core
     PUBLIC
         Boost::thread
-        Boost::json
+        dannan::dannan
         OpenSSL::SSL
         OpenSSL::Crypto
         PkgConfig::NGHTTP2

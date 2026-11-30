@@ -62,6 +62,7 @@
 #include "push/push_service_drivers.h"
 #include "rtp/rtp_relay.h"
 #include "servers/tcp_server.h"
+#include "servers/peer_server.h"
 #include "servers/tls_server.h"
 #include "servers/udp_server.h"
 #include "servers/websocket_server.h"
@@ -636,17 +637,17 @@ int main(int argc, char* argv[]) {
     core->server_register(tlsServer);
   }
 
-  // The inter-node listener: mutual TLS, admitting only certificates the cluster CA signed.
-  // The same certificates secure the flows this node opens to its peers.
+  // The inter-node listener (peers.listen): Dannan's, mutual TLS, admitting only certificates the cluster CA signed.
+  // The same certificates secure the flows this node opens to its peers, over Dannan's connector.
   if (config->peers_enable) {
-    auto clusterServer = std::make_shared<servers::TLSServer>(logger, core, config->peers_address, config->peers_port);
-    if (!clusterServer->set_certificates(config->peers_certificate, config->peers_key) || !clusterServer->require_peer_certificates(config->peers_ca) ||
+    auto peerServer = std::make_shared<servers::PeerServer>(logger, core, config->peers_address, config->peers_port);
+    if (!peerServer->open(config->peers_ca, config->peers_certificate, config->peers_key) ||
         !core->cluster_tls_set(config->peers_ca, config->peers_certificate, config->peers_key)) {
-      logger->error("Cannot load the cluster certificates");
+      logger->error("Cannot start the inter-node listener (peers)");
       datastore->close();
       return -4;
     }
-    core->server_register(clusterServer);
+    core->server_register(peerServer);
   }
 
   if (config->tcp_enable) {

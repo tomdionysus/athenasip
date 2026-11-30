@@ -51,7 +51,7 @@ The node can do more than the console shows. Until it does, use the admin API
 
 | On the node | How | Role |
 | --- | --- | --- |
-| Routing and authorisation scripts (`lua://`) | The server's [scripting guide](https://github.com/blackravenltd/athenasip/blob/main/docs/scripting.md) | none, on the host |
+| Routing and authorisation scripts (`lua://`) | The server's [scripting guide](https://github.com/tomdionysus/athenasip/blob/main/docs/scripting.md) | none, on the host |
 | Reloading the scripts | `POST /api/v1/policy/reload`, or `SIGHUP` on each node | Manage cluster |
 | Trunks | `/api/v1/trunks` | Manage trunks |
 | Attributes on a realm, subscriber or trunk | `attributes` on create or update | as for the record |

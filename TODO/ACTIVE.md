@@ -112,11 +112,8 @@ the lists because a session that has lost its context needs to see them first.
    expires 2027-01-30.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
-5. **What is left of the stack's decisions** (`TODO/2026-11-20-stack-integration.md`): whether
-   admin users stay local beside Lugh or move to Lugh alone; and part B's question, whether SIP
-   between nodes runs over Dannan's listener and connector or keeps a listener of AthenaSIP's own
-   (which decides what `cluster.*` names), a recommendation to come with it. (The Boost version is
-   settled: Debian's 1.83 now, the stack's 1.92.0 with Dannan 0.14.0.)
+5. **The stack's decisions**: all settled (2026-11-30, Decisions): SIP between nodes over Dannan's
+   listener under `peers:`, admin users local with Lugh beside, the Boost version.
 6. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a
    migration of every stored subscriber and binding key, so it waits for a decision on how.
 7. **Releases**: the GitHub releases and apt staging of `0.13.1` and `0.13.2` (tagged, the arm64
@@ -124,10 +121,8 @@ the lists because a session that has lost its context needs to see them first.
    Docker image and the Homebrew tap (`blackravenltd/homebrew-athenasip`) for any release; whether
    images go to Docker Hub at all. athenasip.org's "Where it stands" says presence is not built
    and AthenaPhone is iOS and Android (review finding 48); the site is outside the repo.
-8. **The repository moved** to `tomdionysus/athenasip` (GitHub's notice on each push, 2026-11-30):
-   the local remote, `debian/control`'s Homepage and Vcs fields, the README's links and the
-   Homebrew tap's name still say `blackravenltd`. Whether the tap and the links follow is the
-   maintainer's call; pushes work through the redirect meanwhile.
+8. **The Homebrew tap's name** (`blackravenltd/homebrew-athenasip`): whether it follows the
+   repository to `tomdionysus` (the repository itself has, 2026-11-30).
 9. **The phone, when the maintainer lends it**: the browser call to AthenaPhone with
    `ATHENA_INTEROP_PAGE_URL=https://10.102.1.50:8443` (plain http gives the page no
    microphone), and the hold, DTMF and transfer checks under Waiting on something.
@@ -196,6 +191,25 @@ was silently skipped, a TURN username no browser could use.
 ## Decisions
 
 Dated, and not reopened without asking.
+
+- (2026-11-30) **SIP between nodes runs over Dannan's listener and connector, under `peers:`** (the
+  maintainer, choosing among three): mutual TLS through `dannan::listen` (its limits, deadlines and
+  refusal of RSA), with no Dannan node in-process, so a Redis and MQTT cluster keeps working; the
+  certificates stay the cluster CA's that `--ca-init` and `--ca-node` make (P-256). The settings
+  move from `cluster:` to `peers:` (`peers.listen.address`, `.port`, `.advertise`;
+  `peers.tls.ca`, `.certificate`, `.key`), named as Dannan's `add_listener_settings` names a
+  listener's, leaving `cluster.*` to Dannan's node for the in-process `dagda://` and `dannan://`
+  drivers. node-b's configuration moves with the release that ships it, with a migration note.
+  Not taken: keeping AthenaSIP's own listener under a new name; carrying SIP on Dannan's node wire,
+  which every multi-node deployment would then need.
+- (2026-11-30) **Admin users stay local, and Lugh is a second identity source on one code path**
+  (the maintainer): a node needs no Lugh to be administered and `--add-user` still recovers it;
+  Lugh's six roles arrive as `athenasip:<role>` scopes, verified offline (integration plan, part C).
+- (2026-11-30) **The repository is `tomdionysus/athenasip`** (GitHub moved it): the remote, the
+  Debian package's fields, the README and the docs follow; the Homebrew tap keeps its name until
+  the maintainer says.
+- (2026-11-30) **`0.14.0` is cut from `develop`** (the maintainer): the RSA refusal and Dannan
+  linked, gated on the build cluster, deployed to node-b and installed on node-c (still stopped).
 
 - (2026-11-30) **No RSA** (the maintainer, on a possible complete classical break of RSA; also the
   maintainer's standing rule for every project). Nothing this node serves rests on RSA: no RSA key
@@ -642,7 +656,8 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       only, probe subscribers 1901 and 1902), and node-c when it serves, or `verify.py` fails.
 
 Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
-its question (Waiting on the maintainer, 5): inter-node TLS and the CA from Dannan, and
+its question, answered 2026-11-30 (Decisions): SIP between nodes over Dannan's listener under
+`peers:`, and
 `dannan::config` with the stack's naming (the integration plan has both). Later, each gated in
 that document: Lugh sign-in; the in-process `dagda://` datastore and `dannan://` event system on
 one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved against Lir and the

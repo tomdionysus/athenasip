@@ -167,7 +167,9 @@ Dannan proposed on 2026-11-23:
 | `cluster.key` (a TLS key path) | nothing: the name is Dannan's cluster key file, and a node's private key is held by custody (`cluster.custody.*`), not named by a path |
 | `cluster.enable` | nothing: whether a node joins is the binary's rule |
 
-Open for part B: whether inter-node SIP (the 2026-09-17 decision, SIP proxied between nodes over
+Settled for part B (the maintainer, 2026-11-30): inter-node SIP runs over Dannan's listener and
+connector under a section of AthenaSIP's own, `peers:`, so `cluster.*` stays Dannan's. Was open:
+whether inter-node SIP (the 2026-09-17 decision, SIP proxied between nodes over
 mutual TLS) runs over Dannan's listener and connector, so these keys are all it needs, or keeps a
 listener of AthenaSIP's own, which then leaves `cluster.*` for a section of its own. The mapping
 goes to Dannan to check against `node_config()` when part B is drawn. Existing node configurations

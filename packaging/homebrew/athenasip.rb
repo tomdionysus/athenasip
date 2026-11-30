@@ -10,11 +10,11 @@
 
 class Athenasip < Formula
   desc "Secure, minimal, cloud-native SIP server"
-  homepage "https://github.com/blackravenltd/athenasip"
-  url "https://github.com/blackravenltd/athenasip/archive/refs/tags/VERSION.tar.gz"
+  homepage "https://github.com/tomdionysus/athenasip"
+  url "https://github.com/tomdionysus/athenasip/archive/refs/tags/VERSION.tar.gz"
   sha256 "SHA256"
   license "GPL-3.0-only"
-  head "https://github.com/blackravenltd/athenasip.git", branch: "main"
+  head "https://github.com/tomdionysus/athenasip.git", branch: "main"
 
   depends_on "cmake" => :build
   depends_on "pkgconf" => :build

@@ -14,9 +14,9 @@ Build-Depends: debhelper-compat (= 13),
                libyaml-cpp-dev,
                pkgconf
 Standards-Version: 4.7.2
-Homepage: https://github.com/blackravenltd/athenasip
-Vcs-Git: https://github.com/blackravenltd/athenasip.git
-Vcs-Browser: https://github.com/blackravenltd/athenasip
+Homepage: https://github.com/tomdionysus/athenasip
+Vcs-Git: https://github.com/tomdionysus/athenasip.git
+Vcs-Browser: https://github.com/tomdionysus/athenasip
 Rules-Requires-Root: no
 
 Package: athenasip

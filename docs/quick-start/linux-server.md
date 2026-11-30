@@ -30,7 +30,7 @@ cd ..
 Then AthenaSIP itself:
 
 ```
-git clone https://github.com/blackravenltd/athenasip.git
+git clone https://github.com/tomdionysus/athenasip.git
 cd athenasip
 git checkout "$(git tag --sort=-v:refname | head -1)"   # the latest release
 cmake --preset release

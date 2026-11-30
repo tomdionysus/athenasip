@@ -4080,3 +4080,13 @@ Findings 43 and 44.
       and RSA from SSH on node-b, node-c and the build machines.
 - Handoff: `feature/no-rsa` and `feature/dannan-pin` wait to merge; node-a and AthenaPhone take the
   new snakeoil set (ACTIVE.md, Next, After the RSA refusal).
+- [x] **Dannan linked** (stack integration, part B's first step, merged 2026-11-30, CI green on
+      every job, run 46525005897): `find_package(dannan 0.12.3 CONFIG REQUIRED)`, pinned first at
+      `0.12.1` (the release Dagda 0.5.0 is built on) and moved to `0.12.3`, its no-RSA patch, the
+      same day. Boost.JSON comes from libdannan alone (the binary defines none of its symbols);
+      `tools/ci.sh` builds Dannan at the tag with each step's compiler and sanitizer and checks a
+      sanitizer build is instrumented; the package Build-Depends on `libdannan-dev` 0.12. Suite on
+      a build machine linked on it: 1614 passed, 75 skipped (no Redis or broker there).
+- [x] **The plan brought up to date** (2026-11-30): node-a gone from the live nodes, the deploys
+      and the settled Boost question out of the maintainer's list, the 0.13.1/0.13.2 releases, the
+      repository's move and part B's question into it, the Dannan pin at 0.12.3 throughout.

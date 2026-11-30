@@ -27,7 +27,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 JOBS="${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu)}"
-DANNAN_TAG="${DANNAN_TAG:-0.12.1}"
+DANNAN_TAG="${DANNAN_TAG:-0.12.3}"
 DANNAN_REPOSITORY="${DANNAN_REPOSITORY:-https://github.com/tomdionysus/dannan.git}"
 cd "$ROOT"
 

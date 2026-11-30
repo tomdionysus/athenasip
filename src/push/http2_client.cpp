@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "../global_io_context.h"
+#include "../servers/tls_policy.h"
 #include "../types/url.h"
 #include "build_version.h"
 
@@ -109,7 +110,8 @@ struct Request {
 // connection never answered can be given to the next.
 class Http2Client::Pool : public std::enable_shared_from_this<Pool> {
  public:
-  Pool(std::shared_ptr<loggers::LoggerScoped> logger, std::shared_ptr<ssl::context> context) : _logger(std::move(logger)), _context(std::move(context)) {}
+  Pool(std::shared_ptr<loggers::LoggerScoped> logger, std::shared_ptr<ssl::context> context, servers::tls::RsaExceptions rsa)
+      : _logger(std::move(logger)), _context(std::move(context)), _rsa(std::move(rsa)) {}
 
   void submit(std::shared_ptr<Request> request);
   void close();
@@ -117,6 +119,7 @@ class Http2Client::Pool : public std::enable_shared_from_this<Pool> {
  private:
   std::shared_ptr<loggers::LoggerScoped> _logger;
   std::shared_ptr<ssl::context> _context;
+  servers::tls::RsaExceptions _rsa;
 
   std::mutex _mutex;
   std::map<std::string, std::shared_ptr<Connection>> _connections;
@@ -125,7 +128,7 @@ class Http2Client::Pool : public std::enable_shared_from_this<Pool> {
 class Http2Client::Connection : public std::enable_shared_from_this<Connection> {
  public:
   Connection(std::shared_ptr<loggers::LoggerScoped> logger, std::shared_ptr<ssl::context> context, std::weak_ptr<Pool> pool, Target target,
-             std::chrono::milliseconds timeout)
+             std::chrono::milliseconds timeout, bool allow_rsa)
       : _logger(std::move(logger)),
         _context(std::move(context)),
         _pool(std::move(pool)),
@@ -134,7 +137,8 @@ class Http2Client::Connection : public std::enable_shared_from_this<Connection> 
         _stream(_strand, *_context),
         _connect_deadline(_strand),
         _target(std::move(target)),
-        _timeout(timeout) {}
+        _timeout(timeout),
+        _allow_rsa(allow_rsa) {}
 
   ~Connection() {
     if (_session) nghttp2_session_del(_session);
@@ -189,8 +193,10 @@ class Http2Client::Connection : public std::enable_shared_from_this<Connection> 
     // RFC 9113 3.2: HTTP/2 over TLS is chosen by ALPN, and nothing else is offered.
     if (SSL_set_alpn_protos(_stream.native_handle(), kAlpn, sizeof(kAlpn)) != 0) return shut("could not offer h2 by ALPN", false);
 
+    if (_allow_rsa && !servers::tls::permit_rsa(_stream.native_handle())) return shut("could not accept RSA from " + _target.host, false);
+
     _stream.set_verify_mode(ssl::verify_peer);
-    _stream.set_verify_callback(ssl::host_name_verification(_target.host));
+    _stream.set_verify_callback(servers::tls::refusing_rsa(ssl::host_name_verification(_target.host), _allow_rsa));
 
     _resolver.async_resolve(_target.host, _target.port,
                             [self = shared_from_this()](const boost::system::error_code& ec, asio::ip::tcp::resolver::results_type results) {
@@ -486,6 +492,7 @@ class Http2Client::Connection : public std::enable_shared_from_this<Connection> 
   asio::steady_timer _connect_deadline;
   Target _target;
   std::chrono::milliseconds _timeout;
+  bool _allow_rsa;
 
   State _state = State::Idle;
   std::atomic<bool> _closing{false};
@@ -507,7 +514,8 @@ void Http2Client::Pool::submit(std::shared_ptr<Request> request) {
     auto& existing = _connections[request->target.host + ":" + request->target.port];
     if (!existing || !existing->usable()) {
       const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(request->expires_at - std::chrono::steady_clock::now());
-      existing = std::make_shared<Connection>(_logger, _context, weak_from_this(), request->target, std::max(left, std::chrono::milliseconds(1)));
+      existing = std::make_shared<Connection>(_logger, _context, weak_from_this(), request->target, std::max(left, std::chrono::milliseconds(1)),
+                                              _rsa.allows(request->target.host));
     }
     connection = existing;
   }
@@ -529,8 +537,8 @@ Http2Client::Http2Client(std::shared_ptr<loggers::Logger> logger, Options option
     : _logger(std::make_shared<loggers::LoggerScoped>("http2", std::move(logger))), _timeout(options.timeout) {
   auto context = std::make_shared<ssl::context>(ssl::context::tls_client);
 
-  // RFC 9113 9.2: TLS 1.2 or later.
-  context->set_options(ssl::context::default_workarounds | ssl::context::no_sslv2 | ssl::context::no_sslv3 | ssl::context::no_tlsv1 | ssl::context::no_tlsv1_1);
+  // RFC 9113 9.2: TLS 1.2 or later, and its suites ECDHE with AEAD (9.2.2), which harden() keeps to.
+  servers::tls::harden(*context);
 
   boost::system::error_code ec;
   context->set_default_verify_paths(ec);
@@ -541,7 +549,7 @@ Http2Client::Http2Client(std::shared_ptr<loggers::Logger> logger, Options option
     if (ec) _error = "could not load the CA file " + options.ca_file + ": " + ec.message();
   }
 
-  _pool = std::make_shared<Pool>(_logger, std::move(context));
+  _pool = std::make_shared<Pool>(_logger, std::move(context), options.rsa);
 }
 
 Http2Client::~Http2Client() { close(); }

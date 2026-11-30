@@ -22,6 +22,7 @@
 #include <cctype>
 
 #include "../global_io_context.h"
+#include "../servers/tls_policy.h"
 #include "../types/url.h"
 #include "build_version.h"
 
@@ -75,7 +76,7 @@ bool parse_target(const std::string& url_string, Target& target, std::string& er
 class Exchange : public std::enable_shared_from_this<Exchange> {
  public:
   Exchange(std::shared_ptr<ssl::context> context, Target target, http::request<http::string_body> request, std::chrono::milliseconds timeout,
-           bool public_only, plugins::Executor on, plugins::Handler<HttpsResponse> handler)
+           bool public_only, bool allow_rsa, plugins::Executor on, plugins::Handler<HttpsResponse> handler)
       : _context(std::move(context)),
         _strand(asio::make_strand(detail::get_global_io_context())),
         _resolver(_strand),
@@ -85,6 +86,7 @@ class Exchange : public std::enable_shared_from_this<Exchange> {
         _request(std::move(request)),
         _timeout(timeout),
         _public_only(public_only),
+        _allow_rsa(allow_rsa),
         _on(std::move(on)),
         _handler(std::move(handler)) {}
 
@@ -104,8 +106,12 @@ class Exchange : public std::enable_shared_from_this<Exchange> {
       return finish(plugins::Result<HttpsResponse>::failure("could not set the server name " + _target.host));
     }
 
+    if (_allow_rsa && !servers::tls::permit_rsa(_stream.native_handle())) {
+      return finish(plugins::Result<HttpsResponse>::failure("could not accept RSA from " + _target.host));
+    }
+
     _stream.set_verify_mode(ssl::verify_peer);
-    _stream.set_verify_callback(ssl::host_name_verification(_target.host));
+    _stream.set_verify_callback(servers::tls::refusing_rsa(ssl::host_name_verification(_target.host), _allow_rsa));
 
     _resolver.async_resolve(_target.host, _target.port,
                             [self = shared_from_this()](const boost::system::error_code& ec, asio::ip::tcp::resolver::results_type results) {
@@ -198,6 +204,7 @@ class Exchange : public std::enable_shared_from_this<Exchange> {
   http::request<http::string_body> _request;
   std::chrono::milliseconds _timeout;
   bool _public_only;
+  bool _allow_rsa;
   plugins::Executor _on;
   plugins::Handler<HttpsResponse> _handler;
 
@@ -239,8 +246,7 @@ HttpsClient::HttpsClient(std::shared_ptr<loggers::Logger> logger, Options option
     : _logger(std::make_shared<loggers::LoggerScoped>("https", std::move(logger))),
       _options(std::move(options)),
       _context(std::make_shared<ssl::context>(ssl::context::tls_client)) {
-  _context->set_options(ssl::context::default_workarounds | ssl::context::no_sslv2 | ssl::context::no_sslv3 | ssl::context::no_tlsv1 |
-                        ssl::context::no_tlsv1_1);
+  servers::tls::harden(*_context);
 
   boost::system::error_code ec;
   _context->set_default_verify_paths(ec);
@@ -271,7 +277,9 @@ void HttpsClient::post(plugins::Executor on, const std::string& url, HttpsHeader
   request.body() = std::move(body);
   request.prepare_payload();
 
-  std::make_shared<Exchange>(_context, std::move(target), std::move(request), _options.timeout, _options.public_only, std::move(on), std::move(handler))
+  const bool allow_rsa = _options.rsa.allows(target.host);
+  std::make_shared<Exchange>(_context, std::move(target), std::move(request), _options.timeout, _options.public_only, allow_rsa, std::move(on),
+                             std::move(handler))
       ->start();
 }
 

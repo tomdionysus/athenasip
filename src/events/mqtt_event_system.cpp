@@ -17,10 +17,12 @@
 #include <utility>
 
 #include "../config.h"
+#include "../servers/tls_policy.h"
 #include "../util.h"
 
 // What boost.mqtt5 asks of a TLS stream it does not know (detail/async_traits.hpp): the handshake's direction, and the
-// server name. The name is checked against the broker's certificate, as the system's TLS clients do.
+// server name. The name is checked against the broker's certificate, as the system's TLS clients do, and an RSA key in
+// the chain is refused (servers/tls_policy.h).
 namespace boost::mqtt5 {
 
 template <>
@@ -32,7 +34,7 @@ struct tls_handshake_type<boost::asio::ssl::stream<boost::asio::ip::tcp::socket>
 template <>
 void assign_tls_sni(const authority_path& ap, boost::asio::ssl::context& /*ctx*/, boost::asio::ssl::stream<boost::asio::ip::tcp::socket>& stream) {
   SSL_set_tlsext_host_name(stream.native_handle(), ap.host.c_str());
-  stream.set_verify_callback(boost::asio::ssl::host_name_verification(ap.host));
+  stream.set_verify_callback(athenasip::servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(ap.host)));
 }
 
 }  // namespace boost::mqtt5
@@ -609,7 +611,7 @@ void MQTTEventSystem::configure_client() {
   // Made once and reused across runs, as the one client was before TLS.
   if (_tls && !_client.secure) {
     asio::ssl::context context(asio::ssl::context::tls_client);
-    context.set_options(asio::ssl::context::default_workarounds | asio::ssl::context::no_tlsv1 | asio::ssl::context::no_tlsv1_1);
+    servers::tls::harden(context);
     context.set_default_verify_paths();
     if (!_ca_file.empty()) {
       boost::system::error_code failed;

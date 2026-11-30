@@ -168,6 +168,13 @@ void TrunkRegistrar::scan() {
 
     std::vector<std::string> wanted;
     for (const auto& trunk : found.value) {
+      // Said once per trunk, at the first scan after start and whenever one is newly opted in.
+      if (trunk->tls_allow_rsa && _rsa_warned.insert(trunk->key()).second) {
+        _logger->warn("Trunk " + trunk->name + " accepts its carrier's RSA certificate (tls_allow_rsa); RSA is refused everywhere else");
+      } else if (!trunk->tls_allow_rsa) {
+        _rsa_warned.erase(trunk->key());
+      }
+
       if (!trunk->register_enabled) continue;
       wanted.push_back(trunk->key());
 
@@ -209,7 +216,8 @@ void TrunkRegistrar::_keep(const types::Trunk& trunk) {
 
     const auto& was = registration.trunk;
     const bool changed = was.uri != trunk.uri || was.proxy != trunk.proxy || was.username != trunk.username || was.password != trunk.password ||
-                         was.contact_user != trunk.contact_user || was.register_expires != trunk.register_expires || was.tls_ca != trunk.tls_ca;
+                         was.contact_user != trunk.contact_user || was.register_expires != trunk.register_expires || was.tls_ca != trunk.tls_ca ||
+                         was.tls_allow_rsa != trunk.tls_allow_rsa;
     registration.trunk = trunk;
     if (!changed) return;
 
@@ -280,10 +288,10 @@ void TrunkRegistrar::_register(const std::string& name) {
   if (!uri.valid || uri.host.empty()) return _failed(name, "its URI " + sent_to + " does not parse");
 
   found->second.in_flight = true;
-  const auto tls_ca = found->second.trunk.tls_ca;
+  const auto tls = found->second.trunk.tls();
   auto self = shared_from_this();
 
-  const auto connect = [this, self, name, tls_ca](const dns::Hop& hop) {
+  const auto connect = [this, self, name, tls](const dns::Hop& hop) {
     auto core = _core.lock();
     if (!core) return;
 
@@ -299,7 +307,7 @@ void TrunkRegistrar::_register(const std::string& name) {
           }
           _send(name, opened.value, std::nullopt, false);
         },
-        hop.transport == "tls" ? std::optional<std::string>(tls_ca) : std::nullopt);
+        hop.transport == "tls" ? std::optional<types::TrunkTls>(tls) : std::nullopt);
   };
 
   const auto hop = hop_of(uri);

@@ -46,6 +46,22 @@ TEST(TrunkTest, ARequestFromItsRangesIsTheTrunk) {
   EXPECT_TRUE(trunk.admits("::ffff:203.0.113.5"));
 }
 
+// RSA from a carrier is refused unless its trunk says otherwise, and what it says is kept.
+TEST(TrunkTest, AcceptingTheCarriersRsaIsOffByDefaultAndKept) {
+  Trunk trunk;
+  trunk.name = "acme";
+  EXPECT_FALSE(trunk.tls_allow_rsa);
+  EXPECT_FALSE(Trunk::from_json(trunk.to_json()).tls_allow_rsa);
+
+  trunk.tls_allow_rsa = true;
+  trunk.tls_ca = "/etc/athenasip/acme-ca.pem";
+  const auto back = Trunk::from_json(trunk.to_json());
+  EXPECT_TRUE(back.tls_allow_rsa);
+  EXPECT_TRUE(back.tls().allow_rsa);
+  EXPECT_EQ(back.tls().ca, "/etc/athenasip/acme-ca.pem");
+  EXPECT_EQ(back.tls().trunk, "acme");
+}
+
 TEST(TrunkTest, ItsStoredFormRoundTrips) {
   Trunk trunk;
   trunk.name = "acme";

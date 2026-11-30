@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "events/event_system.h"
@@ -108,6 +109,8 @@ class TrunkRegistrar : public std::enable_shared_from_this<TrunkRegistrar> {
   std::shared_ptr<loggers::LoggerScoped> _logger;
   std::weak_ptr<Core> _core;
   std::map<std::string, Registration> _registrations;
+  // The trunks accepting an RSA certificate that have been warned of.
+  std::set<std::string> _rsa_warned;
   std::shared_ptr<Timer> _scan_timer;
   std::shared_ptr<events::Subscription> _changed;
   bool _running = false;

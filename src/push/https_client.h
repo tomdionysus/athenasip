@@ -18,6 +18,7 @@
 #include "../loggers/logger.h"
 #include "../loggers/logger_scoped.h"
 #include "../plugins/plugin.h"
+#include "../servers/tls_policy.h"
 
 namespace athenasip::push {
 
@@ -41,6 +42,9 @@ struct HttpsClientOptions {
   // not on the internet are dropped, and a name with none left is refused. For a URL a client wrote, as a Web Push
   // subscription is (review finding 34); it filters what was resolved, so a DNS answer cannot steer it inward.
   bool public_only = false;
+  // The hosts whose RSA certificates are accepted: a push service that serves nothing else. RSA is refused from every
+  // other host (servers/tls_policy.h).
+  servers::tls::RsaExceptions rsa;
 };
 
 // The push services' HTTP: one request and one response per connection, over TLS with

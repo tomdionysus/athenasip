@@ -186,6 +186,8 @@ bool FcmPushService::configure(const YAML::Node& own_root, const Config& system)
 
   const auto project = string_field(account, "project_id");
   _logger->info("service account " + _client_email + (project.empty() ? "" : " of " + project));
+  _logger->warn("FCM signs in with the RSA key Google issues (RS256), a named exception while RSA is refused everywhere else: Google publishes "
+                "its public half, so a break of RSA lets anyone send pushes as this node");
   return true;
 }
 

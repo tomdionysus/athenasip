@@ -394,7 +394,7 @@ std::shared_ptr<Channel> Core::channel_find(const std::string& flow_id) {
 // RFC 3261 16.6 step 7 and 18.1. Outbound sockets run on the global io_context; the answer
 // is posted back to the strand.
 void Core::channel_connect(std::string transport, std::string host, std::uint16_t port, plugins::Handler<std::shared_ptr<Channel>> handler,
-                           std::optional<std::string> trunk_ca) {
+                           std::optional<types::TrunkTls> trunk_tls) {
   using ChannelResult = plugins::Result<std::shared_ptr<Channel>>;
 
   transport = Util::to_lower(transport);
@@ -418,10 +418,10 @@ void Core::channel_connect(std::string transport, std::string host, std::uint16_
   const bool secure = transport == "tls";
   std::shared_ptr<boost::asio::ssl::context> cluster_tls;
   if (secure) {
-    cluster_tls = trunk_ca ? _trunk_tls_for(*trunk_ca) : _cluster_tls;
+    cluster_tls = trunk_tls ? _trunk_tls_for(trunk_tls->ca) : _cluster_tls;
     if (!cluster_tls) {
-      return handler(ChannelResult::failure(trunk_ca ? "cannot load the CA " + *trunk_ca + " for TLS to a trunk"
-                                                     : "cannot open an outbound tls flow without the cluster's certificates"));
+      return handler(ChannelResult::failure(trunk_tls ? "cannot load the CA " + trunk_tls->ca + " for TLS to a trunk"
+                                                      : "cannot open an outbound tls flow without the cluster's certificates"));
     }
   }
 
@@ -460,16 +460,18 @@ void Core::channel_connect(std::string transport, std::string host, std::uint16_
 
   // Address records only. RFC 3263 server selection is the caller's, through locator().
   resolver->async_resolve(
-      host, std::to_string(port), [weak_self, resolver, socket, answer, key, secure, cluster_tls, host](const boost::system::error_code& ec, auto results) {
+      host, std::to_string(port),
+      [weak_self, resolver, socket, answer, key, secure, cluster_tls, host, trunk_tls](const boost::system::error_code& ec, auto results) {
         if (ec) return answer(ChannelResult::failure("cannot resolve " + key + " - " + ec.message()));
 
-        boost::asio::async_connect(*socket, results, [weak_self, socket, answer, key, secure, cluster_tls, host](const boost::system::error_code& ec, auto) {
+        boost::asio::async_connect(*socket, results,
+                                   [weak_self, socket, answer, key, secure, cluster_tls, host, trunk_tls](const boost::system::error_code& ec, auto) {
           if (ec) return answer(ChannelResult::failure("cannot reach " + key + " - " + ec.message()));
 
           auto self = weak_self.lock();
           if (!self) return;
 
-          if (secure) return self->_secure_flow(socket, cluster_tls, host, key, answer);
+          if (secure) return self->_secure_flow(socket, cluster_tls, host, key, trunk_tls, answer);
 
           std::shared_ptr<servers::Connection> connection = std::make_shared<servers::TCPConnection>(socket);
           if (!connection->start()) return answer(ChannelResult::failure("cannot start the flow to " + key));
@@ -492,6 +494,7 @@ std::shared_ptr<boost::asio::ssl::context> Core::_trunk_tls_for(const std::strin
   if (const auto found = _trunk_tls.find(ca); found != _trunk_tls.end()) return found->second;
 
   auto context = std::make_shared<boost::asio::ssl::context>(boost::asio::ssl::context::tls_client);
+  servers::tls::harden(*context);
   try {
     if (ca.empty()) {
       context->set_default_verify_paths();
@@ -519,16 +522,22 @@ bool Core::cluster_tls_set(const std::string& ca, const std::string& cert, const
 // The client half of the cluster's mutual TLS. The peer's certificate is checked against
 // the cluster CA and the name dialled, so one member cannot answer for another.
 void Core::_secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, std::shared_ptr<boost::asio::ssl::context> context, const std::string& host,
-                        const std::string& key, std::function<void(plugins::Result<std::shared_ptr<Channel>>)> answer) {
+                        const std::string& key, std::optional<types::TrunkTls> trunk, std::function<void(plugins::Result<std::shared_ptr<Channel>>)> answer) {
   using ChannelResult = plugins::Result<std::shared_ptr<Channel>>;
 
   auto stream = std::make_shared<boost::asio::ssl::stream<boost::asio::ip::tcp::socket>>(std::move(*socket), *context);
-  stream->set_verify_callback(boost::asio::ssl::host_name_verification(host));
+
+  // RSA is refused (servers/tls_policy.h): from a peer always, from a carrier unless its trunk accepts it.
+  const bool allow_rsa = trunk && trunk->allow_rsa;
+  if (allow_rsa && !servers::tls::permit_rsa(stream->native_handle())) {
+    return answer(ChannelResult::failure("TLS to " + key + " could not be set up to accept RSA"));
+  }
+  stream->set_verify_callback(servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(host), allow_rsa));
 
   const bool cluster = context == _cluster_tls;
 
   std::weak_ptr<Core> weak_self = weak_from_this();
-  stream->async_handshake(boost::asio::ssl::stream_base::client, [weak_self, stream, key, answer, cluster](const boost::system::error_code& ec) {
+  stream->async_handshake(boost::asio::ssl::stream_base::client, [weak_self, stream, key, answer, cluster, trunk](const boost::system::error_code& ec) {
     if (ec) {
       boost::system::error_code ignored;
       stream->lowest_layer().close(ignored);
@@ -537,6 +546,13 @@ void Core::_secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, st
 
     auto self = weak_self.lock();
     if (!self) return;
+
+    if (trunk && trunk->allow_rsa) {
+      std::unique_ptr<X509, decltype(&X509_free)> peer(SSL_get1_peer_certificate(stream->native_handle()), X509_free);
+      if (peer && servers::tls::is_rsa(X509_get0_pubkey(peer.get()))) {
+        self->_logger->warn("TLS to trunk " + trunk->trunk + " at " + key + " accepted the carrier's RSA certificate (tls_allow_rsa); RSA is refused everywhere else");
+      }
+    }
 
     auto connection = std::make_shared<servers::TLSConnection>(stream, true, cluster);
     auto channel = std::make_shared<Channel>(self->_logger->base_logger(), self, connection);

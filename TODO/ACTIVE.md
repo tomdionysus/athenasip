@@ -528,6 +528,8 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 - [ ] fi-1 serves a certificate signed by the old snakeoil CA (RSA 4096): give it one from the new
       P-256 set (`tls/generate.sh --server-only --out DIR 10.35.1.20`) and redeploy. It was not
       reachable on 2026-11-30. Until then a client trusting the new `tls/ca/snakeca.crt` refuses it.
+      Then tell AthenaPhone, and run its `test:athenasip` against fi-1, as it asked: its fi-1
+      accounts on the A85 take the new CA PEM at that point.
 - [x] AthenaPhone told the snakeoil CA changed (2026-11-30, at the maintainer's word): it takes the
       new `tls/ca/snakeca.crt`, and fi-1 stays on the old set until redeployed.
 - [ ] rtpengine's DTLS certificate on node-b is configured P-256 (`dtls-cert-cipher = prime256v1`)

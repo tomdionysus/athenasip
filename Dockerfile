@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Dannan, the stack's network layer, at the release CMakeLists.txt pins: library only.
-ARG DANNAN_TAG=0.12.1
+ARG DANNAN_TAG=0.12.3
 RUN git clone --quiet --depth 1 --branch "${DANNAN_TAG}" https://github.com/tomdionysus/dannan.git /dannan-src \
     && cmake -S /dannan-src -B /dannan-build -DCMAKE_BUILD_TYPE=Release -DDANNAN_BUILD_TOOLS=OFF \
     && cmake --build /dannan-build -j"$(nproc)" \

@@ -538,7 +538,13 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
       snakeoil CA is involved.
 - [x] AthenaPhone told the snakeoil CA changed (2026-11-30, at the maintainer's word): it takes the
       new `tls/ca/snakeca.crt`.
-- [ ] AthenaPhone's `test:athenasip` against node-b and node-c (its ask, run by its session).
+- [x] AthenaPhone's `test:athenasip` against node-b (2026-11-30, run by its session, probe
+      subscribers 1901 and 1902 recreated for it): 17 passed, 0 failed, 4 skipped (UDP, TCP and WS
+      not offered; no restart command), over TLS 5061 and WSS 8089 against the system roots:
+      registration, RFC 5626 outbound, a bad password's 401, RFC 8599's 555, calls with media both
+      ways, hold, INFO DTMF, BYE, CANCEL and 486, and the client configuration over HTTPS.
+- [ ] The same against node-c, once it serves (it waits for the in-process drivers and its site's
+      forwards).
 - [ ] rtpengine's DTLS certificate on node-b and node-c is configured P-256
       (`dtls-cert-cipher = prime256v1`) and node-b's was regenerated at restart; a handshake that
       shows its key is still to do (two probes on node-b did not complete one). Its documentation's current default is P-256, its old one RSA 2048.

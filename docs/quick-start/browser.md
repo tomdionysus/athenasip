@@ -26,7 +26,7 @@ apt install --no-install-recommends rtpengine-daemon
 ```
 
 In `/etc/rtpengine/rtpengine.conf`, give it the address to relay on, a control port only
-the node can reach, and a range of media ports:
+the node can reach, a range of media ports, and an EC key for its DTLS certificate:
 
 ```ini
 [rtpengine]
@@ -35,6 +35,7 @@ interface = 203.0.113.5
 listen-ng = 127.0.0.1:2223
 port-min = 30000
 port-max = 30999
+dtls-cert-cipher = prime256v1
 ```
 
 ```
@@ -44,7 +45,9 @@ systemctl restart rtpengine-daemon
 `interface` is the address rtpengine writes into SDP. Behind NAT, give it the local
 address and set the public one in the node's `media.rtpengine.media_address`. Open or
 forward UDP `port-min` to `port-max` to the rtpengine host. Keep the ng port private:
-anyone who can reach it controls the media.
+anyone who can reach it controls the media. `dtls-cert-cipher` makes the certificate rtpengine
+generates for DTLS an EC one: older rtpengine made it RSA, which AthenaSIP refuses
+([certificates](../certificates.md#no-rsa)).
 
 ## 2. A certificate
 

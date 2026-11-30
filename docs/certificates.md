@@ -7,6 +7,30 @@ A node uses certificates in two places:
 - **For the cluster**: nodes talk SIP to each other over mutual TLS, under an authority
   the cluster makes for itself.
 
+## No RSA
+
+RSA is refused, of any key length, as possibly broken. A listener does not start on an RSA
+certificate or key, or on a chain holding an RSA certificate or one signed with RSA (a
+cross-certificate from an RSA root: leave it out of the chain file). The cluster's
+authority and certificates, and what Redis, an MQTT broker and the other nodes present,
+are refused the same way. Use EC keys: P-256 is what AthenaSIP makes, and what certbot
+makes by default.
+
+TLS 1.2 is offered only with ECDHE and AES-GCM or ChaCha20-Poly1305, so a session's key
+never rests on a certificate's key, and TLS 1.3 is preferred.
+
+Some services this node reaches serve nothing but RSA, and are accepted as named
+exceptions, each warned of at startup and by `athenasip --check`:
+
+| Service | What is accepted |
+|---|---|
+| APNs | Apple's RSA certificates on `api.push.apple.com` and `api.sandbox.push.apple.com` |
+| Web Push to Firefox | Mozilla's RSA certificates on `*.push.services.mozilla.com` |
+| FCM | The RSA key Google issues for the service account, which FCM requires to sign the sign-in. Google's servers are ECDSA and held to it. |
+| A trunk with `tls_allow_rsa: true` | Its carrier's RSA certificate, for that trunk only, warned at each connection too |
+
+Chrome's and Apple's Web Push serve ECDSA and are held to it.
+
 ## Certificates for clients
 
 | Listener | Keys | Without its own |
@@ -49,7 +73,8 @@ http:
 ```
 
 Use `fullchain.pem`, not `cert.pem`: without the intermediate certificate many clients
-refuse the connection. certbot keeps its files readable by root only, and the systemd unit
+refuse the connection. The certificate is an EC one: certbot makes ECDSA keys by default
+since 2.0, and `--key-type ecdsa` says so on an older one. certbot keeps its files readable by root only, and the systemd unit
 runs the node as the `athenasip` user, so copy the two files somewhere that user can read
 them, as above, from a certbot deploy hook. The node reads certificates when it starts:
 restart it after each renewal.

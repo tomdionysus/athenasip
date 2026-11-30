@@ -1028,7 +1028,7 @@ void Proxy::_forward_target(const std::shared_ptr<Context>& context, const Targe
   if (auto channel = target.flow.lock(); channel && channel->_connection) return _forward_to(context, target, channel);
 
   // A trunk is read before a flow is opened to it: TLS to it is verified against its CA, not the cluster's.
-  if (!target.trunk.empty() && !target.tls_ca) {
+  if (!target.trunk.empty() && !target.trunk_tls) {
     auto self = shared_from_this();
     return core->datastore->trunk_get(core->strand(), target.trunk, [this, self, context, target](plugins::Result<std::shared_ptr<types::Trunk>> found) {
       if (context->answered || context->cancelled) return;
@@ -1038,7 +1038,7 @@ void Proxy::_forward_target(const std::shared_ptr<Context>& context, const Targe
       }
 
       auto read = target;
-      read.tls_ca = found.value->tls_ca;
+      read.trunk_tls = found.value->tls();
       _forward_target(context, read);
     });
   }
@@ -1091,7 +1091,7 @@ void Proxy::_connect_hops(const std::shared_ptr<Context>& context, const Target&
         context->hop_target = target;
         _forward_to(context, target, opened.value);
       },
-      target.tls_ca);
+      target.trunk_tls);
 }
 
 // RFC 3263 4.3: retries the current target at the next DNS hop. False when there is none.

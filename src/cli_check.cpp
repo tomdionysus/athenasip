@@ -44,6 +44,7 @@ namespace {
 using boost::asio::ip::tcp;
 
 CheckLine line(bool ok, std::string what, std::string detail) { return CheckLine{ok, std::move(what), std::move(detail)}; }
+CheckLine warning(std::string what, std::string detail) { return CheckLine{true, std::move(what), std::move(detail), true}; }
 
 // Creates, configures and connects a plugin as main does, then closes it.
 template <typename Plugin>
@@ -89,10 +90,15 @@ CheckLine check_policy(const std::shared_ptr<loggers::Logger>& logger, const std
 CheckLine check_certificate(const std::shared_ptr<loggers::Logger>& logger, const std::string& what, const std::string& cert, const std::string& key) {
   boost::asio::ssl::context context(boost::asio::ssl::context::tls_server);
 
-  return servers::load_tls_certificates(logger, context, cert, key)
-             ? line(true, what, cert)
-             : line(false, what,
-                    (cert.empty() ? std::string("no certificate") : cert) + " - cannot be loaded with " + (key.empty() ? std::string("no key") : key));
+  if (servers::load_tls_certificates(logger, context, cert, key)) return line(true, what, cert);
+
+  // RSA is refused in what this node serves (servers/tls_policy.h): said as such, since the files load.
+  if (!cert.empty()) {
+    if (const auto rsa = servers::tls::rsa_in_file(cert, true); !rsa.empty()) {
+      return line(false, what, cert + " - " + rsa + ", and RSA is refused: use an EC key (P-256) and a chain without RSA");
+    }
+  }
+  return line(false, what, (cert.empty() ? std::string("no certificate") : cert) + " - cannot be loaded with " + (key.empty() ? std::string("no key") : key));
 }
 
 // A mutual TLS handshake with a peer's inter-node listener: this node's certificate is
@@ -109,7 +115,7 @@ CheckLine check_peer(const std::shared_ptr<loggers::Logger>& logger, const Confi
 
   boost::asio::io_context io;
   boost::asio::ssl::stream<tcp::socket> stream(io, context);
-  stream.set_verify_callback(boost::asio::ssl::host_name_verification(node.cluster_address));
+  stream.set_verify_callback(servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(node.cluster_address)));
 
   boost::system::error_code failed = boost::asio::error::timed_out;
   tcp::resolver resolver(io);
@@ -272,6 +278,9 @@ std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::share
 
   if (config->cluster_enable) {
     lines.push_back(check_certificate(logger, "cluster certificate", config->cluster_cert, config->cluster_key));
+    if (const auto rsa = servers::tls::rsa_in_file(config->cluster_ca); !rsa.empty()) {
+      lines.push_back(line(false, "cluster CA", config->cluster_ca + " - " + rsa + ", and RSA is refused: make the CA with an EC key"));
+    }
 
     std::size_t peers = 0;
     for (const auto& node : nodes->list(std::chrono::seconds::max())) {
@@ -315,6 +324,18 @@ std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::share
     if (!reached_address.empty()) lines.push_back(line(true, "address verified", "reached by " + joined(reached_address)));
   }
 
+  // The push services that accept RSA, as named exceptions to its refusal (servers/tls_policy.h).
+  for (const auto& url : config->push_urls) {
+    const auto scheme = Util::to_lower(types::URL(url).scheme);
+    if (scheme == "apns") lines.push_back(warning("push apns", "APNs serves only RSA certificates; accepted from Apple's hosts as a named exception"));
+    if (scheme == "fcm") {
+      lines.push_back(warning("push fcm", "signs in with the RSA key Google issues (RS256), a named exception; Google publishes its public half"));
+    }
+    if (scheme == "webpush") {
+      lines.push_back(warning("push webpush", "Mozilla's push service serves only RSA certificates; accepted from it as a named exception"));
+    }
+  }
+
   lines.push_back(check_address(*config));
 
   return lines;
@@ -335,6 +356,8 @@ std::vector<CheckLine> check_trunks(const std::shared_ptr<datastores::Datastore>
 
   for (const auto& trunk : listed.value) {
     const auto what = "trunk " + trunk->name;
+    if (trunk->tls_allow_rsa) lines.push_back(warning(what, "accepts its carrier's RSA certificate (tls_allow_rsa); RSA is refused everywhere else"));
+
     const auto& next = trunk->proxy.empty() ? trunk->uri : trunk->proxy;
     const types::SIPUri uri(next);
     if (!uri.valid || uri.host.empty()) {
@@ -427,6 +450,7 @@ plugins::Result<std::string> options_probe(const types::Trunk& trunk, const dns:
     boost::asio::ssl::context context(boost::asio::ssl::context::tls_client);
     const bool tls = hop.transport == "tls";
     if (tls) {
+      servers::tls::harden(context);
       context.set_verify_mode(boost::asio::ssl::verify_peer);
       if (trunk.tls_ca.empty()) {
         context.set_default_verify_paths();
@@ -438,7 +462,9 @@ plugins::Result<std::string> options_probe(const types::Trunk& trunk, const dns:
 
     boost::asio::ssl::stream<tcp::socket> stream(io, context);
     if (tls) {
-      stream.set_verify_callback(boost::asio::ssl::host_name_verification(target.host));
+      // As the node connects: RSA refused unless the trunk accepts its carrier's.
+      if (trunk.tls_allow_rsa) servers::tls::permit_rsa(stream.native_handle());
+      stream.set_verify_callback(servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(target.host), trunk.tls_allow_rsa));
       SSL_set_tlsext_host_name(stream.native_handle(), target.host.c_str());
     }
 
@@ -513,7 +539,7 @@ std::string report(const std::vector<CheckLine>& lines) {
 
   std::string out;
   for (const auto& entry : lines) {
-    out += entry.ok ? "ok    " : "FAIL  ";
+    out += !entry.ok ? "FAIL  " : entry.warning ? "warn  " : "ok    ";
     out += entry.what + std::string(width - entry.what.size() + 2, ' ') + entry.detail + "\n";
   }
   return out;

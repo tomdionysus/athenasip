@@ -239,7 +239,8 @@ struct CarrierFixture : CoreFixture {
     auto future = promise.get_future();
     core->post([&]() {
       core->channel_connect(
-          "tls", "127.0.0.1", server->port(), [&promise](plugins::Result<std::shared_ptr<Channel>> result) { promise.set_value(std::move(result)); }, trunk_ca);
+          "tls", "127.0.0.1", server->port(), [&promise](plugins::Result<std::shared_ptr<Channel>> result) { promise.set_value(std::move(result)); },
+          trunk_ca ? std::optional<types::TrunkTls>(types::TrunkTls{*trunk_ca}) : std::nullopt);
     });
     return future.get();
   }

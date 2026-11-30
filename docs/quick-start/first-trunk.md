@@ -83,7 +83,7 @@ curl -X POST "$ATHENA_API/trunks" \
 
 | | |
 |---|---|
-| `uri` | The carrier's SIP server. `;transport=tls` on the end for TLS, which the node verifies against the system's CAs, or `tls_ca` |
+| `uri` | The carrier's SIP server. `;transport=tls` on the end for TLS, which the node verifies against the system's CAs, or `tls_ca`. A carrier whose certificate is RSA is refused unless the trunk sets `tls_allow_rsa: true` ([certificates](../certificates.md#no-rsa)). |
 | `register` | Most carriers want the node to register so they know where to send calls. Leave it out for a carrier that sends to a fixed address. |
 | `inbound_addresses` | Where the carrier's calls come from. A call from anywhere else is not the carrier's. |
 | `prefixes` | The numbers this trunk carries, here every UK number |

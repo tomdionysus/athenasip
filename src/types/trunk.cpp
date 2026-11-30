@@ -102,6 +102,7 @@ boost::json::object Trunk::to_json() const {
   out["inbound_addresses"] = std::move(inbound);
 
   out["tls_ca"] = tls_ca;
+  out["tls_allow_rsa"] = tls_allow_rsa;
   out["attributes"] = attributes;
   out["created_at"] = static_cast<std::int64_t>(created_at);
   return out;
@@ -117,6 +118,7 @@ Trunk Trunk::from_json(const boost::json::object& stored) {
   trunk.username = text(stored, "username");
   trunk.password = text(stored, "password");
   trunk.tls_ca = text(stored, "tls_ca");
+  if (const auto* allow = stored.if_contains("tls_allow_rsa"); allow != nullptr && allow->is_bool()) trunk.tls_allow_rsa = allow->as_bool();
 
   if (const auto* registration = stored.if_contains("register"); registration != nullptr && registration->is_object()) {
     const auto& r = registration->as_object();

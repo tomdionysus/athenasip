@@ -78,7 +78,7 @@ through the coordinating session.
   what mqtt5 takes from Beast's websocket). Dannan takes headers only, plus Boost.JSON with its
   HTTP core.
 
-Dannan's releases: pin `0.12.1` (2026-11-24, from the coordinating session, in place of the
+Dannan's releases: pinned at `0.12.3` since 2026-11-30 (its no-RSA patch); `0.12.1` was chosen on 2026-11-24, from the coordinating session, in place of the
 `0.11.1` pinned the day before: Dagda `0.5.0`, which the `dagda://` datastore needs, is built on
 Dannan 0.12, and Dagda's library is tied to its exact Dannan, so AthenaSIP moves once onto the
 pair). `0.12.0` changed the ABI; `0.12.1` is a patch on it and the first with arm64 packages.
@@ -143,11 +143,12 @@ pinning. What they mean for AthenaSIP, read 2026-11-23:
 - **`mqtt://` takes a list of brokers** and reconnects to the next with backoff and jitter. Useful
   with any broker pair today, and what Lir asks of a client until its DNS name exists.
 
-### B. Dannan 0.12.1, tagged: under way
+### B. Dannan, linked: under way
 
-`find_package(dannan 0.12.1 CONFIG REQUIRED)`, Boost.JSON from libdannan alone, and Dannan built
-at the tag by `tools/ci.sh` with each step's compiler and sanitizer (`feature/dannan-pin`,
-2026-11-24). Note in the pinning commit what of AthenaSIP's own it replaces.
+Done (2026-11-30, on `develop`, CI green): `find_package(dannan 0.12.3 CONFIG REQUIRED)`, Boost.JSON
+from libdannan alone, and Dannan built at the tag by `tools/ci.sh` with each step's compiler and
+sanitizer. 0.12.3 refuses RSA at both ends of its TLS and in a cluster CA, as AthenaSIP does. What
+remains of this part waits on the question below.
 
 **`cluster.*` is Dannan's** (the maintainer, 2026-11-22: it belongs to the node settings, and no
 hosted system uses it for its own listener). Dannan's `add_node_settings` adds, under `cluster.`:
@@ -192,7 +193,7 @@ goes to Dannan to check against `node_config()` when part B is drawn. Existing n
   `query(name, type)` interface so its tests stay. Dannan sends the shape before any code; ours
   was offered as a reference (RFC 5452 checks, negative caching, the fuzz target).
 
-### C. Lugh 0.7.0, on Dannan 0.12.1 (ask Lugh for the tag when this starts)
+### C. Lugh 0.7.0, on Dannan 0.12 (ask Lugh for the tag when this starts)
 
 - Lugh as a second identity source for the admin API, one code path for both: the six roles
   as scopes `athenasip:<role>`, verified offline by `lugh_client`'s `RelyingParty`; the console

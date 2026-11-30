@@ -13,7 +13,7 @@ On the hosts the same day: rtpengine's DTLS certificate pinned to P-256 on node-
 cluster CA's private key moved off node-b to the maintainer's Mac, and (by the Macha session) the
 athenasip.com chains and the build machines' SSH freed of RSA. fi-1 is gone for the foreseeable
 future (the maintainer, 2026-11-30): node-b and node-c take its place for AthenaPhone's runs. Part B
-of the stack plan is under way: Dannan `0.12.1` is linked (merged the same day), and its design
+of the stack plan is under way: Dannan is linked, pinned at `0.12.3`, its no-RSA release (merged the same day), and its design
 question, inter-node SIP over Dannan's listener or AthenaSIP's own, waits for the maintainer.
 
 **Before that (2026-11-24).** The RESP client replaced `boost::redis`, the build moved to Debian
@@ -38,10 +38,10 @@ What is waiting on the maintainer is the first list below; read it before anythi
 
 The stack: AthenaSIP is one of the Cluster Stack's projects (Decisions, 2026-11-20), and
 `TODO/2026-11-20-stack-integration.md` is the plan for what it takes from Dannan, Dagda, Lir,
-Mimir and Lugh. Dannan `0.12.1` is the release to pin (2026-11-24, from the coordinating session:
+Mimir and Lugh. Dannan is pinned at `0.12.3` (0.12 from 2026-11-24, from the coordinating session:
 Dagda `0.5.0`, with the register map (D6) and leases (D5) the in-process datastore needs, is built
-on Dannan 0.12, and Dagda's library is tied to its exact Dannan; 0.12.1 has packages for both
-architectures). The datastore and the bus wait on Dagda 0.5.0 and its log (D9).
+on Dannan 0.12, and Dagda's library is tied to its exact Dannan; 0.12.3, 2026-11-30, refuses RSA
+throughout, as AthenaSIP does). The datastore and the bus wait on Dagda 0.5.0 and its log (D9).
 
 **Do not prefer nodes** (the maintainer, 2026-11-23, through the coordinating session): a job that
 needs cores takes whichever build machine has them free now, never a particular one for its warm
@@ -64,30 +64,21 @@ and against the record and the docs on 2026-11-22, without re-checking the code.
 in two lists: **Next**, which nothing blocks, in the order to work it, and **Waiting on
 something**, each item with what it waits on.
 
-**Two live nodes**, neither production, both still on `0.12.0` (deployed 2026-10-13, the binary
-built on node-a and copied to node-b with the systemd unit; the previous binary kept as
-`/usr/local/bin/athenasip.previous` on each; `verify.py` 15 of 15 after). Neither has `0.13.0`.
-- `node-a` (10.101.1.20): `lua://` with `athenasip.trunks` from
-  `/etc/athenasip/scripts/main.lua` (previous configuration `config.yaml.before-lua`), and a
-  trunk to node-b, registering as node-b's subscriber 1003 through 10.102.1.50.
-  Deploying there is standing-authorised; touch the files changed since the last deploy
-  before building (a stale object crash-looped it on 2026-10-09).
-- `node-b` on 10.102.1.20 (the maintainer reinstalled the host; AthenaSIP set up again on
-  2026-11-01 at his request, `develop` at `1b1c3c5` built on the host): the realm
-  `athenasip.com`, secure transports only (TLS 5061 and WSS 8089; nothing unencrypted), Redis and
-  Mosquitto on loopback, rtpengine and coturn (3478, TLS 5349), the admin API and console on
-  loopback behind the shared HAProxy at `https://athenasip.com` (Let's Encrypt, DNS-01 by hand).
-  Each deploy there needs the maintainer's yes. The old node's trunk to the carrier, its
-  subscribers and node-a's trunk to it are gone with the reinstall; `test/interop/live.json`
-  still describes them (Next).
-- A probe on node-a (`athenasip-probe.timer`) runs `test/interop/verify.py
-  test/interop/live.json` every 15 minutes and publishes `athenasip/probes/node-a/calls`.
-  A manual run at the same time as the probe fails some checks: both use subscribers 1901
-  and 1902.
-- TURN on both (2026-10-11): native coturn on 3478 UDP/TCP, relay 24000-24100, credentials
-  minted by each node under `http.api.turn_shared_secret` and handed out by
-  `/api/v1/subscriber/{realm}/config`. node-a's is reachable only where 10.101.1.20 is; node-b's
-  from anywhere once its router forwards the ports (Waiting on the maintainer, 3).
+**The live nodes**, neither production. node-a (fi-1) is gone for the foreseeable future (the
+maintainer, 2026-11-30), with its probe timer and its trunk to node-b.
+- `node-b` on 10.102.1.20 (reinstalled; AthenaSIP set up again on 2026-11-01): `0.13.2` from the
+  arm64 package (2026-11-23), the realm `athenasip.com`, secure transports only (TLS 5061 and WSS
+  8089), Redis and Mosquitto on loopback, rtpengine (DTLS certificate P-256) and coturn (3478, TLS
+  5349), the admin API and console on loopback behind the shared HAProxy at
+  `https://athenasip.com` (Let's Encrypt, ECDSA, chain to ISRG Root YE). Its cluster listener is up
+  with the cluster's certificates; the cluster CA's private key is off the node, on the
+  maintainer's Mac. Probe subscribers 1901 and 1902 (recreated 2026-11-30), password only in
+  `/root/.athenasip-probe-password` there. Each deploy there needs the maintainer's yes.
+- `node-c` (inverbeg.athenasip.com, another site): `0.13.2`, rtpengine and coturn installed,
+  stopped and disabled, waiting for the in-process drivers (The third node).
+- TURN credentials are minted by each node under `http.api.turn_shared_secret` and handed out by
+  `/api/v1/subscriber/{realm}/config`; node-b's coturn is reachable from outside once its router
+  forwards the ports (Waiting on the maintainer, 3).
 
 **What passed for `0.13.0`** (2026-11-20, on an arm64 build machine, Debian 13): `tools/ci.sh`
 `check`, `release`, `asan` (with UBSan, leak checking off), `tsan` (1644 tests each, with Redis and
@@ -118,19 +109,26 @@ the lists because a session that has lost its context needs to see them first.
    TCP 3478; UDP 22000-22200 and 24000-24100) and TCP 80 to 10.102.1.50, after which the node is
    tested from outside; PROXY protocol v2 (Next, Found setting up node-b); and the
    certificate's renewal, by hand with a TXT record or automated with Route 53 credentials. It
-   expires 2027-01-30. `0.13.1` is to be deployed there and to node-c (the maintainer, 2026-11-22).
+   expires 2027-01-30.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
 5. **What is left of the stack's decisions** (`TODO/2026-11-20-stack-integration.md`): whether
-   admin users stay local beside Lugh or move to Lugh alone, and the Boost version (agreed
-   with Dannan to try the system Boost with the Redis and MQTT clients as pinned sources).
+   admin users stay local beside Lugh or move to Lugh alone; and part B's question, whether SIP
+   between nodes runs over Dannan's listener and connector or keeps a listener of AthenaSIP's own
+   (which decides what `cluster.*` names), a recommendation to come with it. (The Boost version is
+   settled: Debian's 1.83 now, the stack's 1.92.0 with Dannan 0.14.0.)
 6. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a
    migration of every stored subscriber and binding key, so it waits for a decision on how.
-7. **Releases before `0.13.0`**: GitHub releases for `0.10.0` to `0.12.0` (notes written); the
+7. **Releases**: the GitHub releases and apt staging of `0.13.1` and `0.13.2` (tagged, the arm64
+   packages built and deployed); GitHub releases for `0.10.0` to `0.12.0` (notes written); the
    Docker image and the Homebrew tap (`blackravenltd/homebrew-athenasip`) for any release; whether
    images go to Docker Hub at all. athenasip.org's "Where it stands" says presence is not built
    and AthenaPhone is iOS and Android (review finding 48); the site is outside the repo.
-8. **The phone, when the maintainer lends it**: the browser call to AthenaPhone with
+8. **The repository moved** to `tomdionysus/athenasip` (GitHub's notice on each push, 2026-11-30):
+   the local remote, `debian/control`'s Homepage and Vcs fields, the README's links and the
+   Homebrew tap's name still say `blackravenltd`. Whether the tap and the links follow is the
+   maintainer's call; pushes work through the redirect meanwhile.
+9. **The phone, when the maintainer lends it**: the browser call to AthenaPhone with
    `ATHENA_INTEROP_PAGE_URL=https://10.102.1.50:8443` (plain http gives the page no
    microphone), and the hold, DTMF and transfer checks under Waiting on something.
    `phone.py` taps only while AthenaPhone is in front; its wireless adb port is found by mDNS.
@@ -149,7 +147,7 @@ test/e2e/cluster.sh              the same call across two nodes of a cluster
 test/e2e/run.sh --lua            any harness on the standard Lua scripts
 test/e2e/trunk.sh                trunks, with sipp as the carrier
 test/suite/run.sh                everything that runs unattended, the siblings' specs too
-test/interop/verify.py live.json both live nodes, every transport and the trunk
+test/interop/verify.py live.json the live nodes, every transport (live.json is out of date: Next)
 test/interop/phone.py            calls to and from AthenaPhone on the test phone, over adb
 test/interop/up.sh --rtpengine   a node to point a real client at
 test/interop/browser.sh          two browsers calling, direct then relayed through coturn
@@ -547,7 +545,9 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
       forwards).
 - [ ] rtpengine's DTLS certificate on node-b and node-c is configured P-256
       (`dtls-cert-cipher = prime256v1`) and node-b's was regenerated at restart; a handshake that
-      shows its key is still to do (two probes on node-b did not complete one). Its documentation's current default is P-256, its old one RSA 2048.
+      shows its key is still to do (two probes on node-b did not complete one: rtpengine took the
+      answer but no handshake from an address other than the SDP's). Its documentation's current
+      default is P-256, its old one RSA 2048.
 
 ### First after 0.13.0
 
@@ -558,11 +558,12 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
       everything changed since `0.12.0` gets its sipp run: the CANCEL scenarios' 487 CSeq, the
       trunk harness against `trunks/changed` and the OPTIONS answer.
 - [ ] **Sanitizer runs build what they link with the same sanitizer** (the maintainer, 2026-11-20):
-      the three static Boost libraries (thread, json, charconv) are built plain today, which is why
-      UBSan's `vptr` check on Boost.JSON is suppressed (`docs/testing.md`). `tools/ci.sh deps` builds
-      an instrumented copy for `asan` and one for `tsan`, and the suppressions go. Dannan and Dagda,
-      when linked, are built from source with `DANNAN_SANITIZE=address` or `thread`, set before
-      `FetchContent_MakeAvailable(dannan)`.
+      Dannan is (`tools/ci.sh` builds it at the tag with `DANNAN_SANITIZE` for `asan` and `tsan`,
+      and checks the library is instrumented), and Boost.JSON now comes from it. Boost.Thread is
+      Debian's shared library, uninstrumented; whether UBSan's `vptr` suppression for Boost.JSON
+      (`docs/testing.md`) is still needed, now that Boost.JSON is built inside an instrumented
+      libdannan, is to be found by removing it and running `asan`. Dagda, when linked, the same
+      way as Dannan.
 
 ### The third node (2026-11-22)
 
@@ -615,12 +616,11 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       requests and scripts are unchanged; `boost::redis` is gone. `RespTest`, `RespConnectionTest`
       failing first against a stub; the suite with a real Redis 1684 on a build machine. Left: run
       the driver's tests against Mimir when it can take them.
-- [ ] **The build on Debian 13's Boost 1.83**, with `boost::mqtt5` pinned over it (decided
-      2026-11-23): vendored in `third_party/boost-mqtt5` from the 1.89.0 release (the maintainer,
-      2026-11-24), `find_package(Boost 1.83 ...)` without Charconv, `tools/ci.sh deps` installing
-      Debian's packages, and the package's Build-Depends. On `feature/boost-183`. Needed now so
-      AthenaSIP can link libdannan, which is built on 1.83. Boost.JSON comes from libdannan once
-      part B links it.
+- [x] **The build on Debian 13's Boost 1.83**, with `boost::mqtt5` pinned over it (decided
+      2026-11-23, merged and pushed 2026-11-24, CI green): vendored in `third_party/boost-mqtt5`
+      from the 1.89.0 release, `find_package(Boost 1.83 ...)` without Charconv, `tools/ci.sh deps`
+      installing Debian's packages, the package's Build-Depends. Boost.JSON comes from libdannan
+      since part B linked it (2026-11-30).
 - [ ] **The stack's Boost 1.92.0** (decided 2026-11-24, at AthenaSIP's proposal): Dannan builds
       and ships the headers, MQTT5 included, as the stack's own package beside Debian's 1.83 in the
       apt repository, in Dannan 0.14.0 (mid-December), with Dagda following. Boost types are in
@@ -637,10 +637,12 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
       machine in `/root/athenasip-gate/findings/`. Read it, and run it in the suite until it fails
       again, before naming a cause.
-- [ ] `test/interop/live.json` still describes the old node-b (the carrier trunk, node-a's trunk
-      to it): bring it to node-b as it is, or `verify.py` fails there.
+- [ ] `test/interop/live.json` still describes node-a and the old node-b (the carrier trunk,
+      node-a's trunk to it): bring it to node-b as it is now (realm `athenasip.com`, TLS and WSS
+      only, probe subscribers 1901 and 1902), and node-c when it serves, or `verify.py` fails.
 
-Then part B, on Dannan `0.12.1`: inter-node TLS and the CA from Dannan, and
+Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
+its question (Waiting on the maintainer, 5): inter-node TLS and the CA from Dannan, and
 `dannan::config` with the stack's naming (the integration plan has both). Later, each gated in
 that document: Lugh sign-in; the in-process `dagda://` datastore and `dannan://` event system on
 one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved against Lir and the
@@ -685,8 +687,8 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] A client generated from the OpenAPI document in place of the hand-written one; every
       operation in `docs/api/openapi.yaml` carries an `operationId` for it.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard
-      rule): Lugh is on Dannan 0.12.1 on its `develop` (`d567841`, 2026-11-24) and `lugh_client`
-      builds on it; its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
+      rule): Lugh is on Dannan 0.12 on its `develop` and `lugh_client` builds on it (0.7.0 was in
+      its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
       starts: AthenaSIP pins releases, not commits (integration plan, part C).
 
 ### Smaller, unblocked

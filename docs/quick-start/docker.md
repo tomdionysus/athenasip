@@ -6,7 +6,7 @@ administrator, a realm and two subscribers ready to call each other. It needs Do
 nothing else.
 
 ```
-git clone https://github.com/blackravenltd/athenasip.git
+git clone https://github.com/tomdionysus/athenasip.git
 cd athenasip
 docker/up.sh
 ```

@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: AthenaSIP
 Upstream-Contact: Tom Cully <mail@tomcully.com>
-Source: https://github.com/blackravenltd/athenasip
+Source: https://github.com/tomdionysus/athenasip
 
 Files: *
 Copyright: 2026 Tom Cully <mail@tomcully.com>

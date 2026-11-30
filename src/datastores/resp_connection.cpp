@@ -16,6 +16,8 @@
 #include <boost/system/errc.hpp>
 #include <utility>
 
+#include "../servers/tls_policy.h"
+
 namespace athenasip::datastores::resp {
 
 namespace {
@@ -38,8 +40,9 @@ Connection::Connection(boost::asio::io_context& io, std::shared_ptr<loggers::Log
       _in(16 * 1024) {
   if (_settings.tls) {
     // Checks who answers, as mqtts:// does: the server's certificate against the system's roots and ca_file, and its
-    // name against the host it was asked for.
-    _tls_context.set_options(boost::asio::ssl::context::default_workarounds | boost::asio::ssl::context::no_tlsv1 | boost::asio::ssl::context::no_tlsv1_1);
+    // name against the host it was asked for. TLS 1.2 is ECDHE only, and an RSA key anywhere in the chain is refused
+    // (servers/tls_policy.h): the server is the operator's, and its key the operator's choice.
+    servers::tls::harden(_tls_context);
     _tls_context.set_default_verify_paths();
     if (!_settings.ca_file.empty()) {
       boost::system::error_code failed;
@@ -153,7 +156,7 @@ void Connection::_on_connected() {
   _tls = std::make_unique<boost::asio::ssl::stream<boost::asio::ip::tcp::socket>>(std::move(*_socket), _tls_context);
   _socket.reset();
   SSL_set_tlsext_host_name(_tls->native_handle(), _settings.host.c_str());
-  _tls->set_verify_callback(boost::asio::ssl::host_name_verification(_settings.host));
+  _tls->set_verify_callback(servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(_settings.host)));
   _tls->async_handshake(boost::asio::ssl::stream_base::client, [self = shared_from_this(), generation](boost::system::error_code ec) {
     if (generation != self->_generation || self->_state == State::Stopped) return;
     if (ec) return self->_lost("TLS to " + self->_settings.host + " failed - " + ec.message());

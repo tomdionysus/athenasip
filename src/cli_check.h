@@ -26,6 +26,8 @@ struct CheckLine {
   bool ok = false;
   std::string what;
   std::string detail;
+  // Passes, but says something an operator should know: an RSA certificate accepted as a named exception.
+  bool warning = false;
 };
 
 // How to wait for an async connect; main supplies it so checks run on its executor.

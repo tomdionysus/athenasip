@@ -109,6 +109,9 @@ bool WebpushPushService::configure(const YAML::Node& own_root, const Config& sys
   if (own_root["ca_file"]) options.ca_file = own_root["ca_file"].as<std::string>();
   // Review finding 34: a subscriber writes the URL this node POSTs to, so by default it must be a public address.
   options.public_only = !(own_root["allow_private_destinations"] && own_root["allow_private_destinations"].as<bool>());
+  // Mozilla's push service serves only RSA certificates, so it is a named exception to the refusal of RSA
+  // (servers/tls_policy.h). Chrome's (FCM) and Apple's serve ECDSA and are held to it.
+  options.rsa.hosts = {".push.services.mozilla.com"};
 
   auto client = std::make_shared<HttpsClient>(_base_logger, options);
   if (!client->error().empty()) {
@@ -121,6 +124,7 @@ bool WebpushPushService::configure(const YAML::Node& own_root, const Config& sys
   _client = std::move(client);
 
   _logger->info("VAPID public key " + _public_key);
+  _logger->warn("Mozilla's push service serves only RSA certificates: accepted from it as a named exception, while RSA is refused everywhere else");
   return true;
 }
 

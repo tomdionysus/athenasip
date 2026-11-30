@@ -94,6 +94,10 @@ std::string TrunksAPI::apply(const boost::json::object& body, types::Trunk& trun
   if (const auto username = string_field(body, "username")) trunk.username = *username;
   if (const auto password = string_field(body, "password")) trunk.password = *password;
   if (const auto ca = string_field(body, "tls_ca")) trunk.tls_ca = *ca;
+  if (const auto* allow = field(body, "tls_allow_rsa")) {
+    if (!allow->is_bool()) return "tls_allow_rsa is true or false";
+    trunk.tls_allow_rsa = allow->as_bool();
+  }
 
   if (const auto* registration = field(body, "register")) {
     if (!registration->is_object()) return "register is an object: {enabled, expires, contact_user}";

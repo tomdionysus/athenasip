@@ -4,7 +4,17 @@ Work happens on `develop`; `main` carries the last release, `0.13.0` (2026-11-20
 released on GitHub and in the apt repository for amd64 and arm64. Every release from `0.5.0`
 on is tagged. Line numbers refer to the current tree; update them as files move.
 
-**Resume here (2026-11-23, evening).** `0.13.2` is tagged and on node-b and node-c from the arm64
+**Resume here (2026-11-30).** RSA is refused (Decisions, 2026-11-30), on `feature/no-rsa`, not
+yet merged: a listener will not serve RSA, the cluster, Redis and MQTT will not trust it, TLS 1.2 is
+ECDHE with AEAD only, and APNs, Mozilla's Web Push, FCM's sign-in and opted-in trunks are the
+warned exceptions. The snakeoil set in `tls/` is P-256 now, a new CA: AthenaPhone's fixtures and
+node-a, which trust or serve the old one, take the new files (Next, After the RSA refusal). On the
+hosts the same day: rtpengine's DTLS certificate pinned to P-256 on node-b and node-c, the cluster
+CA's private key moved off node-b to the maintainer's Mac, and (by the Macha session) the
+athenasip.com chains and the build machines' SSH freed of RSA. `feature/dannan-pin` (Dannan
+0.12.1) also waits to merge.
+
+**Before that (2026-11-23, evening).** `0.13.2` is tagged and on node-b and node-c from the arm64
 package (GitHub release and apt staging wait for the maintainer). Stack part A is done but for
 `live.json`. Decided today (Decisions, 2026-11-23): in the stack, AthenaSIP uses Dagda and Dannan
 in-process for storage and messaging, and every existing backend stays. So node-c does not join
@@ -181,6 +191,17 @@ was silently skipped, a TURN username no browser could use.
 ## Decisions
 
 Dated, and not reopened without asking.
+
+- (2026-11-30) **No RSA** (the maintainer, on a possible complete classical break of RSA; also the
+  maintainer's standing rule for every project). Nothing this node serves rests on RSA: no RSA key
+  or certificate on a listener, and no RSA-signed certificate in a served chain. Nothing it trusts
+  for itself does either: the cluster's CA and certificates, its peers, Redis and an MQTT broker.
+  TLS 1.2 is ECDHE with AEAD only (`src/servers/tls_policy.*`). Where a third party offers nothing
+  else, a named exception accepts it on that connection alone, warned at startup and by `--check`:
+  APNs (Apple's hosts), Web Push to Mozilla's service, FCM's sign-in (signed with the RSA key Google
+  issues; its servers are ECDSA and held to it), and a trunk with `tls_allow_rsa: true`, warned at
+  each connection as well (the maintainer chose the warned exceptions over refusing those services,
+  and the per-trunk opt-in over refusing carriers).
 
 - (2026-11-23) **`redis://` gets a RESP client written by hand on Asio, in place of `boost::redis`**
   (the maintainer, on the Boost proof: `boost::redis` needs Asio from Boost 1.86, `boost::mqtt5`
@@ -499,6 +520,19 @@ none of them is mistaken for compliance. **Re-checked against the tree on 2026-1
 ## Next
 
 Nothing here waits on a device, a carrier, the maintainer or another repository. In order.
+
+### After the RSA refusal (2026-11-30)
+
+- [ ] Merge `feature/no-rsa` once the maintainer has seen it; hosted CI runs the Redis and MQTT
+      suites against it (the build machine had neither).
+- [ ] node-a serves a certificate signed by the old snakeoil CA (RSA 4096): give it one from the new
+      P-256 set (`tls/generate.sh --server-only --out DIR 10.101.1.20`) and redeploy. It was not
+      reachable on 2026-11-30. Until then a client trusting the new `tls/ca/snakeca.crt` refuses it.
+- [ ] AthenaPhone's fixtures trust `tls/ca/snakeca.crt`: tell its session the CA changed, when one
+      is running.
+- [ ] rtpengine's DTLS certificate on node-b is configured P-256 (`dtls-cert-cipher = prime256v1`)
+      and was regenerated at restart; a handshake that shows its key is still to do (two probes
+      did not complete one). Its documentation's current default is P-256, its old one RSA 2048.
 
 ### First after 0.13.0
 

@@ -8,6 +8,7 @@
 
 #include <exception>
 #include <system_error>
+#include <tuple>
 
 #include "../channel.h"
 #include "stream_connection.h"

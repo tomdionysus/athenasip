@@ -18,6 +18,7 @@
 #include <boost/json.hpp>
 #include <chrono>
 #include <optional>
+#include <tuple>
 #include <unordered_set>
 
 #include "channel.h"

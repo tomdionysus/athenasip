@@ -4052,3 +4052,31 @@ Findings 43 and 44.
   register map is public ahead of 0.5.0. Next in the plan: part B, linking libdannan on 1.83.
   Waiting on the maintainer: the GitHub releases and apt staging of 0.13.1 and 0.13.2,
   `live.json`'s subscribers, inverbeg's router forwards, `CODECOV_TOKEN`.
+
+## 2026-11-30: No RSA
+
+- [x] **The audit** (the maintainer: RSA-2048 may have been broken). Deployed, nothing served RSA:
+      node-b's SIP TLS, WSS, HTTPS through HAProxy and TURN, node-c's certificates and both nodes'
+      cluster CA and certificates were P-256, and TLS 1.3 there negotiated X25519MLKEM768. Found:
+      rtpengine's DTLS certificate (RSA 2048 by its old default), the athenasip.com chains' RSA
+      cross-certificate, and RSA SSH host keys on three build machines. In the code: the listeners
+      and every client took OpenSSL's defaults, so an RSA certificate loaded, was trusted, and TLS
+      1.2 could agree static RSA key exchange; the snakeoil set was RSA 4096.
+- [x] **RSA refused** (`feature/no-rsa`, Decisions, 2026-11-30): `src/servers/tls_policy.*`, used by
+      every listener, the cluster's mutual TLS, TLS to trunks, `rediss://`, `mqtts://` and the push
+      clients; `tls_allow_rsa` on a trunk; the push exceptions named and warned; `--check` reports an
+      RSA certificate with the reason, an RSA cluster CA, and each exception as `warn`. The
+      snakeoil set regenerated as P-256 with `clientAuth`, beside `tls/rsa-test.*`, an RSA 3072
+      certificate for the tests that prove the refusal. Eleven new tests failed against a
+      permissive stand-in and pass with the policy (TlsPolicyTest 9, the HTTPS client, Redis, the
+      check); six more pass either way (field and wiring). Suite on a build machine: 1628 passed,
+      75 skipped (no Redis or broker there).
+- [x] **On the hosts**: rtpengine `dtls-cert-cipher = prime256v1` on node-b (restarted with no
+      sessions) and node-c (stopped, file only), backups `rtpengine.conf.before-p256`; the cluster
+      CA's private key moved off node-b to the maintainer's Mac
+      (`/Users/tom/devroot/.offline/athenasip-cluster-ca/`, checked by hash and against `ca.crt`)
+      and shredded on the node with the two node-key duplicates beside it. The Macha session, on
+      the maintainer's instruction, removed the RSA cross-certificate from the athenasip.com chains
+      and RSA from SSH on node-b, node-c and the build machines.
+- Handoff: `feature/no-rsa` and `feature/dannan-pin` wait to merge; fi-1 and AthenaPhone take the
+  new snakeoil set (ACTIVE.md, Next, After the RSA refusal).

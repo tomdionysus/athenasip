@@ -1811,6 +1811,11 @@ components:
         tls_ca:
           type: string
           description: A CA file for TLS to the trunk; empty is the system's store, and on an update an empty string clears it
+        tls_allow_rsa:
+          type: boolean
+          description: >-
+            Accept the carrier's RSA certificate, which is otherwise refused; warned of at startup, at each connection
+            and by --check. False by default.
         attributes:
           type: object
           description: >-

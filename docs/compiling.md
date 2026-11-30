@@ -3,7 +3,7 @@
 ## Dependencies
 
 CMake 3.23 or newer, a C++20 compiler, Boost 1.83.0 or newer (`thread` is linked; the rest
-is header-only), [Dannan](https://github.com/tomdionysus/dannan) 0.12.1 or a later 0.12 patch,
+is header-only), [Dannan](https://github.com/tomdionysus/dannan) 0.12.3 or a later 0.12 patch,
 the stack's network layer, which also carries Boost.JSON's compiled part, OpenSSL, yaml-cpp, nghttp2, which
 APNs needs because it speaks only HTTP/2, and Lua 5.4, for [scripting](scripting.md).
 CMake finds nghttp2 through pkg-config.

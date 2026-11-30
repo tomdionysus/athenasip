@@ -528,8 +528,8 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 - [ ] node-a serves a certificate signed by the old snakeoil CA (RSA 4096): give it one from the new
       P-256 set (`tls/generate.sh --server-only --out DIR 10.101.1.20`) and redeploy. It was not
       reachable on 2026-11-30. Until then a client trusting the new `tls/ca/snakeca.crt` refuses it.
-- [ ] AthenaPhone's fixtures trust `tls/ca/snakeca.crt`: tell its session the CA changed, when one
-      is running.
+- [x] AthenaPhone told the snakeoil CA changed (2026-11-30, at the maintainer's word): it takes the
+      new `tls/ca/snakeca.crt`, and node-a stays on the old set until redeployed.
 - [ ] rtpengine's DTLS certificate on node-b is configured P-256 (`dtls-cert-cipher = prime256v1`)
       and was regenerated at restart; a handshake that shows its key is still to do (two probes
       did not complete one). Its documentation's current default is P-256, its old one RSA 2048.

@@ -33,7 +33,7 @@ node can reach. Each node needs to reach:
 |---|---|
 | Redis, `6379/tcp` | The datastore |
 | The broker, `1883/tcp` | The event bus |
-| Every other node, `5062/tcp` | The inter-node listener (`cluster.port`) |
+| Every other node, `5062/tcp` | The inter-node listener (`peers.listen.port`) |
 | Every other node's SIP UDP port | Only if nodes find their own address (below) |
 
 ## 2. Certificates
@@ -64,13 +64,15 @@ udp:
 tcp:
   port: 5060
 
-cluster:
+peers:
   enable: true
-  port: 5062
-  advertise: 10.0.0.11         # must be one of the node's --san names
-  ca: /etc/athenasip/cluster/ca.crt
-  cert: /etc/athenasip/cluster/node-a.crt
-  key: /etc/athenasip/cluster/node-a.key
+  listen:
+    port: 5062
+    advertise: 10.0.0.11       # must be one of the node's --san names
+  tls:
+    ca: /etc/athenasip/cluster/ca.crt
+    certificate: /etc/athenasip/cluster/node-a.crt
+    key: /etc/athenasip/cluster/node-a.key
 
 datastore:
   url: "redis://10.0.0.5:6379/0"

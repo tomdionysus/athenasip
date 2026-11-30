@@ -185,7 +185,7 @@ void AddressDiscovery::review() {
     }
 
     // Try the peer's inter-node listener, as forwarding would, every ten minutes.
-    if (core->config->cluster_enable && !node.cluster_address.empty() && node.cluster_port != 0) {
+    if (core->config->peers_enable && !node.cluster_address.empty() && node.cluster_port != 0) {
       const auto at = node.cluster_address + ":" + std::to_string(node.cluster_port);
       const auto previous = _cluster_probed.find(node.id);
       if (previous == _cluster_probed.end() || previous->second.at != at || now - previous->second.when >= std::chrono::minutes(10)) {
@@ -212,7 +212,7 @@ void AddressDiscovery::review() {
     _probe(node.id, node.discovered, port);
   }
 
-  const bool unreachable = core->config->cluster_enable && probed && !reached_cluster;
+  const bool unreachable = core->config->peers_enable && probed && !reached_cluster;
   if (unreachable != _cluster_unreachable) {
     _cluster_unreachable = unreachable;
     if (unreachable) {

@@ -774,7 +774,7 @@ Core::Advertised Core::advertised_for(const Channel& channel) const {
   // A peer node is always given the inter-node listener: the local end of a connection
   // this node opened is a port nothing listens on.
   if (!channel.peer_node().empty()) {
-    if (const auto cluster = config->advertised_cluster()) {
+    if (const auto cluster = config->advertised_peers()) {
       out.host = cluster->address;
       out.port = cluster->port;
       return out;
@@ -1417,7 +1417,7 @@ std::string Core::node_status_json(const std::string& status) const {
   const auto uptime = _started_at == 0 ? 0 : static_cast<std::int64_t>(std::time(nullptr) - _started_at);
 
   auto report = boost::json::parse(node_status_json(status, config->sip_node_id, _version, datastore ? datastore->describe() : "none", uptime,
-                                                    config->events_status_interval, config->advertised_transports(), config->advertised_cluster()))
+                                                    config->events_status_interval, config->advertised_transports(), config->advertised_peers()))
                     .as_object();
 
   // The policy, and what identifies its rules: nodes of one cluster should agree.

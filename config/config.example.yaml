@@ -66,14 +66,16 @@ websocket:
   tls: false                      # a page served over https can only use wss
   # secure_port: 9443             # wss beside ws, with the tls section's certificate
 
-cluster:                          # needs a redis:// datastore and an mqtt:// bus
+peers:                            # SIP between nodes; needs a shared datastore and bus
   enable: false
-  address: 0.0.0.0
-  port: 5062
-  # advertise: node-a.example.com # the node's certificate must name it
-  # ca: /etc/athenasip/cluster/ca.crt
-  # cert: /etc/athenasip/cluster/node-a.crt
-  # key: /etc/athenasip/cluster/node-a.key
+  listen:
+    address: 0.0.0.0
+    port: 5062
+    # advertise: node-a.example.com   # the node's certificate must name it
+  # tls:
+  #   ca: /etc/athenasip/cluster/ca.crt
+  #   certificate: /etc/athenasip/cluster/node-a.crt
+  #   key: /etc/athenasip/cluster/node-a.key
 
 datastore:
   url: "memory://"                # keeps nothing over a restart, and serves one node only

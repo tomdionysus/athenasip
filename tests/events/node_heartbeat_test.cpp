@@ -179,9 +179,9 @@ TEST(NodeHeartbeatTest, TheStatusSaysWhereAPeerDialsWhenTheNodeIsInACluster) {
 
   HeartbeatFixture f(30);
   f.on_strand([&f]() {
-    f.config->cluster_enable = true;
-    f.config->cluster_advertise = "10.0.0.1";
-    f.config->cluster_port = 5062;
+    f.config->peers_enable = true;
+    f.config->peers_advertise = "10.0.0.1";
+    f.config->peers_port = 5062;
   });
   f.advance(std::chrono::seconds(30));
 

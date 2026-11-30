@@ -108,8 +108,8 @@ CheckLine check_peer(const std::shared_ptr<loggers::Logger>& logger, const Confi
   const auto where = node.cluster_address + ":" + std::to_string(node.cluster_port);
 
   boost::asio::ssl::context context(boost::asio::ssl::context::tls_client);
-  if (!servers::load_tls_certificates(logger, context, config.cluster_cert, config.cluster_key) ||
-      !servers::require_peer_certificates(logger, context, config.cluster_ca)) {
+  if (!servers::load_tls_certificates(logger, context, config.peers_certificate, config.peers_key) ||
+      !servers::require_peer_certificates(logger, context, config.peers_ca)) {
     return line(false, what, where + " - this node's cluster certificates cannot be loaded");
   }
 
@@ -245,7 +245,7 @@ std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::share
         detail::get_global_io_context().get_executor(), events::topics::node_status("+"),
         [nodes](std::string topic, std::string message) { nodes->observe(topic, message); }, [](plugins::Result<std::shared_ptr<events::Subscription>>) {});
 
-    if (config->cluster_enable) std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    if (config->peers_enable) std::this_thread::sleep_for(std::chrono::milliseconds(1500));
     events->close();
   }
 
@@ -276,10 +276,10 @@ std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::share
   }
   if (config->http_tls_enable) lines.push_back(check_certificate(logger, "http certificate", config->http_tls_cert(), config->http_tls_key()));
 
-  if (config->cluster_enable) {
-    lines.push_back(check_certificate(logger, "cluster certificate", config->cluster_cert, config->cluster_key));
-    if (const auto rsa = servers::tls::rsa_in_file(config->cluster_ca); !rsa.empty()) {
-      lines.push_back(line(false, "cluster CA", config->cluster_ca + " - " + rsa + ", and RSA is refused: make the CA with an EC key"));
+  if (config->peers_enable) {
+    lines.push_back(check_certificate(logger, "cluster certificate", config->peers_certificate, config->peers_key));
+    if (const auto rsa = servers::tls::rsa_in_file(config->peers_ca); !rsa.empty()) {
+      lines.push_back(line(false, "cluster CA", config->peers_ca + " - " + rsa + ", and RSA is refused: make the CA with an EC key"));
     }
 
     std::size_t peers = 0;

@@ -82,7 +82,7 @@ class Config {
 
   // Where a peer reaches the inter-node listener, or nullopt outside a cluster:
   // cluster.advertise, else the bind address, else sip.public_address on a wildcard bind.
-  std::optional<AdvertisedTransport> advertised_cluster() const;
+  std::optional<AdvertisedTransport> advertised_peers() const;
 
   // RFC 4028 section 8.1: the session interval, in seconds, put on a call that asked for
   // none. Zero inserts none. Minimum 90; the RFC recommends 1800.
@@ -226,18 +226,18 @@ class Config {
   // behaviour.qualify_interval: seconds between OPTIONS to a registered client. Zero is never.
   std::uint32_t behaviour_qualify_interval = 0;
 
-  // cluster: the inter-node listener, mutual TLS under the cluster CA
-  // (docs/certificates.md). The same certificates secure the flows this node opens to peers.
-  bool cluster_enable = false;
-  std::string cluster_address = "0.0.0.0";
-  std::uint16_t cluster_port = 5062;
+  // peers: SIP between nodes, mutual TLS under the cluster CA (docs/certificates.md): the inter-node listener
+  // (peers.listen.*) and the flows this node opens to its peers, both with peers.tls.*.
+  bool peers_enable = false;
+  std::string peers_address = "0.0.0.0";
+  std::uint16_t peers_port = 5062;
 
-  // cluster.advertise: what peers dial. It must be a name or address this node's
-  // certificate carries. Empty derives it; see advertised_cluster.
-  std::string cluster_advertise;
-  std::string cluster_ca;
-  std::string cluster_cert;
-  std::string cluster_key;
+  // peers.listen.advertise: what peers dial. It must be a name or address this node's
+  // certificate carries. Empty derives it; see advertised_peers.
+  std::string peers_advertise;
+  std::string peers_ca;
+  std::string peers_certificate;
+  std::string peers_key;
 
   // behaviour.rewrite_contact, the server's default for types::Behaviour::rewrite_contact.
   bool behaviour_rewrite_contact = false;

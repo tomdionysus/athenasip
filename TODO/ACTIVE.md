@@ -1,25 +1,31 @@
 # AthenaSIP - Active Work
 
-Work happens on `develop`; `main` carries the last release, `0.13.0` (2026-11-20), tagged,
-released on GitHub and in the apt repository for amd64 and arm64. Every release from `0.5.0`
-on is tagged. Line numbers refer to the current tree; update them as files move.
+Work happens on `develop`; `main` carries the last release, `0.13.2` (2026-11-23), tagged and
+on node-b and node-c from its arm64 package. `0.13.0` is the last released on GitHub and in the
+apt repository for amd64 and arm64; `0.13.1` and `0.13.2` wait there for the maintainer. Every
+release from `0.5.0` on is tagged. Line numbers refer to the current tree; update them as files move.
 
-**Resume here (2026-11-30).** RSA is refused (Decisions, 2026-11-30), on `feature/no-rsa`, not
-yet merged: a listener will not serve RSA, the cluster, Redis and MQTT will not trust it, TLS 1.2 is
-ECDHE with AEAD only, and APNs, Mozilla's Web Push, FCM's sign-in and opted-in trunks are the
-warned exceptions. The snakeoil set in `tls/` is P-256 now, a new CA: AthenaPhone's fixtures and
-node-a, which trust or serve the old one, take the new files (Next, After the RSA refusal). On the
-hosts the same day: rtpengine's DTLS certificate pinned to P-256 on node-b and node-c, the cluster
-CA's private key moved off node-b to the maintainer's Mac, and (by the Macha session) the
-athenasip.com chains and the build machines' SSH freed of RSA. `feature/dannan-pin` (Dannan
-0.12.1) also waits to merge.
+**Resume here (2026-11-30).** RSA is refused (Decisions, 2026-11-30), merged to `develop`: a
+listener will not serve RSA, the cluster, Redis and MQTT will not trust it, TLS 1.2 is ECDHE with
+AEAD only, and APNs, Mozilla's Web Push, FCM's sign-in and opted-in trunks are the warned
+exceptions. The snakeoil set in `tls/` is P-256 now, a new CA; AthenaPhone reads it from this tree.
+On the hosts the same day: rtpengine's DTLS certificate pinned to P-256 on node-b and node-c, the
+cluster CA's private key moved off node-b to the maintainer's Mac, and (by the Macha session) the
+athenasip.com chains and the build machines' SSH freed of RSA. node-a is gone for the foreseeable
+future (the maintainer, 2026-11-30): node-b and node-c take its place for AthenaPhone's runs. Part B
+of the stack plan is under way: Dannan `0.12.1` is linked (merged the same day), and its design
+question, inter-node SIP over Dannan's listener or AthenaSIP's own, waits for the maintainer.
+
+**Before that (2026-11-24).** The RESP client replaced `boost::redis`, the build moved to Debian
+13's Boost 1.83 with Boost.MQTT5 vendored (`COMPLETED.md`, 2026-11-23 to 2026-11-24). The stack
+moves to Boost 1.92.0 in Dannan 0.14.0 (its item under Next).
 
 **Before that (2026-11-23, evening).** `0.13.2` is tagged and on node-b and node-c from the arm64
 package (GitHub release and apt staging wait for the maintainer). Stack part A is done but for
 `live.json`. Decided today (Decisions, 2026-11-23): in the stack, AthenaSIP uses Dagda and Dannan
 in-process for storage and messaging, and every existing backend stays. So node-c does not join
 node-b over cross-site Redis and MQTT: it waits, stopped, for the in-process drivers (Next, The
-third node). Nine commits on `develop` wait for the maintainer's word to push.
+third node).
 
 **Before that (2026-11-22, evening).** `0.13.0` is out (`COMPLETED.md`, Releases). On `develop`
 since: the leaks at exit are gone and LeakSanitizer is back on in `tools/ci.sh asan`; two of them
@@ -32,9 +38,10 @@ What is waiting on the maintainer is the first list below; read it before anythi
 
 The stack: AthenaSIP is one of the Cluster Stack's projects (Decisions, 2026-11-20), and
 `TODO/2026-11-20-stack-integration.md` is the plan for what it takes from Dannan, Dagda, Lir,
-Mimir and Lugh. Dannan `0.11.1` is the release to pin (2026-11-23: Dagda `0.4.0` needs `0.11.1` or
-later, and the in-process datastore and bus will use Dagda); the datastore and the bus wait on Dagda's
-leases (D5), register map with `walk_from` (D6) and log (D9).
+Mimir and Lugh. Dannan `0.12.1` is the release to pin (2026-11-24, from the coordinating session:
+Dagda `0.5.0`, with the register map (D6) and leases (D5) the in-process datastore needs, is built
+on Dannan 0.12, and Dagda's library is tied to its exact Dannan; 0.12.1 has packages for both
+architectures). The datastore and the bus wait on Dagda 0.5.0 and its log (D9).
 
 **Do not prefer nodes** (the maintainer, 2026-11-23, through the coordinating session): a job that
 needs cores takes whichever build machine has them free now, never a particular one for its warm
@@ -523,18 +530,18 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 
 ### After the RSA refusal (2026-11-30)
 
-- [ ] Merge `feature/no-rsa` once the maintainer has seen it; hosted CI runs the Redis and MQTT
-      suites against it (the build machine had neither).
-- [ ] node-a serves a certificate signed by the old snakeoil CA (RSA 4096): give it one from the new
-      P-256 set (`tls/generate.sh --server-only --out DIR 10.101.1.20`) and redeploy. It was not
-      reachable on 2026-11-30. Until then a client trusting the new `tls/ca/snakeca.crt` refuses it.
-      Then tell AthenaPhone, and run its `test:athenasip` against node-a, as it asked: its node-a
-      accounts on the test phone take the new CA PEM at that point.
+- [x] `feature/no-rsa` merged and pushed (2026-11-30); hosted CI runs the Redis and MQTT suites
+      against it (the build machine had neither).
+- [x] node-a is gone for the foreseeable future (the maintainer, 2026-11-30); it served the old
+      snakeoil set and is not redeployed. node-b and node-c take its place for AthenaPhone's
+      `test:athenasip` and the rtpengine check: both serve Let's Encrypt certificates, so no
+      snakeoil CA is involved.
 - [x] AthenaPhone told the snakeoil CA changed (2026-11-30, at the maintainer's word): it takes the
-      new `tls/ca/snakeca.crt`, and node-a stays on the old set until redeployed.
-- [ ] rtpengine's DTLS certificate on node-b is configured P-256 (`dtls-cert-cipher = prime256v1`)
-      and was regenerated at restart; a handshake that shows its key is still to do (two probes
-      did not complete one). Its documentation's current default is P-256, its old one RSA 2048.
+      new `tls/ca/snakeca.crt`.
+- [ ] AthenaPhone's `test:athenasip` against node-b and node-c (its ask, run by its session).
+- [ ] rtpengine's DTLS certificate on node-b and node-c is configured P-256
+      (`dtls-cert-cipher = prime256v1`) and node-b's was regenerated at restart; a handshake that
+      shows its key is still to do (two probes on node-b did not complete one). Its documentation's current default is P-256, its old one RSA 2048.
 
 ### First after 0.13.0
 
@@ -627,7 +634,7 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
 - [ ] `test/interop/live.json` still describes the old node-b (the carrier trunk, node-a's trunk
       to it): bring it to node-b as it is, or `verify.py` fails there.
 
-Then part B, on Dannan `0.11.1`: inter-node TLS and the CA from Dannan, and
+Then part B, on Dannan `0.12.1`: inter-node TLS and the CA from Dannan, and
 `dannan::config` with the stack's naming (the integration plan has both). Later, each gated in
 that document: Lugh sign-in; the in-process `dagda://` datastore and `dannan://` event system on
 one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved against Lir and the
@@ -672,7 +679,9 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] A client generated from the OpenAPI document in place of the hand-written one; every
       operation in `docs/api/openapi.yaml` carries an `operationId` for it.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard
-      rule), when Lugh tags `0.1.0` (integration plan, part C).
+      rule): Lugh is on Dannan 0.12.1 on its `develop` (`d567841`, 2026-11-24) and `lugh_client`
+      builds on it; its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
+      starts: AthenaSIP pins releases, not commits (integration plan, part C).
 
 ### Smaller, unblocked
 

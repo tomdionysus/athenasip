@@ -217,6 +217,64 @@ TEST(ClusterTlsTest, ACertificateFromAnotherAuthorityNamesNoNode) {
 
 namespace {
 
+// A real handshake to a listener serving a certificate for sip.example.com, from a client asking for sni. Answers
+// the accepted flow's server_name().
+std::string server_name_after_handshake(const std::string& sni) {
+  Certificates certificates;
+  EXPECT_TRUE(ca::issue_node(certificates.cluster.string(), "named", {"sip.example.com"}).ok);
+  const auto file = [&certificates](const std::string& name) { return certificates.file(certificates.cluster, name); };
+
+  net::io_context io;
+  ssl::context server_context(ssl::context::tls_server);
+  server_context.use_certificate_chain_file(file("named.crt"));
+  server_context.use_private_key_file(file("named.key"), ssl::context::pem);
+
+  // The client does not verify: what it asks for is its own choice, and the node must not take it on trust.
+  ssl::context client_context(ssl::context::tls_client);
+  client_context.set_verify_mode(ssl::verify_none);
+
+  tcp::acceptor acceptor(io, tcp::endpoint(net::ip::make_address("127.0.0.1"), 0));
+  auto server = std::make_shared<ssl::stream<tcp::socket>>(io, server_context);
+  ssl::stream<tcp::socket> client(io, client_context);
+  SSL_set_tlsext_host_name(client.native_handle(), sni.c_str());
+
+  boost::system::error_code server_error = net::error::would_block;
+  boost::system::error_code client_error = net::error::would_block;
+  acceptor.async_accept(server->lowest_layer(), [&](const boost::system::error_code& ec) {
+    if (ec) {
+      server_error = ec;
+      return;
+    }
+    server->async_handshake(ssl::stream_base::server, [&](const boost::system::error_code& done) { server_error = done; });
+  });
+  client.lowest_layer().async_connect(acceptor.local_endpoint(), [&](const boost::system::error_code& ec) {
+    if (ec) {
+      client_error = ec;
+      return;
+    }
+    client.async_handshake(ssl::stream_base::client, [&](const boost::system::error_code& done) { client_error = done; });
+  });
+  io.run_for(std::chrono::seconds(5));
+
+  EXPECT_FALSE(server_error) << server_error.message();
+  EXPECT_FALSE(client_error) << client_error.message();
+
+  servers::TLSConnection accepted(server, true);
+  servers::TLSConnection dialled(std::shared_ptr<ssl::stream<tcp::socket>>(&client, [](auto*) {}), true);
+  EXPECT_EQ(dialled.server_name(), "") << "a flow this node dialled names the far end, not this node";
+  return accepted.server_name();
+}
+
+}  // namespace
+
+// The name a TLS client asked for is the name it verified this node by (RFC 5922 7.2), and routes on the flow carry it.
+TEST(ClusterTlsTest, AnAcceptedFlowKnowsTheNameTheClientAskedFor) { EXPECT_EQ(server_name_after_handshake("sip.example.com"), "sip.example.com"); }
+
+// A name the certificate does not cover is the client's say-so, and is not taken.
+TEST(ClusterTlsTest, ANameTheCertificateDoesNotCoverIsNotTaken) { EXPECT_EQ(server_name_after_handshake("other.example.net"), ""); }
+
+namespace {
+
 // A carrier's TLS listener: its own certificate from its own authority, asking nothing of the client.
 struct CarrierFixture : CoreFixture {
   Certificates certificates;

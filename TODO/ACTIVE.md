@@ -660,6 +660,18 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       binding away when they finish, and a WebSocket end keeps one Contact, so back-to-back runs no
       longer fill the address of record's limit (403 Too Many Bindings). Two runs in a row from a
       build machine: 9 of 9 each. node-c joins the file when it serves.
+- [ ] **No sipp harness has registered anyone since 2026-10-26** (found 2026-12-01, running
+      `cluster.sh` for `feature/peers`: 0 of 19, the one-node control included). sipp 3.7.3 answers a
+      challenge with `uri="sip:<remote ip>:<port>"`, not the Request-URI, and the node has refused
+      that since `7ed9653` ("a Digest uri that is not the Request-URI", RFC 2617 3.2.2.5, RFC 3261
+      22.4). Proved against a stand-in registrar: `-auth_uri example.com` gives `uri="sip:example.com"`;
+      a per-message `[authentication uri=...]` is ignored. Unnoticed because hosted CI does not run
+      the harnesses and 0.13.0 and 0.14.x were gated without them. The fix is in the harnesses, not
+      the node: register in a sipp run of its own with `-auth_uri <domain>`, and run each caller
+      scenario without its REGISTER and with `-auth_uri <callee>@<domain>` (`run.sh`, `cluster.sh`,
+      `trunk.sh`, and their `--lua` runs). Needed before the next minor release's gate. Running
+      `cluster.sh` on a build machine needs Compose (unpacked into `/root/athenasip-compose`, used
+      with `DOCKER_CONFIG`) and a writable certificates directory under userns-remap.
 
 Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
 its question, answered 2026-11-30 (Decisions): SIP between nodes over Dannan's listener under
@@ -671,6 +683,13 @@ one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved agains
 
 ### Found setting up node-b (2026-11-01)
 
+- [ ] **A node's own origin is allowed by default** (found 2026-12-01; a design question for the
+      maintainer). React Native's WebSocket, as AthenaPhone's JsSIP engine uses it, sends
+      `Origin: https://<public name>:<wss port>`, the socket's own origin, and node-b's
+      `sip.websocket_allowed_origins` listed only the console's `https://<public name>`, so the
+      upgrade got 403. Fixed on node-b by listing it. A socket's own origin is never cross-site,
+      so allowing `https://<public_address>:<port>` and the bare name without being told would be
+      the least astonishing; recommend it, with a test from RFC 6455 10.2.
 - [ ] **PROXY protocol v2 from a trusted proxy**, on the HTTP and WebSocket listeners
       (asked of the maintainer, not yet answered: Waiting on the maintainer, 3). Behind HAProxy
       every connection comes from HAProxy, so the per-source API limits are shared by everyone,

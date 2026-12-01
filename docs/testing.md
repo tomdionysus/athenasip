@@ -127,9 +127,13 @@ cmake --preset tsan && cmake --build build-tsan -j8 && ./build-tsan/athenasip_te
 ```
 
 `asan` is AddressSanitizer plus UndefinedBehaviourSanitizer; `tsan` is ThreadSanitizer.
-Locally they are for a minor release's check or for hunting a fault that cannot be pinned
-down any other way, not for every change; a patch release and a branch leave them to hosted CI. Day to day, reason about lifetimes and threading and run the
-change against a node.
+Locally they run once per release, again only to fix what that run found, and to hunt a
+fault that cannot be pinned down any other way: never on a branch, after a fix or to
+confirm. Day to day, reason about lifetimes and threading and run the change against a node.
+
+No test, case or suite is run more than ten times (the maintainer, 2026-12-01). A suspected
+flake is found by reading the code and made deterministic in a test (injected time, an
+explicit order, a forced interleaving), never by running it until it fails.
 
 - They take the same `ATHENA_TEST_*` variables as the plain run.
 - An interrupted build can leave a stale object behind. Check the test count matches the

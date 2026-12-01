@@ -14,6 +14,17 @@ week, under Milestone 1. Everything after that is dated as it landed.
 
 Newest first. The detail is below, oldest first.
 
+- **0.14.1** (2026-12-01): routes over TLS and WSS name a host the certificate covers. On node-b, a
+  phone inside `sip.localnet` was given `Service-Route: <sips:10.102.1.20:5061;lr;transport=tls>`.
+  PJSIP followed it, as RFC 3608 says, over a new TLS connection, and checked the certificate
+  against the IP (RFC 5922 7.2); the Let's Encrypt certificate names no IP, so every call ended 503.
+  Found by AthenaPhone's PJSIP engine; JsSIP never saw it because it reuses its one socket. Now
+  `Core::route_for` (Record-Route and Service-Route) names the SNI host on a TLS or WSS flow the
+  node accepted, when its own certificate covers that name, or else `sip.public_address` when it
+  is a name. Via and the media address are unchanged. Red then green on the build cluster: five
+  route tests failed with the fix stubbed out. Gate on neptune, a trixie container with a Redis
+  and a broker: release 1707 passed, 5 skipped, of 1712. As a patch release (the maintainer's rule of
+  2026-12-01), ASan, UBSan and TSan are left to hosted CI; the local sanitizer steps were stopped.
 - **0.14.0** (2026-12-01): RSA refused and Dannan linked. A listener will not serve an RSA key or
   an RSA-signed chain; the cluster, Redis and MQTT will not trust RSA; TLS 1.2 is ECDHE-ECDSA
   with AEAD only. APNs, Mozilla's Web Push, FCM's sign-in and trunks with `tls_allow_rsa` are

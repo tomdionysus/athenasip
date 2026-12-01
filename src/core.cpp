@@ -323,13 +323,15 @@ bool Core::channel_register(std::string endpoint, std::shared_ptr<Channel> chann
 
   // Every address a Record-Route this node writes can carry must be recognised when it
   // comes back as a Route (RFC 3261 16.4), or the node forwards the request to itself:
-  // the local endpoint, the address advertised on this flow, and the public address.
+  // the local endpoint, the address advertised on this flow, the name routes carry on it, and the public address.
   if (channel->_connection) {
     local_address_add(channel->_connection->local_endpoint_name());
 
     const auto local = channel->_connection->local_endpoint();
     const auto advertised = advertised_for(*channel);
     local_address_add(advertised.host + ":" + std::to_string(advertised.port));
+    const auto routed = route_for(*channel);
+    local_address_add(routed.host + ":" + std::to_string(routed.port));
 
     if (const auto public_address = config->public_address(); !public_address.empty()) {
       const auto public_port = config->public_port_for(Util::to_lower(channel->_connection->transport_name()));
@@ -804,6 +806,27 @@ Core::Advertised Core::advertised_for(const Channel& channel) const {
     }
   }
 
+  return out;
+}
+
+Core::Advertised Core::route_for(const Channel& channel) const {
+  auto out = advertised_for(channel);
+  if (!channel._connection || !channel.peer_node().empty()) return out;
+
+  const auto transport = Util::to_lower(channel._connection->transport_name());
+  if (transport != "tls" && transport != "wss") return out;
+
+  if (const auto name = channel._connection->server_name(); !name.empty()) {
+    out.host = name;
+    return out;
+  }
+
+  boost::system::error_code not_an_address;
+  const auto public_address = config->public_address();
+  if (!public_address.empty()) {
+    boost::asio::ip::make_address(public_address, not_an_address);
+    if (not_an_address) out.host = public_address;
+  }
   return out;
 }
 

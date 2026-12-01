@@ -36,6 +36,19 @@ struct AdvertisedFixture : CoreFixture {
   Core::Advertised advertised(const std::shared_ptr<Channel>& channel) {
     return on_strand([this, &channel]() { return core->advertised_for(*channel); });
   }
+
+  Core::Advertised routed(const std::shared_ptr<Channel>& channel) {
+    return on_strand([this, &channel]() { return core->route_for(*channel); });
+  }
+
+  // A TLS flow from a client that asked for sni (empty for none), started once the name is set.
+  std::shared_ptr<Channel> tls_from(const std::string& remote, const std::string& sni, const std::string& transport = "tls") {
+    auto connection = std::make_shared<MockConnection>(transport, remote, 5061, "192.168.1.2", 5061);
+    connection->sni = sni;
+    auto channel = std::make_shared<Channel>(logger, core, connection);
+    on_strand([&channel]() { channel->start(); });
+    return channel;
+  }
 };
 
 }  // namespace
@@ -84,6 +97,55 @@ TEST(AdvertisedAddressTest, WithNoPublicPortTheBoundPortIsUsed) {
   f.config->udp_public_port = 0;
 
   EXPECT_EQ(f.advertised(f.channel_from("198.51.100.9")).port, 5060);
+}
+
+// RFC 5922 7.2: a client following a route over TLS verifies the certificate against the URI's host, so on the LAN,
+// where advertised_for gives the local address, the route names the host the client verified on this flow.
+TEST(AdvertisedAddressTest, ARouteOverTlsNamesTheHostTheClientVerified) {
+  AdvertisedFixture f;
+
+  const auto seen = f.routed(f.tls_from("192.168.1.20", "sip.example.com"));
+  EXPECT_EQ(seen.host, "sip.example.com");
+  EXPECT_EQ(seen.port, 5061);
+}
+
+// The same over WSS (RFC 7118): a browser that follows the route opens a new TLS connection too.
+TEST(AdvertisedAddressTest, ARouteOverWssNamesTheHostTheClientVerified) {
+  AdvertisedFixture f;
+  EXPECT_EQ(f.routed(f.tls_from("192.168.1.20", "sip.example.com", "wss")).host, "sip.example.com");
+}
+
+// A client that sent no name: a public address that is a name stands in for it, even on the LAN.
+TEST(AdvertisedAddressTest, ARouteOverTlsWithoutSniNamesAPublicName) {
+  AdvertisedFixture f;
+  f.config->sip_public_address = "sip.example.com";
+
+  EXPECT_EQ(f.routed(f.tls_from("192.168.1.20", "")).host, "sip.example.com");
+}
+
+// A public address that is an address names nothing a certificate is likely to cover, so the route is unchanged.
+TEST(AdvertisedAddressTest, ARouteOverTlsWithNoNameToGiveIsTheAdvertisedAddress) {
+  AdvertisedFixture f;
+
+  const auto channel = f.tls_from("192.168.1.20", "");
+  EXPECT_EQ(f.routed(channel).host, f.advertised(channel).host);
+}
+
+// Over UDP and TCP the route keeps the address that reaches the far end's side.
+TEST(AdvertisedAddressTest, ARouteOverUdpIsTheAdvertisedAddress) {
+  AdvertisedFixture f;
+  f.config->sip_public_address = "sip.example.com";
+
+  EXPECT_EQ(f.routed(f.channel_from("192.168.1.20")).host, "192.168.1.2");
+}
+
+// A Route naming this node by the host a TLS client verified is this node's (RFC 3261 16.4), so the request is not
+// forwarded back to it.
+TEST(AdvertisedAddressTest, TheNameARouteCarriesIsRecognisedAsThisNode) {
+  AdvertisedFixture f;
+
+  f.tls_from("192.168.1.20", "sip.example.com");
+  EXPECT_TRUE(f.on_strand([&f]() { return f.core->is_local_address("sip.example.com", 5061); }));
 }
 
 // Double Record-Route (RFC 5658 section 3): the Via and the Record-Route facing the LAN callee carry

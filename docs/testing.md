@@ -15,9 +15,18 @@ need Docker, a device or a person are run by hand.
 
 ## Before a release
 
-All of these pass on `develop` before it is merged to `main` and tagged. The first five are
-`tools/ci.sh` steps, run one at a time on a Debian 13 build machine (each starts its own Redis
-and broker), with `ci.yml` green on GitHub as well:
+What a release needs depends on its number (the maintainer, 2026-12-01, the stack's rule):
+
+- A minor release, `x.y.0`, gets the whole list below, once, on `develop` before it is merged
+  to `main` and tagged. A finding is fixed and checked by the one step that found it; the list
+  is not rerun.
+- A patch release, `x.y.z`, and a branch get `tools/ci.sh release` (the build and the unit
+  suite) on the build cluster. Their sanitizers run on hosted CI, whose result is read when it
+  ends.
+
+The `tools/ci.sh` steps run one at a time on a Debian 13 build machine (each starts its own
+Redis and broker), in the background with one wake-up when each ends, with `ci.yml` green on
+GitHub as well:
 
 ```bash
 tools/ci.sh deps        # once per machine: the packages, and Boost into $ATHENA_DEPS
@@ -118,8 +127,8 @@ cmake --preset tsan && cmake --build build-tsan -j8 && ./build-tsan/athenasip_te
 ```
 
 `asan` is AddressSanitizer plus UndefinedBehaviourSanitizer; `tsan` is ThreadSanitizer.
-They are for a release check or for hunting a fault that cannot be pinned down any other
-way, not for every change. Day to day, reason about lifetimes and threading and run the
+Locally they are for a minor release's check or for hunting a fault that cannot be pinned
+down any other way, not for every change; a patch release and a branch leave them to hosted CI. Day to day, reason about lifetimes and threading and run the
 change against a node.
 
 - They take the same `ATHENA_TEST_*` variables as the plain run.

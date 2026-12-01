@@ -6,6 +6,9 @@
 //
 #pragma once
 
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
+
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
 #include <cstddef>
@@ -54,6 +57,20 @@ class Connection {
 
   // The common name of a peer certificate the handshake verified. Empty for any other connection.
   virtual std::string peer_identity() const { return ""; }
+
+  // On a TLS flow this node accepted, the name the client asked for (SNI), when this node's certificate covers it:
+  // the name the client verified. Empty for any other connection, for a flow this node dialled, and for a name the
+  // certificate does not cover, since the client chooses it.
+  virtual std::string server_name() const { return ""; }
+
+ protected:
+  static std::string covered_server_name(SSL* ssl) {
+    if (ssl == nullptr || SSL_is_server(ssl) != 1) return "";
+    const char* name = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
+    X509* certificate = SSL_get_certificate(ssl);
+    if (name == nullptr || certificate == nullptr) return "";
+    return X509_check_host(certificate, name, 0, 0, nullptr) == 1 ? std::string(name) : std::string();
+  }
 };
 
 }  // namespace athenasip::servers

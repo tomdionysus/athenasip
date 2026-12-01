@@ -2528,7 +2528,7 @@ void Proxy::_send_relay_challenge(const std::shared_ptr<transactions::Transactio
 
 std::shared_ptr<headers::SIPIdentityHeader> Proxy::_route_to_this_node(Core& core, const std::string& transport, const Channel& facing,
                                                                        const std::string& token, bool secure) const {
-  const auto advertised = core.advertised_for(facing);
+  const auto advertised = core.route_for(facing);
   auto uri = std::make_shared<SIPUri>();
   uri->valid = true;
   uri->scheme = (transport == "tls" || secure) ? "sips" : "sip";

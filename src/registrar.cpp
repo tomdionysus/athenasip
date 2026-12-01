@@ -590,8 +590,8 @@ std::shared_ptr<headers::Header> Registrar::_service_route(const std::shared_ptr
   route->scheme = (transport == "tls" || transport == "wss") ? "sips" : "sip";
 
   // The advertised address, not the local endpoint: a wildcard-bound UDP listener's is
-  // 0.0.0.0, which no client can route to.
-  const auto advertised = core->advertised_for(*channel);
+  // 0.0.0.0, which no client can route to. Over TLS, a name the certificate covers.
+  const auto advertised = core->route_for(*channel);
   route->host = advertised.host;
   route->port = advertised.port;
 

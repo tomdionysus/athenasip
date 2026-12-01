@@ -1,3 +1,23 @@
+athenasip (0.14.1) trixie; urgency=high
+
+  * Record-Route and Service-Route over TLS and WSS name a host the node's
+    certificate covers: the name the client asked for, or sip.public_address
+    when that is a name. Before, a client inside sip.localnet was given the
+    local address, failed to verify the certificate against it when it
+    followed the route, and could not place calls.
+
+ -- tomdionysus <tomdionysus@users.noreply.github.com>  Tue, 01 Dec 2026 14:00:00 +0000
+
+athenasip (0.14.0) trixie; urgency=high
+
+  * RSA is refused: no listener serves an RSA key or an RSA-signed chain, and
+    the cluster, Redis and MQTT do not trust RSA. TLS 1.2 is ECDHE-ECDSA with
+    AEAD only. APNs, Mozilla's Web Push, FCM's sign-in and trunks with
+    tls_allow_rsa are the warned exceptions.
+  * Links libdannan 0.12, which provides Boost.JSON.
+
+ -- tomdionysus <tomdionysus@users.noreply.github.com>  Tue, 01 Dec 2026 04:00:00 +0000
+
 athenasip (0.13.2) trixie; urgency=high
 
   * rediss:// now checks the server's certificate and name, against the

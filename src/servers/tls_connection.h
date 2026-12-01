@@ -40,6 +40,8 @@ class TLSConnection : public Connection {
 
   std::string peer_identity() const override { return _peer; }
 
+  std::string server_name() const override { return covered_server_name(_ssl_socket->native_handle()); }
+
   boost::asio::any_io_executor executor() override { return _ssl_socket->lowest_layer().get_executor(); }
 
   virtual void async_read_some(boost::asio::mutable_buffer buffer, std::function<void(const boost::system::error_code&, std::size_t)> handler) override {

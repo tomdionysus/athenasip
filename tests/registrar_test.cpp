@@ -508,6 +508,29 @@ TEST(RegistrarTest, TheServiceRouteUsesTheAdvertisedAddress) {
   EXPECT_EQ(route->value->uri->host, "203.0.113.5");
 }
 
+// RFC 3608 with RFC 5922 7.2: a client on the LAN registering over TLS follows the Service-Route with a new TLS
+// connection and verifies the certificate against its host, so the route names the node's public name, not the
+// local address the certificate does not cover.
+TEST(RegistrarTest, AServiceRouteOverTlsNamesAHostTheCertificateCovers) {
+  Fixture f;
+  f.config->sip_public_address = "sip.example.com";
+  f.config->sip_localnet = {"192.0.2.0/24"};
+  ASSERT_TRUE(f.config->parse_localnet());
+
+  std::shared_ptr<MockConnection> connection;
+  auto channel = f.make_channel("192.0.2.10", &connection, "tls", 5061);
+  f.receive(channel, f.register_request(f.credentials(f.fresh_nonce()), "600"));
+
+  auto response = f.response_with(connection, 200);
+  ASSERT_NE(response, nullptr);
+  ASSERT_TRUE(response->header->contains("Service-Route"));
+
+  auto route = response->header->headers_map["Service-Route"][0]->as<SIPIdentityHeader>();
+  ASSERT_NE(route, nullptr);
+  EXPECT_EQ(route->value->uri->scheme, "sips");
+  EXPECT_EQ(route->value->uri->host, "sip.example.com");
+}
+
 // RFC 3261 17.2.2: the transaction answers a retransmitted REGISTER from what it last
 // sent; the registrar does not see it twice.
 TEST(RegistrarTest, ARetransmittedRegisterIsAnsweredWithoutReachingTheRegistrarAgain) {

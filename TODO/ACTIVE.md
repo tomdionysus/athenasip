@@ -1,11 +1,43 @@
 # AthenaSIP - Active Work
 
-Work happens on `develop`; `main` carries the last release, `0.13.2` (2026-11-23), tagged and
-on node-b and node-c from its arm64 package. `0.13.0` is the last released on GitHub and in the
-apt repository for amd64 and arm64; `0.13.1` and `0.13.2` wait there for the maintainer. Every
+Work happens on `develop`; `main` carries the last release, `0.14.1` (2026-12-01), tagged and
+on node-b from its arm64 package (node-c still has `0.13.2`, stopped). `0.13.0` is the last released on GitHub and in the
+apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait there for the maintainer. Every
 release from `0.5.0` on is tagged. Line numbers refer to the current tree; update them as files move.
 
-**Resume here (2026-11-30).** RSA is refused (Decisions, 2026-11-30), merged to `develop`: a
+**Resume here (2026-12-01, evening; paused by the maintainer to save tokens).** Start a fresh
+session, and before its context passes about 200k tokens write the handoff here and ask the
+maintainer for a `/clear`.
+
+- State: `develop` has `feature/peers` merged (SIP between nodes over Dannan's listener and
+  connector under `peers:`; release suite 1716, 1711 passed, 5 skipped). `0.14.1` is out:
+  routes over TLS and WSS name a host the certificate covers, deployed to node-b and retested on
+  the test phone (COMPLETED.md). History was re-scrubbed and force-pushed the same day (main,
+  develop, tags 0.14.0 and 0.14.1; backup bundle in the maintainer's `backups/`). Pushed:
+  `develop` up to the probe commit; local only: the plan notes, the `feature/peers` merge, and
+  the handoff commit (push when the maintainer says).
+- node-b, at the maintainer's word: plain UDP and TCP on 5060 and ws on 8088 beside TLS and WSS,
+  forwarded from outside to node-b only; its WebSocket origins now include the socket's own
+  (`https://<public name>:8089`). Rollback copies sit beside its config.
+- In progress, uncommitted in the working tree: the sipp harness fix (the item "No sipp harness
+  has registered anyone", below). `test/e2e/sipp-entry.sh` (the sipp image's entrypoint, giving
+  each run its `-auth_uri`), `test/e2e/register_caller.sh` (a caller clears its bindings from
+  the port after its own, then registers in a run of its own), the eight caller scenarios without
+  their REGISTER, `Dockerfile.sipp`, and `run.sh`, `cluster.sh` and `trunk.sh` sourcing the helper.
+  Two-node runs on a build machine: 0 of 19 before; 14 of 19 with the entrypoint (every call
+  across the nodes went through, media anchored once, records and failover right; the five
+  failures were the caller's bindings hitting the limit of ten); clearing them from the same
+  port failed every registration (branch reuse, explained in the helper); the run with the
+  clearing on its own port was stopped by the pause. Next: run `cluster.sh` once more, then
+  `run.sh` and `trunk.sh`, commit, and record the counts. How to run it on a build machine
+  without compiling: `build/peers-two-node.sh` (Compose from `/root/athenasip-compose`, the node
+  image from a release binary, a writable certificates directory). No test is run more than ten
+  times (the maintainer, 2026-12-01).
+- Then: the stack's `dannan::config` naming (part B), node-c's in-process drivers, and the items
+  below. Owed: nothing to AthenaPhone (its retest passed); the maintainer's design question on a
+  node allowing its own WebSocket origin by default (Found setting up node-b).
+
+**Before that (2026-11-30).** RSA is refused (Decisions, 2026-11-30), merged to `develop`: a
 listener will not serve RSA, the cluster, Redis and MQTT will not trust it, TLS 1.2 is ECDHE with
 AEAD only, and APNs, Mozilla's Web Push, FCM's sign-in and opted-in trunks are the warned
 exceptions. The snakeoil set in `tls/` is P-256 now, a new CA; AthenaPhone reads it from this tree.
@@ -652,14 +684,17 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
 - [ ] `RtpengineMediaEngineTest.ConnectSucceedsWhileAnyEngineAnswers` aborted once in the full
       suite on a build machine (2026-11-23, "terminate called without an active exception", which
       is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
-      machine in `/root/athenasip-gate/findings/`. Read it, and run it in the suite until it fails
-      again, before naming a cause. Seen again 2026-12-01 on `feature/peers`, in
+      machine in `/root/athenasip-gate/findings/`. Read it, and find the cause in the code (which
+      thread object outlives its join, on which failure path), then make it deterministic in a test
+      (a forced interleaving, an injected failure), never by running until it fails: no test is
+      repeated more than ten times (the maintainer, 2026-12-01). Seen again 2026-12-01 on `feature/peers`, in
       `CoreConnectTest.RefusingUnencryptedSipDialsNoUdpFlow`, in a run where the broker did not
       answer (`CliCheckTest.SaysWhetherPeersReachThisNode` failed first, after 5 s). That test
       passed 50 times on its own, and the whole suite passed with the broker up. So the suspect
       is something an MQTT test leaves behind when its connect fails, which a later test then
-      destroys. Not proved: the run after it overwrote its log. To reproduce, run the suite with
-      the broker stopped.
+      destroys. Not proved: the run after it overwrote its log. To reproduce, run the suite once
+      with the broker stopped, and read the MQTT driver's failed-connect path for a thread or
+      timer left running.
 - [x] `test/interop/live.json` describes node-b as it is now (2026-12-01): reached by address,
       asking for its public name over TLS and WSS and trusting the public roots (`tls_name`, `ca`),
       health through HAProxy (`health`), every transport. `call.py` and `smoke.py` now take the

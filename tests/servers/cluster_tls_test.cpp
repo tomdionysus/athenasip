@@ -16,7 +16,10 @@
 
 #include "../helpers/core_fixture_helper.h"
 #include "channel.h"
+#include "cli_check.h"
 #include "cluster_ca.h"
+#include "config.h"
+#include "node_directory.h"
 #include "servers/peer_server.h"
 #include "servers/tls_connection.h"
 #include "servers/tls_server.h"
@@ -177,6 +180,41 @@ TEST(ClusterTlsTest, ANodeRefusesAPeerFromAnotherAuthority) {
   });
 
   EXPECT_FALSE(f.connect(f.server->port()).ok);
+}
+
+namespace {
+
+// `athenasip --check`'s handshake with a peer, as node-b, against the fixture's listener.
+cli::CheckLine check_peer_as_node_b(ClusterFixture& f) {
+  Config config(f.logger);
+  config.peers_ca = f.certificates.file(f.certificates.cluster, "ca.crt");
+  config.peers_certificate = f.certificates.file(f.certificates.cluster, "node-b.crt");
+  config.peers_key = f.certificates.file(f.certificates.cluster, "node-b.key");
+
+  NodeDirectory::Node node;
+  node.id = "node-a";
+  node.status = "ok";
+  node.cluster_address = "127.0.0.1";
+  node.cluster_port = f.server->port();
+  return cli::check_peer(config, node);
+}
+
+}  // namespace
+
+// --check dials a peer the way the node does, and says which node answered.
+TEST(ClusterTlsTest, TheCheckShakesHandsWithAPeerAndNamesIt) {
+  ClusterFixture f;
+  const auto checked = check_peer_as_node_b(f);
+  EXPECT_TRUE(checked.ok) << checked.detail;
+  EXPECT_NE(checked.detail.find("node node-a"), std::string::npos) << checked.detail;
+}
+
+// --check fails a peer that cannot prove it is a member, and says why.
+TEST(ClusterTlsTest, TheCheckFailsAPeerFromAnotherAuthority) {
+  ClusterFixture f("outsider", "node-x");
+  const auto checked = check_peer_as_node_b(f);
+  EXPECT_FALSE(checked.ok) << checked.detail;
+  EXPECT_NE(checked.detail.find("127.0.0.1"), std::string::npos) << checked.detail;
 }
 
 // A certificate that verifies is not a cluster member unless it verified against the cluster. A connection made

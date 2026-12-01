@@ -115,13 +115,14 @@ ok    datastore            redis 0.0.1 at redis://10.0.0.5:6379/0
 ok    events               mqtt 0.0.1 at mqtt://10.0.0.5:1883
 ok    media                builtin 0.0.1 at builtin://
 ok    cluster certificate  /etc/athenasip/cluster/node-a.crt
-ok    peer node-b          10.0.0.12:5062, mutual TLS
+ok    peer node-b          10.0.0.12:5062, mutual TLS, node node-b
 ok    reached by peers     node-b reach this node's inter-node listener
 ok    public address       10.0.0.11 (sip.public_address)
 ```
 
-`peer node-b` is a real mutual-TLS handshake with node B. On the first node started, it
-reads `no other node has said it is up on the event bus` instead, which is not a failure.
+`peer node-b` is a real mutual-TLS handshake with node B, over the connector the node dials
+its peers with, and names the node whose certificate answered. On the first node started,
+it reads `no other node has said it is up on the event bus` instead, which is not a failure.
 `GET /api/v1/nodes` lists the nodes each node knows, with their status.
 
 [Troubleshooting](troubleshooting.md#cluster-nodes-do-not-see-each-other) covers each

@@ -24,7 +24,7 @@ namespace athenasip::servers {
 class PeerServer : public Server {
  public:
   PeerServer(std::shared_ptr<Logger> logger, std::shared_ptr<Core> core, std::string address, std::uint16_t port);
-  ~PeerServer() override;
+  ~PeerServer();
 
   // Loads the cluster's files and binds. False, with the reason logged, when a file cannot be used (unreadable, or
   // RSA) or the address cannot be bound.

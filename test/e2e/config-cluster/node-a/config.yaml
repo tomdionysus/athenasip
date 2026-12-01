@@ -47,14 +47,16 @@ websocket:
   tls: false
 
 # The inter-node listener. cluster.sh makes the certificates with --ca-init and --ca-node.
-cluster:
+peers:
   enable: true
-  address: 0.0.0.0
-  port: 5062
-  advertise: 172.31.0.10
-  ca: /cluster/ca.crt
-  cert: /cluster/node-a.crt
-  key: /cluster/node-a.key
+  listen:
+    address: 0.0.0.0
+    port: 5062
+    advertise: 172.31.0.10
+  tls:
+    ca: /cluster/ca.crt
+    certificate: /cluster/node-a.crt
+    key: /cluster/node-a.key
 
 datastore:
   url: "redis://redis:6379/0"

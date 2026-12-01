@@ -22,7 +22,9 @@ Newest first. The detail is below, oldest first.
   `Core::route_for` (Record-Route and Service-Route) names the SNI host on a TLS or WSS flow the
   node accepted, when its own certificate covers that name, or else `sip.public_address` when it
   is a name. Via and the media address are unchanged. Red then green on the build cluster: five
-  route tests failed with the fix stubbed out. Gate: (to follow).
+  route tests failed with the fix stubbed out. Gate on neptune, a trixie container with a Redis
+  and a broker: release 1707 passed, 5 skipped, of 1712. As a patch release (the maintainer's rule of
+  2026-12-01), ASan, UBSan and TSan are left to hosted CI; the local sanitizer steps were stopped.
 - **0.14.0** (2026-12-01): RSA refused and Dannan linked. A listener will not serve an RSA key or
   an RSA-signed chain; the cluster, Redis and MQTT will not trust RSA; TLS 1.2 is ECDHE-ECDSA
   with AEAD only. APNs, Mozilla's Web Push, FCM's sign-in and trunks with `tls_allow_rsa` are

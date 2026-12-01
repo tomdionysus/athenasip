@@ -25,6 +25,12 @@ Newest first. The detail is below, oldest first.
   route tests failed with the fix stubbed out. Gate on neptune, a trixie container with a Redis
   and a broker: release 1707 passed, 5 skipped, of 1712. As a patch release (the maintainer's rule of
   2026-12-01), ASan, UBSan and TSan are left to hosted CI; the local sanitizer steps were stopped.
+  Deployed to node-b from the arm64 deb (lintian: two warnings, no errors) at 16:36Z. A LAN
+  client asking for the public name by SNI was given `Service-Route: <sips:<public name>:5061;...>`
+  and Record-Routes naming it, and calls tls:tls, tls:wss and wss:tls went through. The stock
+  `verify.py` cannot probe node-b as it stands: it trusts only the test CA and names the node by IP.
+  The same day, at the maintainer's word, node-b also listens unencrypted for testing (UDP and TCP on 5060, ws
+  on 8088, wss kept on 8089); calls udp, tcp, ws, udp to tls, tls to udp and ws to wss went through.
 - **0.14.0** (2026-12-01): RSA refused and Dannan linked. A listener will not serve an RSA key or
   an RSA-signed chain; the cluster, Redis and MQTT will not trust RSA; TLS 1.2 is ECDHE-ECDSA
   with AEAD only. APNs, Mozilla's Web Push, FCM's sign-in and trunks with `tls_allow_rsa` are

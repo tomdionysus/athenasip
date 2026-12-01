@@ -445,26 +445,61 @@ bool Config::load_from_yaml(const std::string& filename) {
     }
   }
 
-  // cluster
-  if (YAML::Node cluster = config["cluster"]) {
-    try {
-      if (cluster["enable"]) cluster_enable = cluster["enable"].as<bool>();
-      if (cluster["address"]) cluster_address = cluster["address"].as<std::string>();
-      if (cluster["port"]) cluster_port = cluster["port"].as<std::uint16_t>();
-      if (cluster["advertise"]) cluster_advertise = cluster["advertise"].as<std::string>();
-      if (cluster["ca"]) cluster_ca = cluster["ca"].as<std::string>();
-      if (cluster["cert"]) cluster_cert = cluster["cert"].as<std::string>();
-      if (cluster["key"]) cluster_key = cluster["key"].as<std::string>();
-    } catch (const std::exception& e) {
-      _logger->error("Invalid 'cluster' section: " + std::string(e.what()));
-      return false;
+  // peers: SIP between nodes, mutual TLS under the cluster CA (Decisions, 2026-11-30). Named as Dannan names a
+  // listener's settings, so `cluster:` is left to Dannan's node. The section's keys before 2026-11-30, under
+  // `cluster:`, are still read when there is no `peers:`, each with a warning naming its new key.
+  YAML::Node peers = config["peers"];
+  YAML::Node legacy = config["cluster"];
+  struct Moved {
+    const char* old_key;
+    const char* new_key;
+  };
+  static constexpr Moved kMoved[] = {{"enable", "peers.enable"},       {"address", "peers.listen.address"}, {"port", "peers.listen.port"},
+                                     {"advertise", "peers.listen.advertise"}, {"ca", "peers.tls.ca"},        {"cert", "peers.tls.certificate"},
+                                     {"key", "peers.tls.key"}};
+  try {
+    if (legacy && legacy.IsMap()) {
+      for (const auto& moved : kMoved) {
+        if (!legacy[moved.old_key]) continue;
+        if (peers) {
+          _logger->warn(std::string("cluster.") + moved.old_key + " is ignored beside peers:; it is " + moved.new_key + " now");
+          continue;
+        }
+        _logger->warn(std::string("cluster.") + moved.old_key + " has moved to " + moved.new_key + "; read from cluster: until it is moved");
+      }
+      if (!peers) {
+        if (legacy["enable"]) peers_enable = legacy["enable"].as<bool>();
+        if (legacy["address"]) peers_address = legacy["address"].as<std::string>();
+        if (legacy["port"]) peers_port = legacy["port"].as<std::uint16_t>();
+        if (legacy["advertise"]) peers_advertise = legacy["advertise"].as<std::string>();
+        if (legacy["ca"]) peers_ca = legacy["ca"].as<std::string>();
+        if (legacy["cert"]) peers_certificate = legacy["cert"].as<std::string>();
+        if (legacy["key"]) peers_key = legacy["key"].as<std::string>();
+      }
     }
 
-    // The cluster listener is mutual TLS or nothing.
-    if (cluster_enable && (cluster_ca.empty() || cluster_cert.empty() || cluster_key.empty())) {
-      _logger->error("'cluster' needs ca, cert and key: athenasip --ca-init and --ca-node make them (docs/certificates.md)");
-      return false;
+    if (peers) {
+      if (peers["enable"]) peers_enable = peers["enable"].as<bool>();
+      if (YAML::Node listen = peers["listen"]) {
+        if (listen["address"]) peers_address = listen["address"].as<std::string>();
+        if (listen["port"]) peers_port = listen["port"].as<std::uint16_t>();
+        if (listen["advertise"]) peers_advertise = listen["advertise"].as<std::string>();
+      }
+      if (YAML::Node tls = peers["tls"]) {
+        if (tls["ca"]) peers_ca = tls["ca"].as<std::string>();
+        if (tls["certificate"]) peers_certificate = tls["certificate"].as<std::string>();
+        if (tls["key"]) peers_key = tls["key"].as<std::string>();
+      }
     }
+  } catch (const std::exception& e) {
+    _logger->error("Invalid 'peers' section: " + std::string(e.what()));
+    return false;
+  }
+
+  // SIP between nodes is mutual TLS or nothing.
+  if (peers_enable && (peers_ca.empty() || peers_certificate.empty() || peers_key.empty())) {
+    _logger->error("peers needs tls.ca, tls.certificate and tls.key: athenasip --ca-init and --ca-node make them (docs/certificates.md)");
+    return false;
   }
 
   // behaviour. An unknown value stops the node rather than being ignored.
@@ -878,14 +913,18 @@ std::string Config::effective_yaml() const {
   emit_plugin_sections(out, _root, "push", {"urls", "timeout", "refresh"});
   out << YAML::EndMap;
 
-  out << YAML::Key << "cluster" << YAML::Value << YAML::BeginMap;
-  out << YAML::Key << "enable" << YAML::Value << cluster_enable;
-  out << YAML::Key << "address" << YAML::Value << cluster_address;
-  out << YAML::Key << "port" << YAML::Value << cluster_port;
-  out << YAML::Key << "advertise" << YAML::Value << cluster_advertise;
-  out << YAML::Key << "ca" << YAML::Value << cluster_ca;
-  out << YAML::Key << "cert" << YAML::Value << cluster_cert;
-  out << YAML::Key << "key" << YAML::Value << cluster_key;
+  out << YAML::Key << "peers" << YAML::Value << YAML::BeginMap;
+  out << YAML::Key << "enable" << YAML::Value << peers_enable;
+  out << YAML::Key << "listen" << YAML::Value << YAML::BeginMap;
+  out << YAML::Key << "address" << YAML::Value << peers_address;
+  out << YAML::Key << "port" << YAML::Value << peers_port;
+  out << YAML::Key << "advertise" << YAML::Value << peers_advertise;
+  out << YAML::EndMap;
+  out << YAML::Key << "tls" << YAML::Value << YAML::BeginMap;
+  out << YAML::Key << "ca" << YAML::Value << peers_ca;
+  out << YAML::Key << "certificate" << YAML::Value << peers_certificate;
+  out << YAML::Key << "key" << YAML::Value << peers_key;
+  out << YAML::EndMap;
   out << YAML::EndMap;
 
   out << YAML::Key << "behaviour" << YAML::Value << YAML::BeginMap;
@@ -1002,15 +1041,15 @@ std::vector<Config::AdvertisedTransport> Config::advertised_transports() const {
   return out;
 }
 
-std::optional<Config::AdvertisedTransport> Config::advertised_cluster() const {
-  if (!cluster_enable) return std::nullopt;
+std::optional<Config::AdvertisedTransport> Config::advertised_peers() const {
+  if (!peers_enable) return std::nullopt;
 
-  const bool everywhere = cluster_address.empty() || cluster_address == "0.0.0.0" || cluster_address == "::";
+  const bool everywhere = peers_address.empty() || peers_address == "0.0.0.0" || peers_address == "::";
 
-  std::string address = cluster_advertise;
-  if (address.empty()) address = everywhere && !public_address().empty() ? public_address() : cluster_address;
+  std::string address = peers_advertise;
+  if (address.empty()) address = everywhere && !public_address().empty() ? public_address() : peers_address;
 
-  return AdvertisedTransport{"tls", address, cluster_port, true};
+  return AdvertisedTransport{"tls", address, peers_port, true};
 }
 
 // Each entry is a prefix or a bare address. Host bits are masked off, so 192.168.1.2/24

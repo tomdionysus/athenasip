@@ -15,6 +15,7 @@
 #include "datastores/datastore.h"
 #include "dns/sip_locator.h"
 #include "loggers/logger.h"
+#include "node_directory.h"
 #include "plugins/plugin.h"
 #include "types/trunk.h"
 
@@ -48,6 +49,10 @@ std::vector<CheckLine> check_trunks(const std::shared_ptr<datastores::Datastore>
 // The probe `athenasip --check-trunks` uses: from a socket of its own, so it runs beside a serving node. UDP is sent
 // again at RFC 3261's intervals for four seconds; TLS verifies the carrier against the trunk's CA, or the system's.
 plugins::Result<std::string> options_probe(const types::Trunk& trunk, const dns::Hop& hop);
+
+// A mutual TLS handshake with a peer's inter-node listener, over the connector the node dials peers with: this node's
+// cluster certificate is presented, and the peer's is verified against the cluster CA and the address dialled.
+CheckLine check_peer(const Config& config, const NodeDirectory::Node& node);
 
 // A URL with its password masked, for printing.
 std::string redacted(const std::string& url);

@@ -18,6 +18,7 @@
 #include <boost/json.hpp>
 #include <chrono>
 #include <optional>
+#include <tuple>
 #include <unordered_set>
 
 #include "channel.h"
@@ -31,6 +32,7 @@
 #include "qualifier.h"
 #include "registrar.h"
 #include "rtp/rtp_relay.h"
+#include "servers/stream_connection.h"
 #include "servers/tcp_connection.h"
 #include "servers/tls_connection.h"
 #include "servers/tls_context.h"
@@ -415,16 +417,15 @@ void Core::channel_connect(std::string transport, std::string host, std::uint16_
     return handler(ChannelResult::failure("cannot open an outbound " + transport + " flow"));
   }
 
-  // Outbound TLS is to cluster peers, with the cluster's certificates, or to a trunk, verified as any TLS server is.
-  // Nothing else: a TLS flow this node opens is to something it has a reason to trust.
+  // Outbound TLS is to cluster peers, over Dannan's connector with the cluster's certificates, or to a trunk, verified
+  // as any TLS server is. Nothing else: a TLS flow this node opens is to something it has a reason to trust.
   const bool secure = transport == "tls";
-  std::shared_ptr<boost::asio::ssl::context> cluster_tls;
+  if (secure && !trunk_tls) return _connect_peer(host, port, key, std::move(handler));
+
+  std::shared_ptr<boost::asio::ssl::context> trunk_context;
   if (secure) {
-    cluster_tls = trunk_tls ? _trunk_tls_for(trunk_tls->ca) : _cluster_tls;
-    if (!cluster_tls) {
-      return handler(ChannelResult::failure(trunk_tls ? "cannot load the CA " + trunk_tls->ca + " for TLS to a trunk"
-                                                      : "cannot open an outbound tls flow without the cluster's certificates"));
-    }
+    trunk_context = _trunk_tls_for(trunk_tls->ca);
+    if (!trunk_context) return handler(ChannelResult::failure("cannot load the CA " + trunk_tls->ca + " for TLS to a trunk"));
   }
 
   auto& io_context = detail::get_global_io_context();
@@ -463,17 +464,17 @@ void Core::channel_connect(std::string transport, std::string host, std::uint16_
   // Address records only. RFC 3263 server selection is the caller's, through locator().
   resolver->async_resolve(
       host, std::to_string(port),
-      [weak_self, resolver, socket, answer, key, secure, cluster_tls, host, trunk_tls](const boost::system::error_code& ec, auto results) {
+      [weak_self, resolver, socket, answer, key, secure, trunk_context, host, trunk_tls](const boost::system::error_code& ec, auto results) {
         if (ec) return answer(ChannelResult::failure("cannot resolve " + key + " - " + ec.message()));
 
         boost::asio::async_connect(*socket, results,
-                                   [weak_self, socket, answer, key, secure, cluster_tls, host, trunk_tls](const boost::system::error_code& ec, auto) {
+                                   [weak_self, socket, answer, key, secure, trunk_context, host, trunk_tls](const boost::system::error_code& ec, auto) {
           if (ec) return answer(ChannelResult::failure("cannot reach " + key + " - " + ec.message()));
 
           auto self = weak_self.lock();
           if (!self) return;
 
-          if (secure) return self->_secure_flow(socket, cluster_tls, host, key, trunk_tls, answer);
+          if (secure) return self->_secure_flow(socket, trunk_context, host, key, trunk_tls, answer);
 
           std::shared_ptr<servers::Connection> connection = std::make_shared<servers::TCPConnection>(socket);
           if (!connection->start()) return answer(ChannelResult::failure("cannot start the flow to " + key));
@@ -514,15 +515,74 @@ std::shared_ptr<boost::asio::ssl::context> Core::_trunk_tls_for(const std::strin
 }
 
 bool Core::cluster_tls_set(const std::string& ca, const std::string& cert, const std::string& key) {
-  auto context = std::make_shared<boost::asio::ssl::context>(boost::asio::ssl::context::tls_client);
-  if (!servers::load_tls_certificates(_logger, *context, cert, key) || !servers::require_peer_certificates(_logger, *context, ca)) return false;
+  // Said by name before Dannan refuses them, so the operator is told which file and why.
+  for (const auto& [what, path, signatures] : {std::tuple{"peers.tls.ca", ca, false}, std::tuple{"peers.tls.certificate", cert, true}}) {
+    if (const auto rsa = servers::tls::rsa_in_file(path, signatures); !rsa.empty()) {
+      _logger->error(std::string(what) + " " + path + ": " + rsa + ". RSA is refused");
+      return false;
+    }
+  }
 
-  _cluster_tls = std::move(context);
+  try {
+    dannan::listen::ClientTls tls;
+    tls.trust = std::make_shared<dannan::listen::ClientTrust>(ca);
+    tls.certificate = std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{cert, key, {}});
+    tls.minimum = dannan::listen::TlsVersion::tls13;
+
+    dannan::listen::ConnectorConfig connector;
+    connector.name = "peers";
+    _peer_connector = std::make_unique<dannan::listen::StreamConnector>(detail::get_global_io_context(), std::move(connector));
+    _peer_tls = std::move(tls);
+  } catch (const std::exception& e) {
+    _logger->error("Cannot load the cluster's certificates for flows to peers - " + std::string(e.what()));
+    return false;
+  }
   return true;
 }
 
-// The client half of the cluster's mutual TLS. The peer's certificate is checked against
-// the cluster CA and the name dialled, so one member cannot answer for another.
+// The client half of the cluster's mutual TLS, over Dannan's connector (Decisions, 2026-11-30). The peer's certificate
+// is checked against the cluster CA and the name dialled, so one member cannot answer for another, and its common
+// name says which node answered.
+void Core::_connect_peer(std::string host, std::uint16_t port, std::string key, plugins::Handler<std::shared_ptr<Channel>> handler) {
+  using ChannelResult = plugins::Result<std::shared_ptr<Channel>>;
+
+  if (!_peer_connector || !_peer_tls) return handler(ChannelResult::failure("cannot open an outbound tls flow without the cluster's certificates"));
+
+  auto tls = *_peer_tls;
+  tls.server_name = host;
+
+  std::weak_ptr<Core> weak_self = weak_from_this();
+  _peer_connector->connect(
+      detail::get_global_io_context().get_executor(), host, port, std::move(tls), std::chrono::milliseconds(config->sip_connect_timeout_ms),
+      [weak_self, key, handler](std::shared_ptr<dannan::listen::Stream> stream, std::string why) {
+        auto self = weak_self.lock();
+        if (!self) return;
+
+        if (!stream) {
+          boost::asio::post(self->_strand, [handler, key, why]() { handler(ChannelResult::failure("TLS to " + key + " failed - " + why)); });
+          return;
+        }
+
+        auto connection = std::make_shared<servers::StreamConnection>(stream);
+        if (connection->peer_identity().empty()) {
+          connection->close();
+          boost::asio::post(self->_strand, [handler, key]() { handler(ChannelResult::failure("TLS to " + key + " named no node")); });
+          return;
+        }
+
+        auto channel = std::make_shared<Channel>(self->_logger->base_logger(), self, connection);
+        channel->start();
+        self->_logger->info("Opened TLS flow to " + key + ", node " + connection->peer_identity());
+
+        // start() files the channel under the address it reached; the alias adds the name it was dialled by.
+        boost::asio::post(self->_strand, [self, channel, key, handler]() {
+          self->channel_alias(key, channel);
+          handler(ChannelResult::success(channel));
+        });
+      });
+}
+
+// The client half of TLS to a trunk.
 void Core::_secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, std::shared_ptr<boost::asio::ssl::context> context, const std::string& host,
                         const std::string& key, std::optional<types::TrunkTls> trunk, std::function<void(plugins::Result<std::shared_ptr<Channel>>)> answer) {
   using ChannelResult = plugins::Result<std::shared_ptr<Channel>>;
@@ -536,10 +596,8 @@ void Core::_secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, st
   }
   stream->set_verify_callback(servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(host), allow_rsa));
 
-  const bool cluster = context == _cluster_tls;
-
   std::weak_ptr<Core> weak_self = weak_from_this();
-  stream->async_handshake(boost::asio::ssl::stream_base::client, [weak_self, stream, key, answer, cluster, trunk](const boost::system::error_code& ec) {
+  stream->async_handshake(boost::asio::ssl::stream_base::client, [weak_self, stream, key, answer, trunk](const boost::system::error_code& ec) {
     if (ec) {
       boost::system::error_code ignored;
       stream->lowest_layer().close(ignored);
@@ -556,13 +614,14 @@ void Core::_secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, st
       }
     }
 
-    auto connection = std::make_shared<servers::TLSConnection>(stream, true, cluster);
+    // A carrier is never a node: its connection names none.
+    auto connection = std::make_shared<servers::TLSConnection>(stream, true, false);
     auto channel = std::make_shared<Channel>(self->_logger->base_logger(), self, connection);
     channel->start();
 
     boost::asio::post(self->_strand, [self, channel, key]() { self->channel_alias(key, channel); });
 
-    self->_logger->info("Opened TLS flow to " + key + (cluster ? ", node " + connection->peer_identity() : ""));
+    self->_logger->info("Opened TLS flow to trunk " + (trunk ? trunk->trunk + " at " : std::string()) + key);
     answer(ChannelResult::success(channel));
   });
 }
@@ -776,7 +835,7 @@ Core::Advertised Core::advertised_for(const Channel& channel) const {
   // A peer node is always given the inter-node listener: the local end of a connection
   // this node opened is a port nothing listens on.
   if (!channel.peer_node().empty()) {
-    if (const auto cluster = config->advertised_cluster()) {
+    if (const auto cluster = config->advertised_peers()) {
       out.host = cluster->address;
       out.port = cluster->port;
       return out;
@@ -1440,7 +1499,7 @@ std::string Core::node_status_json(const std::string& status) const {
   const auto uptime = _started_at == 0 ? 0 : static_cast<std::int64_t>(std::time(nullptr) - _started_at);
 
   auto report = boost::json::parse(node_status_json(status, config->sip_node_id, _version, datastore ? datastore->describe() : "none", uptime,
-                                                    config->events_status_interval, config->advertised_transports(), config->advertised_cluster()))
+                                                    config->events_status_interval, config->advertised_transports(), config->advertised_peers()))
                     .as_object();
 
   // The policy, and what identifies its rules: nodes of one cluster should agree.

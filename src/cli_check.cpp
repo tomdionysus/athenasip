@@ -21,6 +21,8 @@
 #include <thread>
 
 #include "address_discovery.h"
+#include "dannan/listen/certificates.h"
+#include "dannan/listen/connector.h"
 #include "datastores/datastore.h"
 #include "dns/resolver.h"
 #include "events/event_system.h"
@@ -30,6 +32,7 @@
 #include "node_directory.h"
 #include "policy/lua_policy.h"
 #include "policy/policy.h"
+#include "servers/stream_connection.h"
 #include "servers/tls_context.h"
 #include "stun.h"
 #include "types/sip_uri.h"
@@ -101,50 +104,53 @@ CheckLine check_certificate(const std::shared_ptr<loggers::Logger>& logger, cons
   return line(false, what, (cert.empty() ? std::string("no certificate") : cert) + " - cannot be loaded with " + (key.empty() ? std::string("no key") : key));
 }
 
-// A mutual TLS handshake with a peer's inter-node listener: this node's certificate is
-// presented, and the peer's is verified against the cluster CA and the dialled address.
-CheckLine check_peer(const std::shared_ptr<loggers::Logger>& logger, const Config& config, const NodeDirectory::Node& node) {
+}  // namespace
+
+// Built as Core::cluster_tls_set builds the node's own connector.
+CheckLine check_peer(const Config& config, const NodeDirectory::Node& node) {
   const auto what = "peer " + node.id;
   const auto where = node.cluster_address + ":" + std::to_string(node.cluster_port);
 
-  boost::asio::ssl::context context(boost::asio::ssl::context::tls_client);
-  if (!servers::load_tls_certificates(logger, context, config.cluster_cert, config.cluster_key) ||
-      !servers::require_peer_certificates(logger, context, config.cluster_ca)) {
-    return line(false, what, where + " - this node's cluster certificates cannot be loaded");
+  for (const auto& path : {config.peers_ca, config.peers_certificate}) {
+    if (const auto rsa = servers::tls::rsa_in_file(path, path == config.peers_certificate); !rsa.empty()) {
+      return line(false, what, where + " - " + path + ": " + rsa + ", and RSA is refused");
+    }
   }
 
   boost::asio::io_context io;
-  boost::asio::ssl::stream<tcp::socket> stream(io, context);
-  stream.set_verify_callback(servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(node.cluster_address)));
+  std::unique_ptr<dannan::listen::StreamConnector> connector;
+  dannan::listen::ClientTls tls;
+  try {
+    tls.trust = std::make_shared<dannan::listen::ClientTrust>(config.peers_ca);
+    tls.certificate = std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{config.peers_certificate, config.peers_key, {}});
+    tls.minimum = dannan::listen::TlsVersion::tls13;
+    tls.server_name = node.cluster_address;
 
-  boost::system::error_code failed = boost::asio::error::timed_out;
-  tcp::resolver resolver(io);
+    dannan::listen::ConnectorConfig settings;
+    settings.name = "peers";
+    connector = std::make_unique<dannan::listen::StreamConnector>(io, std::move(settings));
+  } catch (const std::exception& e) {
+    return line(false, what, where + " - this node's cluster certificates cannot be loaded: " + e.what());
+  }
 
-  resolver.async_resolve(node.cluster_address, std::to_string(node.cluster_port), [&](boost::system::error_code ec, tcp::resolver::results_type results) {
-    if (ec) {
-      failed = ec;
-      return;
-    }
+  std::string failed = "timed out";
+  std::string identity;
+  connector->connect(io.get_executor(), node.cluster_address, node.cluster_port, std::move(tls), std::chrono::seconds(5),
+                     [&](std::shared_ptr<dannan::listen::Stream> stream, std::string why) {
+                       if (!stream) {
+                         failed = why.empty() ? std::string("refused") : why;
+                         return;
+                       }
+                       servers::StreamConnection connection(stream);
+                       identity = connection.peer_identity();
+                       failed = identity.empty() ? "the peer's certificate names no node" : "";
+                       connection.close();
+                     });
 
-    boost::asio::async_connect(stream.next_layer(), results, [&](boost::system::error_code ec, const tcp::endpoint&) {
-      if (ec) {
-        failed = ec;
-        return;
-      }
+  io.run_for(std::chrono::seconds(6));
 
-      stream.async_handshake(boost::asio::ssl::stream_base::client, [&](boost::system::error_code ec) { failed = ec; });
-    });
-  });
-
-  io.run_for(std::chrono::seconds(5));
-
-  boost::system::error_code ignored;
-  stream.next_layer().close(ignored);
-
-  return failed ? line(false, what, where + " - " + failed.message()) : line(true, what, where + ", mutual TLS");
+  return failed.empty() ? line(true, what, where + ", mutual TLS, node " + identity) : line(false, what, where + " - " + failed);
 }
-
-}  // namespace
 
 std::string redacted(const std::string& url) {
   types::URL parsed(url);
@@ -245,7 +251,7 @@ std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::share
         detail::get_global_io_context().get_executor(), events::topics::node_status("+"),
         [nodes](std::string topic, std::string message) { nodes->observe(topic, message); }, [](plugins::Result<std::shared_ptr<events::Subscription>>) {});
 
-    if (config->cluster_enable) std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    if (config->peers_enable) std::this_thread::sleep_for(std::chrono::milliseconds(1500));
     events->close();
   }
 
@@ -276,17 +282,17 @@ std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::share
   }
   if (config->http_tls_enable) lines.push_back(check_certificate(logger, "http certificate", config->http_tls_cert(), config->http_tls_key()));
 
-  if (config->cluster_enable) {
-    lines.push_back(check_certificate(logger, "cluster certificate", config->cluster_cert, config->cluster_key));
-    if (const auto rsa = servers::tls::rsa_in_file(config->cluster_ca); !rsa.empty()) {
-      lines.push_back(line(false, "cluster CA", config->cluster_ca + " - " + rsa + ", and RSA is refused: make the CA with an EC key"));
+  if (config->peers_enable) {
+    lines.push_back(check_certificate(logger, "cluster certificate", config->peers_certificate, config->peers_key));
+    if (const auto rsa = servers::tls::rsa_in_file(config->peers_ca); !rsa.empty()) {
+      lines.push_back(line(false, "cluster CA", config->peers_ca + " - " + rsa + ", and RSA is refused: make the CA with an EC key"));
     }
 
     std::size_t peers = 0;
     for (const auto& node : nodes->list(std::chrono::seconds::max())) {
       if (node.id == config->sip_node_id || node.status != "ok" || node.cluster_address.empty() || node.cluster_port == 0) continue;
 
-      lines.push_back(check_peer(logger, *config, node));
+      lines.push_back(check_peer(*config, node));
       peers++;
     }
 

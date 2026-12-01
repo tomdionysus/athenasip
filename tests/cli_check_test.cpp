@@ -212,7 +212,7 @@ TEST(CliCheckTest, AMissingCertificateIsFound) {
 // A cluster's first node has no peers, which is not a failure.
 TEST(CliCheckTest, AClusterOfOneHasNoPeersAndStillPasses) {
   CheckFixture f;
-  f.config->cluster_enable = true;
+  f.config->peers_enable = true;
 
   const auto lines = f.run();
 
@@ -347,7 +347,7 @@ TEST(CliCheckTest, SaysWhetherPeersReachThisNode) {
   publisher->close();
 
   f.config->events_url = url;
-  f.config->cluster_enable = true;
+  f.config->peers_enable = true;
 
   // As main runs it: a driver that keeps working after connecting, as MQTT does, needs an executor that outlives
   // the connect.

@@ -16,7 +16,11 @@
 
 #include "../helpers/core_fixture_helper.h"
 #include "channel.h"
+#include "cli_check.h"
 #include "cluster_ca.h"
+#include "config.h"
+#include "node_directory.h"
+#include "servers/peer_server.h"
 #include "servers/tls_connection.h"
 #include "servers/tls_server.h"
 
@@ -57,16 +61,18 @@ struct Certificates {
 
 struct ClusterFixture : CoreFixture {
   Certificates certificates;
-  std::shared_ptr<servers::TLSServer> server;
+  std::shared_ptr<servers::PeerServer> server;
 
-  // The inter-node listener: node-a's certificate, and a peer must show one from the cluster CA.
+  // The inter-node listener (peers.listen, Dannan's): node-a's certificate, and a peer must show one from the
+  // cluster CA.
   explicit ClusterFixture(const std::string& server_dir = "cluster", const std::string& server_node = "node-a") {
     seed_realm("example.com");
 
     const auto& dir = server_dir == "cluster" ? certificates.cluster : certificates.outsider;
-    server = std::make_shared<servers::TLSServer>(logger, core, "127.0.0.1", 0);
-    EXPECT_TRUE(server->set_certificates(certificates.file(dir, server_node + ".crt"), certificates.file(dir, server_node + ".key")));
-    EXPECT_TRUE(server->require_peer_certificates(certificates.file(certificates.cluster, "ca.crt")));
+    server = std::make_shared<servers::PeerServer>(logger, core, "127.0.0.1", 0);
+    EXPECT_TRUE(server->open(certificates.file(certificates.cluster, "ca.crt"), certificates.file(dir, server_node + ".crt"),
+                             certificates.file(dir, server_node + ".key")))
+        << logger->text();
     server->start();
   }
 
@@ -141,6 +147,16 @@ TEST(ClusterTlsTest, APeerWithoutOneIsRefused) {
   EXPECT_TRUE(f.handshake_as(f.certificates.outsider, "node-x")) << "another authority's certificate";
 }
 
+// The inter-node listener never serves RSA (Decisions, 2026-11-30): an RSA certificate is refused when it opens,
+// and the reason is said.
+TEST(ClusterTlsTest, TheInterNodeListenerRefusesAnRsaCertificate) {
+  CoreFixture f;
+  const std::string tls = std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/";
+  auto server = std::make_shared<servers::PeerServer>(f.logger, f.core, "127.0.0.1", 0);
+  EXPECT_FALSE(server->open(tls + "ca/snakeca.crt", tls + "rsa-test.cer", tls + "rsa-test.key"));
+  EXPECT_NE(f.logger->text().find("RSA is refused"), std::string::npos) << f.logger->text();
+}
+
 // Outbound: this node shows its own certificate and checks the peer's against the cluster CA and the address
 // it dialled. The channel says which node is at the other end.
 TEST(ClusterTlsTest, ANodeOpensTlsToAPeerAndKnowsWhoItIs) {
@@ -164,6 +180,41 @@ TEST(ClusterTlsTest, ANodeRefusesAPeerFromAnotherAuthority) {
   });
 
   EXPECT_FALSE(f.connect(f.server->port()).ok);
+}
+
+namespace {
+
+// `athenasip --check`'s handshake with a peer, as node-b, against the fixture's listener.
+cli::CheckLine check_peer_as_node_b(ClusterFixture& f) {
+  Config config(f.logger);
+  config.peers_ca = f.certificates.file(f.certificates.cluster, "ca.crt");
+  config.peers_certificate = f.certificates.file(f.certificates.cluster, "node-b.crt");
+  config.peers_key = f.certificates.file(f.certificates.cluster, "node-b.key");
+
+  NodeDirectory::Node node;
+  node.id = "node-a";
+  node.status = "ok";
+  node.cluster_address = "127.0.0.1";
+  node.cluster_port = f.server->port();
+  return cli::check_peer(config, node);
+}
+
+}  // namespace
+
+// --check dials a peer the way the node does, and says which node answered.
+TEST(ClusterTlsTest, TheCheckShakesHandsWithAPeerAndNamesIt) {
+  ClusterFixture f;
+  const auto checked = check_peer_as_node_b(f);
+  EXPECT_TRUE(checked.ok) << checked.detail;
+  EXPECT_NE(checked.detail.find("node node-a"), std::string::npos) << checked.detail;
+}
+
+// --check fails a peer that cannot prove it is a member, and says why.
+TEST(ClusterTlsTest, TheCheckFailsAPeerFromAnotherAuthority) {
+  ClusterFixture f("outsider", "node-x");
+  const auto checked = check_peer_as_node_b(f);
+  EXPECT_FALSE(checked.ok) << checked.detail;
+  EXPECT_NE(checked.detail.find("127.0.0.1"), std::string::npos) << checked.detail;
 }
 
 // A certificate that verifies is not a cluster member unless it verified against the cluster. A connection made

@@ -118,16 +118,29 @@ Settings build() {
   s.push_back(text("websocket.cert_pem_filename", "", "The wss certificate, PEM. Empty uses the tls section's."));
   s.push_back(text("websocket.key_pem_filename", "", "The wss certificate's key, PEM. Empty uses the tls section's."));
 
-  s.push_back(section("cluster", "The inter-node listener: mutual TLS under the cluster CA (docs/certificates.md)."));
-  s.push_back(boolean("cluster.enable", "false", "Join a cluster. Needs a shared datastore, an event bus, and ca, cert and key."));
-  s.push_back(text("cluster.address", "0.0.0.0", "The address to bind."));
-  s.push_back(port("cluster.port", "5062", "The port to bind."));
-  s.push_back(text("cluster.advertise", "",
+  s.push_back(section("peers", "SIP between nodes: mutual TLS under the cluster CA (docs/certificates.md), on the inter-node listener and on the "
+                               "flows this node opens to its peers."));
+  s.push_back(boolean("peers.enable", "false", "Join a cluster. Needs a shared datastore, an event bus, and tls.ca, tls.certificate and tls.key."));
+  s.push_back(section("peers.listen", "The inter-node listener, named as Dannan names a listener's settings."));
+  s.push_back(text("peers.listen.address", "0.0.0.0", "The address to bind."));
+  s.push_back(port("peers.listen.port", "5062", "The port to bind."));
+  s.push_back(text("peers.listen.advertise", "",
                    "What other nodes dial. The node's certificate must name it. Empty is the bind address, or sip.public_address on a "
                    "wildcard bind."));
-  s.push_back(text("cluster.ca", "", "The cluster CA's certificate, from athenasip --ca-init."));
-  s.push_back(text("cluster.cert", "", "This node's certificate, from athenasip --ca-node."));
-  s.push_back(text("cluster.key", "", "This node's key."));
+  s.push_back(section("peers.tls", "The cluster's certificates, used by the listener and by the flows this node opens."));
+  s.push_back(text("peers.tls.ca", "", "The cluster CA's certificate, from athenasip --ca-init. Never RSA."));
+  s.push_back(text("peers.tls.certificate", "", "This node's certificate, from athenasip --ca-node. Never RSA."));
+  s.push_back(text("peers.tls.key", "", "This node's key."));
+
+  // Read until moved, with a warning naming the new key (Decisions, 2026-11-30); cluster: becomes Dannan's node's.
+  s.push_back(section("cluster", "Moved to peers (2026-11-30). These keys are still read, with a warning, where there is no peers section."));
+  s.push_back(boolean("cluster.enable", "false", "Moved to peers.enable."));
+  s.push_back(text("cluster.address", "0.0.0.0", "Moved to peers.listen.address."));
+  s.push_back(port("cluster.port", "5062", "Moved to peers.listen.port."));
+  s.push_back(text("cluster.advertise", "", "Moved to peers.listen.advertise."));
+  s.push_back(text("cluster.ca", "", "Moved to peers.tls.ca."));
+  s.push_back(text("cluster.cert", "", "Moved to peers.tls.certificate."));
+  s.push_back(text("cluster.key", "", "Moved to peers.tls.key."));
 
   s.push_back(section("datastore", "Where users, registrations and calls are kept. Each driver may have a section of its own here, named after it.", true));
   s.push_back(required(text("datastore.url", "memory://", "memory:// keeps nothing over a restart and serves one node; a cluster shares redis://.")));

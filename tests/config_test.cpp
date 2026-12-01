@@ -486,53 +486,85 @@ TEST(ConfigTest, LocalnetAndPublicPortsAreRead) {
   EXPECT_FALSE(ok);
 }
 
-// The cluster listener is off by default, and enabling it without ca, cert and key is refused.
-TEST(ConfigTest, TheClusterListenerNeedsItsCertificates) {
+// SIP between nodes is off by default, and enabling it without the cluster's certificates is refused.
+TEST(ConfigTest, ThePeersListenerNeedsItsCertificates) {
   ConfigFile off("sip:\n  node_id: test-node\n");
   bool ok = false;
   auto config = off.load(ok);
   ASSERT_TRUE(ok);
-  EXPECT_FALSE(config->cluster_enable);
-  EXPECT_EQ(config->cluster_port, 5062);
+  EXPECT_FALSE(config->peers_enable);
+  EXPECT_EQ(config->peers_port, 5062);
 
   ConfigFile on(
       "sip:\n  node_id: test-node\n"
-      "cluster:\n  enable: true\n  port: 5070\n  ca: /ca/ca.crt\n  cert: /ca/node-a.crt\n  key: /ca/node-a.key\n");
+      "peers:\n  enable: true\n  listen:\n    port: 5070\n"
+      "  tls:\n    ca: /ca/ca.crt\n    certificate: /ca/node-a.crt\n    key: /ca/node-a.key\n");
   config = on.load(ok);
-  ASSERT_TRUE(ok);
-  EXPECT_TRUE(config->cluster_enable);
-  EXPECT_EQ(config->cluster_port, 5070);
-  EXPECT_EQ(config->cluster_ca, "/ca/ca.crt");
+  ASSERT_TRUE(ok) << on.logger->text();
+  EXPECT_TRUE(config->peers_enable);
+  EXPECT_EQ(config->peers_port, 5070);
+  EXPECT_EQ(config->peers_ca, "/ca/ca.crt");
+  EXPECT_EQ(config->peers_certificate, "/ca/node-a.crt");
+  EXPECT_EQ(config->peers_key, "/ca/node-a.key");
+  EXPECT_EQ(on.logger->text().find("not a setting"), std::string::npos) << on.logger->text();
 
-  ConfigFile bare("sip:\n  node_id: test-node\ncluster:\n  enable: true\n");
+  ConfigFile bare("sip:\n  node_id: test-node\npeers:\n  enable: true\n");
   ok = true;
   bare.load(ok);
   EXPECT_FALSE(ok);
 }
 
-// The address peers dial is cluster.advertise, else the bound cluster.address, else (wildcard bind)
-// sip.public_address. The node certificate must name it.
-TEST(ConfigTest, TheClusterAddressAPeerDialsIsSaidOrWorkedOut) {
-  const std::string certificates = "  ca: /ca/ca.crt\n  cert: /ca/node-a.crt\n  key: /ca/node-a.key\n";
+// A configuration from before peers: (2026-11-30) keeps working, read from cluster: with a warning naming each new
+// key; beside peers: the old keys are ignored, and said to be.
+TEST(ConfigTest, TheOldClusterKeysAreReadWithAWarning) {
+  ConfigFile old(
+      "sip:\n  node_id: test-node\n"
+      "cluster:\n  enable: true\n  port: 5070\n  ca: /ca/ca.crt\n  cert: /ca/node-a.crt\n  key: /ca/node-a.key\n");
+  bool ok = false;
+  auto config = old.load(ok);
+  ASSERT_TRUE(ok) << old.logger->text();
+  EXPECT_TRUE(config->peers_enable);
+  EXPECT_EQ(config->peers_port, 5070);
+  EXPECT_EQ(config->peers_certificate, "/ca/node-a.crt");
+  EXPECT_NE(old.logger->text().find("cluster.cert has moved to peers.tls.certificate"), std::string::npos) << old.logger->text();
+  EXPECT_EQ(old.logger->text().find("not a setting"), std::string::npos) << old.logger->text();
+
+  ConfigFile both(
+      "sip:\n  node_id: test-node\n"
+      "cluster:\n  port: 5099\n"
+      "peers:\n  enable: true\n  listen:\n    port: 5070\n"
+      "  tls:\n    ca: /ca/ca.crt\n    certificate: /ca/node-a.crt\n    key: /ca/node-a.key\n");
+  config = both.load(ok);
+  ASSERT_TRUE(ok) << both.logger->text();
+  EXPECT_EQ(config->peers_port, 5070);
+  EXPECT_NE(both.logger->text().find("cluster.port is ignored beside peers:"), std::string::npos) << both.logger->text();
+}
+
+// The address peers dial is peers.listen.advertise, else the bound address, else (wildcard bind) sip.public_address.
+// The node certificate must name it.
+TEST(ConfigTest, TheAddressAPeerDialsIsSaidOrWorkedOut) {
+  const std::string certificates = "  tls:\n    ca: /ca/ca.crt\n    certificate: /ca/node-a.crt\n    key: /ca/node-a.key\n";
   bool ok = false;
 
   ConfigFile off("sip:\n  node_id: test-node\n");
-  EXPECT_FALSE(off.load(ok)->advertised_cluster().has_value());
+  EXPECT_FALSE(off.load(ok)->advertised_peers().has_value());
 
-  ConfigFile said("sip:\n  node_id: test-node\n  public_address: 203.0.113.5\ncluster:\n  enable: true\n  advertise: node-a.internal\n" + certificates);
-  auto found = said.load(ok)->advertised_cluster();
+  ConfigFile said("sip:\n  node_id: test-node\n  public_address: 203.0.113.5\npeers:\n  enable: true\n  listen:\n    advertise: node-a.internal\n" +
+                  certificates);
+  auto found = said.load(ok)->advertised_peers();
   ASSERT_TRUE(found.has_value());
   EXPECT_EQ(found->address, "node-a.internal");
   EXPECT_EQ(found->port, 5062);
 
-  ConfigFile bound("sip:\n  node_id: test-node\n  public_address: 203.0.113.5\ncluster:\n  enable: true\n  address: 10.0.0.1\n  port: 5070\n" + certificates);
-  found = bound.load(ok)->advertised_cluster();
+  ConfigFile bound("sip:\n  node_id: test-node\n  public_address: 203.0.113.5\npeers:\n  enable: true\n  listen:\n    address: 10.0.0.1\n    port: 5070\n" +
+                   certificates);
+  found = bound.load(ok)->advertised_peers();
   ASSERT_TRUE(found.has_value());
   EXPECT_EQ(found->address, "10.0.0.1");
   EXPECT_EQ(found->port, 5070);
 
-  ConfigFile wildcard("sip:\n  node_id: test-node\n  public_address: 203.0.113.5\ncluster:\n  enable: true\n" + certificates);
-  found = wildcard.load(ok)->advertised_cluster();
+  ConfigFile wildcard("sip:\n  node_id: test-node\n  public_address: 203.0.113.5\npeers:\n  enable: true\n" + certificates);
+  found = wildcard.load(ok)->advertised_peers();
   ASSERT_TRUE(found.has_value());
   EXPECT_EQ(found->address, "203.0.113.5");
 }

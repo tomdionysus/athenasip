@@ -173,9 +173,9 @@ TEST(ProxyClusterForwardingTest, NothingIsForwardedToANodeNoPeerCanReach) {
 TEST(ProxyClusterForwardingTest, TheRecordRouteTowardsAPeerNamesTheInterNodeListener) {
   ClusterFixture f;
   f.on_strand([&f]() {
-    f.config->cluster_enable = true;
-    f.config->cluster_advertise = "10.0.0.1";
-    f.config->cluster_port = 5062;
+    f.config->peers_enable = true;
+    f.config->peers_advertise = "10.0.0.1";
+    f.config->peers_port = 5062;
   });
   f.bind_bob_on("node-b");
 

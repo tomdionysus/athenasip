@@ -271,9 +271,9 @@ void hear_cluster_peer(DiscoveryFixture& f, const std::string& probes, const std
 }
 
 void in_a_cluster(DiscoveryFixture& f) {
-  f.config->cluster_enable = true;
-  f.config->cluster_address = "192.0.2.1";
-  f.config->cluster_port = 5062;
+  f.config->peers_enable = true;
+  f.config->peers_address = "192.0.2.1";
+  f.config->peers_port = 5062;
 }
 
 }  // namespace

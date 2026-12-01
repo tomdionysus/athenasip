@@ -27,6 +27,7 @@
 #include "datastores/datastore.h"
 #include "dialogs.h"
 #include "digest.h"
+#include "dannan/listen/connector.h"
 #include "dns/sip_locator.h"
 #include "events/event_system.h"
 #include "expiry_set.h"
@@ -445,10 +446,14 @@ class Core : public std::enable_shared_from_this<Core> {
   std::optional<std::chrono::steady_clock::time_point> _watching_since;
   std::time_t _constructed_at = std::time(nullptr);
 
-  // channel_connect's TLS half: the client side of the cluster's mutual TLS.
+  // channel_connect's TLS to a peer: the client side of the cluster's mutual TLS, over Dannan's connector.
+  void _connect_peer(std::string host, std::uint16_t port, std::string key, plugins::Handler<std::shared_ptr<Channel>> handler);
+  std::unique_ptr<dannan::listen::StreamConnector> _peer_connector;
+  std::optional<dannan::listen::ClientTls> _peer_tls;
+
+  // channel_connect's TLS to a trunk.
   void _secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, std::shared_ptr<boost::asio::ssl::context> context, const std::string& host,
                     const std::string& key, std::optional<types::TrunkTls> trunk, std::function<void(plugins::Result<std::shared_ptr<Channel>>)> answer);
-  std::shared_ptr<boost::asio::ssl::context> _cluster_tls;
 
   // Client contexts for TLS to trunks, by CA file ("" for the system's store), built on first use. Whether a trunk
   // accepts RSA is said per connection.

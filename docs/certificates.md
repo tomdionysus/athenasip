@@ -134,24 +134,31 @@ Copy `ca.crt`, `node-a.crt` and `node-a.key` to node A. `ca.key` stays where it 
 ### Use them
 
 ```yaml
-cluster:
+peers:
   enable: true
-  address: 0.0.0.0
-  port: 5062
-  advertise: node-a.internal
-  ca: /etc/athenasip/cluster/ca.crt
-  cert: /etc/athenasip/cluster/node-a.crt
-  key: /etc/athenasip/cluster/node-a.key
+  listen:
+    address: 0.0.0.0
+    port: 5062
+    advertise: node-a.internal
+  tls:
+    ca: /etc/athenasip/cluster/ca.crt
+    certificate: /etc/athenasip/cluster/node-a.crt
+    key: /etc/athenasip/cluster/node-a.key
 ```
+
+Until 2026-11-30 this section was `cluster:`, with `address`, `port` and `advertise` beside the
+files and the certificate as `cert`. Those keys are still read, each with a warning naming its new
+place, where there is no `peers:` section; move them. `cluster:` is to be Dannan's node's, for the
+in-process datastore and bus.
 
 This is the inter-node listener. A peer must present a certificate the cluster CA
 signed. The same files are used for the connections this node opens to its peers, where
 the peer's certificate must also name the address that was dialled. A node with
-`cluster.enable` set and any of the three files missing refuses to start.
+`peers.enable` set and any of the three files missing refuses to start.
 
-`advertise` is the name or address this node tells its peers to dial. It must be one the
-node's certificate carries (`--san`). It defaults to `address`, or to
-`sip.public_address` where `address` is `0.0.0.0`.
+`listen.advertise` is the name or address this node tells its peers to dial. It must be one the
+node's certificate carries (`--san`). It defaults to `listen.address`, or to
+`sip.public_address` where that is `0.0.0.0`.
 
 `athenasip --check` verifies the certificates and tries the other nodes.
 

@@ -653,7 +653,13 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       suite on a build machine (2026-11-23, "terminate called without an active exception", which
       is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
       machine in `/root/athenasip-gate/findings/`. Read it, and run it in the suite until it fails
-      again, before naming a cause.
+      again, before naming a cause. Seen again 2026-12-01 on `feature/peers`, in
+      `CoreConnectTest.RefusingUnencryptedSipDialsNoUdpFlow`, in a run where the broker did not
+      answer (`CliCheckTest.SaysWhetherPeersReachThisNode` failed first, after 5 s). That test
+      passed 50 times on its own, and the whole suite passed with the broker up. So the suspect
+      is something an MQTT test leaves behind when its connect fails, which a later test then
+      destroys. Not proved: the run after it overwrote its log. To reproduce, run the suite with
+      the broker stopped.
 - [x] `test/interop/live.json` describes node-b as it is now (2026-12-01): reached by address,
       asking for its public name over TLS and WSS and trusting the public roots (`tls_name`, `ca`),
       health through HAProxy (`health`), every transport. `call.py` and `smoke.py` now take the
@@ -675,7 +681,10 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
 
 Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
 its question, answered 2026-11-30 (Decisions): SIP between nodes over Dannan's listener under
-`peers:`, and
+`peers:` (merged 2026-12-01: the listener, the connector and `--check`'s peer check all on
+Dannan, the reference regenerated; release suite after merging `develop` 1716 tests, 1711 passed,
+5 skipped. In the two-node harness both nodes proved each other over the peer listener, but no
+call crossed until the harnesses register again, above), and
 `dannan::config` with the stack's naming (the integration plan has both). Later, each gated in
 that document: Lugh sign-in; the in-process `dagda://` datastore and `dannan://` event system on
 one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved against Lir and the

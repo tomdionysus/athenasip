@@ -650,14 +650,23 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       suite on a build machine (2026-11-23, "terminate called without an active exception", which
       is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
       machine in `/root/athenasip-gate/findings/`. Read it, and run it in the suite until it fails
-      again, before naming a cause.
+      again, before naming a cause. Seen again 2026-12-01 on `feature/peers`, in
+      `CoreConnectTest.RefusingUnencryptedSipDialsNoUdpFlow`, in a run where the broker did not
+      answer (`CliCheckTest.SaysWhetherPeersReachThisNode` failed first, after 5 s). That test
+      passed 50 times on its own, and the whole suite passed with the broker up. So the suspect
+      is something an MQTT test leaves behind when its connect fails, which a later test then
+      destroys. Not proved: the run after it overwrote its log. To reproduce, run the suite with
+      the broker stopped.
 - [ ] `test/interop/live.json` still describes node-a and the old node-b (the carrier trunk,
       node-a's trunk to it): bring it to node-b as it is now (realm `athenasip.com`, TLS and WSS
       only, probe subscribers 1901 and 1902), and node-c when it serves, or `verify.py` fails.
 
 Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
 its question, answered 2026-11-30 (Decisions): SIP between nodes over Dannan's listener under
-`peers:`, and
+`peers:` (on `feature/peers`, 2026-12-01: the listener, the connector and `--check`'s peer
+check all on Dannan, the reference regenerated. Release suite against a Redis and a broker:
+1707 tests, 1702 passed, 5 skipped. Not merged or committed yet; the sanitizers and a
+two-node run follow), and
 `dannan::config` with the stack's naming (the integration plan has both). Later, each gated in
 that document: Lugh sign-in; the in-process `dagda://` datastore and `dannan://` event system on
 one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved against Lir and the

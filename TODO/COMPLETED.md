@@ -14,6 +14,21 @@ week, under Milestone 1. Everything after that is dated as it landed.
 
 Newest first. The detail is below, oldest first.
 
+- **0.14.0** (2026-12-01): RSA refused and Dannan linked. A listener will not serve an RSA key or
+  an RSA-signed chain; the cluster, Redis and MQTT will not trust RSA; TLS 1.2 is ECDHE-ECDSA
+  with AEAD only. APNs, Mozilla's Web Push, FCM's sign-in and trunks with `tls_allow_rsa` are
+  the warned exceptions, shown at startup and by `--check`. Dannan 0.12.3 is linked, and
+  Boost.JSON comes from it. The repository is now `tomdionysus/athenasip`. Gate on the build
+  cluster from `develop` e8902f9, with Dannan built from its tag. Release against a Redis and a
+  broker: 1703 tests, 1698 passed, 5 skipped (MQTT over TLS, the system resolver and two
+  conference tests). TSan with Dannan instrumented, and ASan with UBSan and LeakSanitizer
+  (Dannan instrumented, no `vptr` suppression), each ran without the servers: 1628 passed and
+  75 skipped (the Redis and MQTT tests), no sanitizer reports. The skips were found after
+  the fact. Saturn has no `redis-server` or `mosquitto`, and `tools/ci.sh` went on without
+  them; it now fails the step instead. The release binary was re-run against a Redis and a
+  broker on jupiter. Fuzz and the sanitizers against the servers were not re-run. `--version` prints 0.14.0. The package waits
+  on libdannan 0.12.3 in the apt repository. Not in the gate: fuzz, and the sipp and cluster
+  harnesses.
 - **0.13.2** (2026-11-23): `rediss://` checks who answers. boost.redis's own TLS context verified
   nothing, so the connection was encrypted but the password went to whatever answered; the
   server's certificate is now checked against the system's roots and `datastore.redis.ca_file`,

@@ -574,10 +574,10 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 - [ ] **Sanitizer runs build what they link with the same sanitizer** (the maintainer, 2026-11-20):
       Dannan is (`tools/ci.sh` builds it at the tag with `DANNAN_SANITIZE` for `asan` and `tsan`,
       and checks the library is instrumented), and Boost.JSON now comes from it. Boost.Thread is
-      Debian's shared library, uninstrumented; whether UBSan's `vptr` suppression for Boost.JSON
-      (`docs/testing.md`) is still needed, now that Boost.JSON is built inside an instrumented
-      libdannan, is to be found by removing it and running `asan`. Dagda, when linked, the same
-      way as Dannan.
+      Debian's shared library, uninstrumented. UBSan's `vptr` suppression for Boost.JSON is not
+      needed with an instrumented libdannan: 0.14.0's `asan` ran without it, clean
+      (2026-12-01); `docs/testing.md` keeps it only for builds against the packaged library.
+      Dagda, when linked, the same way as Dannan.
 
 ### The third node (2026-11-22)
 

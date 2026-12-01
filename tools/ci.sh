@@ -84,6 +84,10 @@ suite() {
   build="$ROOT/build-ci-$name"
   cmake -S . -B "$build" -DATHENA_BUILD_TESTING=ON -DCMAKE_PREFIX_PATH="$ROOT/build-ci-dannan-$name" "$@" >/dev/null
   cmake --build "$build" -j"$JOBS"
+  # Without these the Redis and MQTT tests skip and the step still passes, 75 tests short.
+  for server in redis-server redis-cli mosquitto; do
+    command -v "$server" >/dev/null || { echo "ci.sh: $server is missing; run 'tools/ci.sh deps' or install it" >&2; return 1; }
+  done
   redis-server --port 6399 --save '' --daemonize yes --dir "$build" >/dev/null
   mosquitto -p 1899 -d >/dev/null 2>&1
   sleep 1

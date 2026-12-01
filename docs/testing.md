@@ -128,8 +128,10 @@ change against a node.
 - With Homebrew's GoogleTest, ASan reports a false `container-overflow` inside
   GoogleTest before any test runs, because the library is not built with ASan. Run with
   `ASAN_OPTIONS=detect_container_overflow=0`.
-- UBSan's `vptr` check fails on Boost.JSON's memory resource, which comes from the
-  uninstrumented Boost library. Suppress it:
+- Boost.JSON comes from libdannan. `tools/ci.sh asan` builds Dannan at its tag with the
+  same sanitizer and needs no suppression (0.14.0's gate, 2026-12-01). A build linked
+  against the packaged, uninstrumented libdannan can still trip UBSan's `vptr` check on
+  Boost.JSON's memory resource. Suppress it there:
 
   ```bash
   printf 'vptr:boost/json/*\nvptr:boost/container/*\nvptr:*memory_resource*\n' > /tmp/ubsan.supp

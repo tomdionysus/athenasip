@@ -31,6 +31,18 @@ exceptions, each warned of at startup and by `athenasip --check`:
 
 Chrome's and Apple's Web Push serve ECDSA and are held to it.
 
+### Old Android clients
+
+A Let's Encrypt chain with no RSA in it ends at ISRG Root X2, the ECDSA root. Android trusts that
+root only from Android 14; Android 7 to 13 trust only ISRG Root X1, which reaches the ECDSA chain
+through an RSA cross-certificate that the chain no longer carries. So on Android 13 and earlier a
+client using the system's roots refuses the node ("Trust anchor for certification path not
+found"): an old phone's browser opening the console, or a softphone over TLS or WSS.
+Browsers that ship their own roots (Chrome, Firefox) and every other current platform are
+unaffected. A client of your own can trust ISRG Root X2 beside the system's roots, as AthenaPhone
+does with a network security config pinned to its fingerprint; for anyone else's, an Android 14
+device is the fix.
+
 ## Certificates for clients
 
 | Listener | Keys | Without its own |

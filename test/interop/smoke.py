@@ -71,7 +71,7 @@ def status_of(message):
     return int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
 
 
-def register_message(args, transport, branch, call_id, cseq, local, authorization=None):
+def register_message(args, transport, branch, call_id, cseq, local, authorization=None, expires=60):
     via_transport = {"udp": "UDP", "tcp": "TCP", "tls": "TLS", "ws": "WS"}[transport]
     contact_transport = "" if transport == "udp" else f";transport={transport}"
 
@@ -84,7 +84,7 @@ def register_message(args, transport, branch, call_id, cseq, local, authorizatio
         f"CSeq: {cseq} REGISTER",
         f"Contact: <sip:{args.user}@{local}{contact_transport}>",
         "Max-Forwards: 70",
-        "Expires: 60",
+        f"Expires: {expires}",
     ]
 
     if authorization:
@@ -203,11 +203,11 @@ def connect(args, transport):
         return Stream(sock, transport)
 
     if transport == "tls":
-        context = ssl.create_default_context(cafile=args.ca)
-        # The fixture's certificate names 127.0.0.1, so the name checked is the address.
+        context = ssl.create_default_context(cafile=None if args.ca == "system" else args.ca)
+        # The fixture's certificate names 127.0.0.1, so by default the name checked is the address.
         raw = socket.create_connection((args.host, args.tls_port), args.timeout)
         raw.settimeout(args.timeout)
-        return Stream(context.wrap_socket(raw, server_hostname=args.host), transport)
+        return Stream(context.wrap_socket(raw, server_hostname=args.tls_name or args.host), transport)
 
     if transport == "ws":
         sock = socket.create_connection((args.host, args.ws_port), args.timeout)
@@ -278,9 +278,27 @@ def register(args, transport):
             register_message(args, transport, f"z9hG4bK{uuid.uuid4().hex[:12]}", call_id, 2, local, authorization)
         )
 
-        return status_of(stream.receive())
+        status = status_of(stream.receive())
+        if status == 200:
+            unregister(args, transport, stream, call_id, uri, local)
+        return status
     finally:
         stream.close()
+
+
+def unregister(args, transport, stream, call_id, uri, local):
+    """Takes the binding away again (Expires: 0), so a run does not fill the address of record's limit. Best effort."""
+    try:
+        cseq, authorization = 3, None
+        for _ in (1, 2):
+            stream.send(register_message(args, transport, f"z9hG4bK{uuid.uuid4().hex[:12]}", call_id, cseq, local, authorization, expires=0))
+            answer = stream.receive()
+            value = header(answer, "WWW-Authenticate")
+            if status_of(answer) != 401 or not value or authorization:
+                return
+            authorization, cseq = authorization_for(args, parse_challenge(value), uri), cseq + 1
+    except (OSError, ConnectionError, ValueError):
+        pass
 
 
 def main():
@@ -298,8 +316,9 @@ def main():
     parser.add_argument(
         "--ca",
         default=os.path.join(os.path.dirname(__file__), "..", "..", "tls", "ca", "snakeca.crt"),
-        help="the CA that vouches for the fixture's TLS certificate",
+        help='the CA that vouches for the fixture\'s TLS certificate, or "system" for the public roots',
     )
+    parser.add_argument("--tls-name", help="the name asked for over TLS; the host by default")
     parser.add_argument("--transports", default="udp,tcp,tls,ws")
 
     args = parser.parse_args()

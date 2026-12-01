@@ -126,7 +126,7 @@ class Connection:
     """One flow to a node: a UDP socket, or a TCP, TLS, WS or WSS connection read by a thread. Messages arrive on
     `inbox` whole: a stream is framed by Content-Length (RFC 3261 18.3), a WebSocket by its frames (RFC 7118)."""
 
-    def __init__(self, transport, node, local_ip, inbox):
+    def __init__(self, transport, node, local_ip, inbox, tls_name=None, ca=CA):
         self.transport, self.node, self.inbox = transport, node, inbox
         self.running = True
         port = PORTS[transport]
@@ -137,8 +137,10 @@ class Connection:
         else:
             raw = socket.create_connection((node, port), 5)
             if transport in ("tls", "wss"):
-                context = ssl.create_default_context(cafile=CA)
-                raw = context.wrap_socket(raw, server_hostname=node)
+                # A node reached by address but certified by name (a public certificate) is asked for
+                # that name, as a phone on its LAN would; "system" trusts the public roots.
+                context = ssl.create_default_context(cafile=None if ca == "system" else ca)
+                raw = context.wrap_socket(raw, server_hostname=tls_name or node)
             self.socket = raw
             if transport in ("ws", "wss"):
                 self._upgrade(port)
@@ -249,12 +251,12 @@ class Connection:
 class Agent:
     """One end: a flow to its node and what it has heard down it."""
 
-    def __init__(self, name, user, node, realm, password, local_ip, transport="udp"):
+    def __init__(self, name, user, node, realm, password, local_ip, transport="udp", tls_name=None, ca=CA):
         self.name, self.user, self.node, self.realm, self.password = name, user, node, realm, password
         self.transport = transport
         self.inbox = queue.Queue()
         self.acks, self.answered = {}, {}
-        self.connection = Connection(transport, node, local_ip, self.inbox)
+        self.connection = Connection(transport, node, local_ip, self.inbox, tls_name, ca)
         self.local = self.connection.local
 
     @property
@@ -263,9 +265,12 @@ class Agent:
 
     @property
     def contact(self):
-        # RFC 7118 5: a WebSocket client's Contact names nothing reachable; the node uses the flow.
+        # RFC 7118 5: a WebSocket client's Contact names nothing reachable; the node uses the flow. One name for
+        # the whole run, so the REGISTER that removes the binding names the one that made it.
         if self.transport in ("ws", "wss"):
-            return f"<sip:{self.user}@{token(8)}.invalid;transport={self.transport}>"
+            if not hasattr(self, "invalid_host"):
+                self.invalid_host = f"{token(8)}.invalid"
+            return f"<sip:{self.user}@{self.invalid_host};transport={self.transport}>"
         return f"<sip:{self.user}@{self.local}" + ("" if self.transport == "udp" else f";transport={self.transport}") + ">"
 
     def send(self, text, to=None):
@@ -327,15 +332,20 @@ class Agent:
         return (f'Digest username="{self.user}", realm="{challenge["realm"]}", nonce="{challenge["nonce"]}", '
                 f'uri="{uri}", response="{response}", algorithm={algorithm}{extra}')
 
-    def register(self):
-        call_id, tag = token(16), token(8)
+    def register(self, expires=120):
+        # One Call-ID for every REGISTER of this end, CSeq rising (RFC 3261 10.2.4), so the last removes the binding.
+        if not hasattr(self, "registration"):
+            self.registration = {"call_id": token(16), "tag": token(8), "cseq": 0}
+        call_id, tag = self.registration["call_id"], self.registration["tag"]
         uri = f"sip:{self.realm}"
         authorization = None
-        for cseq in (1, 2):
+        for _ in (1, 2):
+            self.registration["cseq"] += 1
+            cseq = self.registration["cseq"]
             branch = "z9hG4bK" + token()
             lines = [f"REGISTER {uri} SIP/2.0", f"Via: {self.via};branch={branch};rport", "Max-Forwards: 70",
                      f"From: <sip:{self.user}@{self.realm}>;tag={tag}", f"To: <sip:{self.user}@{self.realm}>", f"Call-ID: {call_id}",
-                     f"CSeq: {cseq} REGISTER", f"Contact: {self.contact}", "Expires: 120"]
+                     f"CSeq: {cseq} REGISTER", f"Contact: {self.contact}", f"Expires: {expires}"]
             if authorization:
                 lines.append(f"Authorization: {authorization}")
             text = CRLF.join(lines + ["Content-Length: 0", "", ""])
@@ -348,6 +358,12 @@ class Agent:
             authorization = self.credentials(challenge_of(response.get("www-authenticate")), "REGISTER", uri, "Authorization")
 
     def close(self):
+        # Take the binding away, so runs one after another do not fill the address of record's limit.
+        if hasattr(self, "registration"):
+            try:
+                self.register(expires=0)
+            except (AssertionError, TimeoutError, RuntimeError, OSError):
+                pass
         self.connection.close()
 
 
@@ -546,6 +562,9 @@ def main():
     parser.add_argument("--callee-hangs-up", action="store_true", help="the callee sends the BYE")
     parser.add_argument("--caller-transport", default="udp", choices=sorted(PORTS))
     parser.add_argument("--callee-transport", default="udp", choices=sorted(PORTS))
+    parser.add_argument("--caller-tls-name", help="the name asked for over TLS and WSS; the caller's node by default")
+    parser.add_argument("--callee-tls-name", help="the name asked for over TLS and WSS; the callee's node by default")
+    parser.add_argument("--ca", default=CA, help='the CA that vouches for the nodes\' certificates, or "system" for the public roots')
     args = parser.parse_args()
 
     caller_user, caller_node = args.caller.split("@")
@@ -554,8 +573,10 @@ def main():
     callee_realm = args.callee_realm or callee_node
     dial = args.dial or f"sip:{callee_user}@{callee_realm}"
 
-    caller = Agent("caller", caller_user, caller_node, caller_realm, args.password, local_ip_towards(caller_node), args.caller_transport)
-    callee = Agent("callee", callee_user, callee_node, callee_realm, args.password, local_ip_towards(callee_node), args.callee_transport)
+    caller = Agent("caller", caller_user, caller_node, caller_realm, args.password, local_ip_towards(caller_node), args.caller_transport,
+                   args.caller_tls_name, args.ca)
+    callee = Agent("callee", callee_user, callee_node, callee_realm, args.password, local_ip_towards(callee_node), args.callee_transport,
+                   args.callee_tls_name, args.ca)
     try:
         callee.register()
         caller.register()

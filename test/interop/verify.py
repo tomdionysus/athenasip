@@ -24,7 +24,10 @@ The deployment is described in JSON:
     }
 
 A call may name "dial" (the Request-URI, for a number that leaves by a trunk) and
-"callee_hangs_up". Nodes are named in the file; a caller or callee is user@node.
+"callee_hangs_up". Nodes are named in the file; a caller or callee is user@node. A node
+reached by address but certified by name gives "tls_name" (asked for over TLS and WSS, as a
+phone on its LAN would) and "ca": "system" for the public roots; one whose API is not on
+host:http gives "health", the URL of its health check. A registration may list "transports".
 
 --publish posts the result, retained, as athenasip/probes/<name>/calls on an MQTT broker, for
 a monitor; it needs mosquitto_pub.
@@ -43,7 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def health(node):
-    url = f"http://{node['host']}:{node.get('http', 8080)}/api/v1/health"
+    url = node.get("health", f"http://{node['host']}:{node.get('http', 8080)}/api/v1/health")
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
             body = json.load(response)
@@ -66,7 +69,12 @@ def run(command, timeout):
 def endpoint(spec, nodes):
     user, name = spec.split("@")
     node = nodes[name]
-    return user, node["host"], node.get("realm", node["host"])
+    return user, node["host"], node.get("realm", node["host"]), node
+
+
+def tls_options(node):
+    options = ["--ca", node["ca"]] if "ca" in node else []
+    return options + (["--tls-name", node["tls_name"]] if "tls_name" in node else [])
 
 
 def main():
@@ -101,16 +109,21 @@ def main():
         node = nodes[registration["node"]]
         transports = registration.get("transports", "udp,tcp,tls,ws")
         ok, detail = run([sys.executable, os.path.join(HERE, "smoke.py"), "--host", node["host"], "--realm", node.get("realm", node["host"]),
-                          "--user", registration["user"], "--password", password, "--transports", transports], 60)
+                          "--user", registration["user"], "--password", password, "--transports", transports] + tls_options(node), 60)
         record(f"{registration['user']}@{registration['node']} registers ({transports})", ok, detail)
 
     for call in deployment.get("calls", []):
-        caller_user, caller_host, caller_realm = endpoint(call["caller"], nodes)
-        callee_user, callee_host, callee_realm = endpoint(call["callee"], nodes)
+        caller_user, caller_host, caller_realm, caller_node = endpoint(call["caller"], nodes)
+        callee_user, callee_host, callee_realm, callee_node = endpoint(call["callee"], nodes)
         caller_transport, callee_transport = call.get("transports", "udp:udp").split(":")
         command = [sys.executable, os.path.join(HERE, "call.py"), "--caller", f"{caller_user}@{caller_host}", "--caller-realm", caller_realm,
                    "--callee", f"{callee_user}@{callee_host}", "--callee-realm", callee_realm, "--password", password,
                    "--caller-transport", caller_transport, "--callee-transport", callee_transport, "--hold", str(call.get("hold", 0.5))]
+        # One CA for the call: a call between nodes certified by different authorities is not a case the probe has.
+        ca = caller_node.get("ca") or callee_node.get("ca")
+        command += ["--ca", ca] if ca else []
+        command += ["--caller-tls-name", caller_node["tls_name"]] if "tls_name" in caller_node else []
+        command += ["--callee-tls-name", callee_node["tls_name"]] if "tls_name" in callee_node else []
         if "dial" in call:
             command += ["--dial", call["dial"]]
         if call.get("callee_hangs_up"):

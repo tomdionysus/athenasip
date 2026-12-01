@@ -654,9 +654,12 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
       machine in `/root/athenasip-gate/findings/`. Read it, and run it in the suite until it fails
       again, before naming a cause.
-- [ ] `test/interop/live.json` still describes node-a and the old node-b (the carrier trunk,
-      node-a's trunk to it): bring it to node-b as it is now (realm `athenasip.com`, TLS and WSS
-      only, probe subscribers 1901 and 1902), and node-c when it serves, or `verify.py` fails.
+- [x] `test/interop/live.json` describes node-b as it is now (2026-12-01): reached by address,
+      asking for its public name over TLS and WSS and trusting the public roots (`tls_name`, `ca`),
+      health through HAProxy (`health`), every transport. `call.py` and `smoke.py` now take the
+      binding away when they finish, and a WebSocket end keeps one Contact, so back-to-back runs no
+      longer fill the address of record's limit (403 Too Many Bindings). Two runs in a row from a
+      build machine: 9 of 9 each. node-c joins the file when it serves.
 
 Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
 its question, answered 2026-11-30 (Decisions): SIP between nodes over Dannan's listener under

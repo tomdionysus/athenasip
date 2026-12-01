@@ -15,6 +15,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "connection.h"
@@ -81,6 +82,15 @@ class WebsocketConnectionFor : public Connection, public std::enable_shared_from
   }
 
   std::string transport_name() const override { return _transport; }
+
+  // wss: the name the browser asked for in the TLS handshake under the WebSocket.
+  std::string server_name() const override {
+    if constexpr (std::is_same_v<NextLayer, boost::asio::ssl::stream<tcp::socket>>) {
+      return _ws ? covered_server_name(const_cast<Stream&>(*_ws).next_layer().native_handle()) : std::string();
+    } else {
+      return "";
+    }
+  }
 
  private:
   std::unique_ptr<Stream> _ws;

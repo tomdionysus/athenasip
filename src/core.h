@@ -188,6 +188,12 @@ class Core : public std::enable_shared_from_this<Core> {
   };
   Advertised advertised_for(const Channel& channel) const;
 
+  // What this node names itself in a Record-Route or Service-Route on a flow. Over TLS and WSS a client following
+  // the route opens a new connection and verifies the certificate against the URI's host (RFC 5922 7.2), so the host
+  // is a name the certificate covers: the one the client asked for on this flow (SNI), or else sip.public_address
+  // when that is a name. Otherwise, and on a flow to a cluster peer, it is advertised_for.
+  Advertised route_for(const Channel& channel) const;
+
   // The Digest answers this node has accepted, against replay (digest::NonceCounts). Nonces themselves are
   // minted and checked without state (digest::nonce_mint, nonce_state).
   digest::NonceCounts& nonce_counts() { return _nonce_counts; }

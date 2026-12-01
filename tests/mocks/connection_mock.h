@@ -106,6 +106,10 @@ class MockConnection : public athenasip::servers::Connection {
   std::string peer_identity() const override { return peer; }
   std::string peer;
 
+  // The SNI name a TLS client asked for, which the certificate covers; empty for none.
+  std::string server_name() const override { return sni; }
+  std::string sni;
+
   // Observable state
   bool open = true;
   bool reliable = true;

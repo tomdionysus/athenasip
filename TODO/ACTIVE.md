@@ -151,12 +151,15 @@ e2e/phone-call.spec.ts           (console/) a headless browser calls a real phon
 test/interop/UAT.md              the call a person has to make
 ```
 
-All of them pass before anything is tagged; `0.13.0` was the exception, gated without the
-harnesses (What passed, above).
+All of them pass before a minor release (`x.y.0`) is tagged, once; `0.13.0` was the exception,
+gated without the harnesses (What passed, above). A patch release and a branch get
+`tools/ci.sh release` on the cluster, and hosted CI's sanitizers (the maintainer, 2026-12-01; the
+stack's rule in `../CLAUDE-STYLE-2026.md`, with pins moved only at a minor release and long jobs
+in the background with one wake-up). 0.14.1 was the first gated that way.
 
-**The sanitizers by hand are for a release or an intractable bug** (the maintainer, 2026-09-30
-and 2026-10-03), never routinely on a change. Hosted CI runs `asan` and `tsan` on every push to
-`develop` and `main` since 2026-11-20, which is the stack's rule, not a reason to run them locally.
+**The sanitizers by hand are for a minor release or an intractable bug** (the maintainer,
+2026-09-30, 2026-10-03 and 2026-12-01), never routinely on a change. Hosted CI runs `asan` and
+`tsan` on every push to `develop` and `main` since 2026-11-20; its result is read when it ends.
 
 What replaces them is the thing they were standing in for: reason about lifetimes and
 threading directly, and exercise the change against a running node. Nearly every bug found

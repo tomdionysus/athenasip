@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.23...4.2)
 
-project(athenasip VERSION 0.13.2 LANGUAGES CXX)
+project(athenasip VERSION 0.14.0 LANGUAGES CXX)
 
 option(ATHENA_BUILD_TESTING "Build test targets" OFF)
 set(ATHENA_SANITIZE "none" CACHE STRING "Sanitizer to build with: none, address, thread")
@@ -113,7 +113,19 @@ if(APPLE)
     endif()
 endif()
 
-find_package(Boost 1.87.0 CONFIG REQUIRED COMPONENTS thread json charconv)
+# Debian 13's Boost, as the rest of the stack builds on (decided 2026-11-23). Boost.MQTT5 is newer than it and is
+# vendored in third_party/boost-mqtt5; redis:// speaks RESP through src/datastores/resp*, not boost::redis.
+find_package(Boost 1.83.0 CONFIG REQUIRED COMPONENTS thread)
+
+# The stack's network layer (TODO/2026-11-20-stack-integration.md, part B). From 0.6.0 Dannan keeps its ABI within a
+# minor, so this finds 0.12.3 or a later 0.12 patch, never another minor: 0.12 is what Dagda 0.5.0 (the register map and
+# leases the dagda:// datastore needs) is built on, and Dagda's library is tied to its Dannan. 0.12.3 refuses RSA at
+# both ends of its TLS and in a cluster CA, as AthenaSIP does (2026-11-30).
+# Boost.JSON's compiled part comes from libdannan, which carries it once for the whole stack; linking Boost.JSON's own
+# library as well would put it in the process twice. A sanitizer build needs a Dannan built with the same sanitizer
+# (DANNAN_SANITIZE), which tools/ci.sh builds and checks.
+set(ATHENA_DANNAN_MINIMUM 0.12.3)
+find_package(dannan ${ATHENA_DANNAN_MINIMUM} CONFIG REQUIRED)
 find_package(OpenSSL REQUIRED COMPONENTS SSL Crypto)
 
 find_package(yaml-cpp CONFIG REQUIRED)
@@ -172,6 +184,12 @@ target_include_directories(athena_core
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated>"
 )
 
+# Searched before the system's Boost, which may be older than Boost.MQTT5 or carry another copy of it.
+target_include_directories(athena_core SYSTEM BEFORE
+    PUBLIC
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/boost-mqtt5/include>"
+)
+
 if(ATHENA_SANITIZE_FLAGS)
     target_compile_options(athena_core PUBLIC ${ATHENA_SANITIZE_FLAGS})
     target_link_options(athena_core PUBLIC ${ATHENA_SANITIZE_FLAGS})
@@ -191,8 +209,7 @@ endif()
 target_link_libraries(athena_core
     PUBLIC
         Boost::thread
-        Boost::json
-        Boost::charconv
+        dannan::dannan
         OpenSSL::SSL
         OpenSSL::Crypto
         PkgConfig::NGHTTP2

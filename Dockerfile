@@ -8,37 +8,33 @@
 
 FROM debian:trixie-slim AS build
 
-ARG BOOST_VERSION=1.89.0
-
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         ca-certificates \
         cmake \
+        git \
+        libboost-dev \
+        libboost-thread-dev \
         liblua5.4-dev \
         libnghttp2-dev \
         libssl-dev \
         libyaml-cpp-dev \
         pkg-config \
-        wget \
     && rm -rf /var/lib/apt/lists/*
 
-# Debian's Boost is older than the 1.87.0 that boost::redis and boost::mqtt5 need, so it
-# is built here: only the compiled libraries the server links, plus the headers. Its own layer, because it is slow and
-# changes only with BOOST_VERSION.
-RUN set -eux; \
-    version_underscored="$(echo "${BOOST_VERSION}" | tr '.' '_')"; \
-    wget -q "https://archives.boost.io/release/${BOOST_VERSION}/source/boost_${version_underscored}.tar.gz"; \
-    tar xzf "boost_${version_underscored}.tar.gz"; \
-    cd "boost_${version_underscored}"; \
-    ./bootstrap.sh --with-libraries=thread,json,charconv; \
-    ./b2 -j"$(nproc)" --with-thread --with-json --with-charconv link=static,shared install; \
-    cd ..; \
-    rm -rf "boost_${version_underscored}" "boost_${version_underscored}.tar.gz"
+# Dannan, the stack's network layer, at the release CMakeLists.txt pins: library only.
+ARG DANNAN_TAG=0.12.3
+RUN git clone --quiet --depth 1 --branch "${DANNAN_TAG}" https://github.com/tomdionysus/dannan.git /dannan-src \
+    && cmake -S /dannan-src -B /dannan-build -DCMAKE_BUILD_TYPE=Release -DDANNAN_BUILD_TOOLS=OFF \
+    && cmake --build /dannan-build -j"$(nproc)" \
+    && cmake --install /dannan-build \
+    && rm -rf /dannan-src /dannan-build
 
 WORKDIR /src
 COPY CMakeLists.txt ./
 COPY src ./src
 COPY scripts ./scripts
+COPY third_party ./third_party
 
 # CMake needs packaging/, config/ and fuzz/ at configure time, though the image copies the
 # binary out rather than installing.
@@ -59,13 +55,14 @@ FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
+        libboost-thread1.83.0 \
         liblua5.4-0 \
         libnghttp2-14 \
         libssl3 \
         libyaml-cpp0.8 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /usr/local/lib/libboost_*.so* /usr/local/lib/
+COPY --from=build /usr/local/lib/libdannan.so* /usr/local/lib/
 RUN ldconfig
 
 COPY --from=build /src/build/athenasip /usr/local/bin/athenasip

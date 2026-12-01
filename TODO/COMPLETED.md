@@ -14,6 +14,34 @@ week, under Milestone 1. Everything after that is dated as it landed.
 
 Newest first. The detail is below, oldest first.
 
+- **0.14.0** (2026-12-01): RSA refused and Dannan linked. A listener will not serve an RSA key or
+  an RSA-signed chain; the cluster, Redis and MQTT will not trust RSA; TLS 1.2 is ECDHE-ECDSA
+  with AEAD only. APNs, Mozilla's Web Push, FCM's sign-in and trunks with `tls_allow_rsa` are
+  the warned exceptions, shown at startup and by `--check`. Dannan 0.12.3 is linked, and
+  Boost.JSON comes from it. The repository is now `tomdionysus/athenasip`. Gate on the build
+  cluster from `develop` e8902f9, with Dannan built from its tag. Release against a Redis and a
+  broker: 1703 tests, 1698 passed, 5 skipped (MQTT over TLS, the system resolver and two
+  conference tests). TSan with Dannan instrumented, and ASan with UBSan and LeakSanitizer
+  (Dannan instrumented, no `vptr` suppression), each ran without the servers: 1628 passed and
+  75 skipped (the Redis and MQTT tests), no sanitizer reports. The skips were found after
+  the fact. Saturn has no `redis-server` or `mosquitto`, and `tools/ci.sh` went on without
+  them; it now fails the step instead. The release binary was re-run against a Redis and a
+  broker on jupiter. Fuzz and the sanitizers against the servers were not re-run. `--version` prints 0.14.0. The package waits
+  on libdannan 0.12.3 in the apt repository. Not in the gate: fuzz, and the sipp and cluster
+  harnesses.
+- **0.13.2** (2026-11-23): `rediss://` checks who answers. boost.redis's own TLS context verified
+  nothing, so the connection was encrypted but the password went to whatever answered; the
+  server's certificate is now checked against the system's roots and `datastore.redis.ca_file`,
+  and its name against the URL's host. Found preparing node-c, which reaches the datastore across
+  the internet. Gate on the build cluster: release, ASan with LeakSanitizer, TSan twice (1663
+  each), fuzz (nine targets); CI green. arm64 package only (amd64 and the image follow, the
+  maintainer's call). Not in the gate: the sipp and cluster harnesses.
+- **0.13.1** (2026-11-22): the leaks. Every store lookup from a routing script and every listing
+  of the registrations or trunks leaked in a running node; a stopped node kept its servers and
+  flows; LeakSanitizer is back in the gate. `websocket.tls` takes the `tls` section's
+  certificate, and the rtpengine control socket is bound. Same gate as 0.13.2 (1660 each).
+  Deployed to node-b from the package, replacing the build from source.
+
 - **0.13.0** (2026-11-20): the external review's fixes, conferencing, and the project's
   housekeeping as one of the cluster stack. From the review: streams and flows held within
   limits, Content-Length as one number or nothing, Digest nonces that carry their own proof and
@@ -4015,3 +4043,65 @@ Findings 43 and 44.
 - [x] **This machine's test build** no longer matters: every build and test run is on the build
       cluster, never on the maintainer's Mac (the maintainer, 2026-11-22). Its GoogleTest mismatch
       (headers from one install, library from another) was a reconfigure.
+
+## 2026-11-23 to 2026-11-24: Redis by hand, Debian's Boost
+
+- [x] **A RESP client by hand for `redis://`** (decided 2026-11-23): `src/datastores/resp.*`
+      (RESP2, bounded, RESP3 refused) and `src/datastores/resp_connection.*` (TCP or verified TLS,
+      `AUTH` and `SELECT` first, pipelining, a deadline per request, reconnect with backoff and
+      jitter); the driver's requests and its five scripts unchanged, `boost::redis` gone, each
+      connect logged through the node's logger. `RespTest` (11) and `RespConnectionTest` (9),
+      failing first against a stub. Suite with Redis and a broker on a build machine 1684 passed,
+      5 skipped; fuzz target 857282 runs in 61 s, nothing found; CI green on every job, ASan and
+      TSan included (run 45296826980, 4c5818e).
+- [x] **The build on Debian 13's Boost 1.83** (decided 2026-11-23): Boost.MQTT5 vendored in
+      `third_party/boost-mqtt5` from the 1.89.0 release (the maintainer chose vendoring over a
+      fetch, 2026-11-24); only `thread` and `json` linked; `tools/ci.sh deps` installs Debian's
+      packages; CI drops its Boost cache; the package Build-Depends on Debian's Boost and links
+      it shared; the image no longer builds Boost. Built from scratch on a build machine with
+      warnings as errors; suite there 1614 passed, 75 skipped (no Redis or broker on it); CI green
+      on every job with Redis and a broker (run 45304276662, 0529f5b).
+- Handoff: the stack moves to Boost 1.92.0 in Dannan 0.14.0 (mid-December), when the vendored
+  MQTT5 goes; Dannan says when the package is staged. Dannan 0.13.0 (about 2026-12-05) brings a
+  DNS client with NAPTR, onto which the SIP locator moves (integration plan, part B2). Dagda's
+  register map is public ahead of 0.5.0. Next in the plan: part B, linking libdannan on 1.83.
+  Waiting on the maintainer: the GitHub releases and apt staging of 0.13.1 and 0.13.2,
+  `live.json`'s subscribers, node-c's router forwards, `CODECOV_TOKEN`.
+
+## 2026-11-30: No RSA
+
+- [x] **The audit** (the maintainer: RSA-2048 may have been broken). Deployed, nothing served RSA:
+      node-b's SIP TLS, WSS, HTTPS through HAProxy and TURN, node-c's certificates and both nodes'
+      cluster CA and certificates were P-256, and TLS 1.3 there negotiated X25519MLKEM768. Found:
+      rtpengine's DTLS certificate (RSA 2048 by its old default), the athenasip.com chains' RSA
+      cross-certificate, and RSA SSH host keys on three build machines. In the code: the listeners
+      and every client took OpenSSL's defaults, so an RSA certificate loaded, was trusted, and TLS
+      1.2 could agree static RSA key exchange; the snakeoil set was RSA 4096.
+- [x] **RSA refused** (`feature/no-rsa`, Decisions, 2026-11-30): `src/servers/tls_policy.*`, used by
+      every listener, the cluster's mutual TLS, TLS to trunks, `rediss://`, `mqtts://` and the push
+      clients; `tls_allow_rsa` on a trunk; the push exceptions named and warned; `--check` reports an
+      RSA certificate with the reason, an RSA cluster CA, and each exception as `warn`. The
+      snakeoil set regenerated as P-256 with `clientAuth`, beside `tls/rsa-test.*`, an RSA 3072
+      certificate for the tests that prove the refusal. Eleven new tests failed against a
+      permissive stand-in and pass with the policy (TlsPolicyTest 9, the HTTPS client, Redis, the
+      check); six more pass either way (field and wiring). Suite on a build machine: 1628 passed,
+      75 skipped (no Redis or broker there).
+- [x] **On the hosts**: rtpengine `dtls-cert-cipher = prime256v1` on node-b (restarted with no
+      sessions) and node-c (stopped, file only), backups `rtpengine.conf.before-p256`; the cluster
+      CA's private key moved off node-b to the maintainer's Mac
+      (`/Users/tom/devroot/.offline/athenasip-cluster-ca/`, checked by hash and against `ca.crt`)
+      and shredded on the node with the two node-key duplicates beside it. The Macha session, on
+      the maintainer's instruction, removed the RSA cross-certificate from the athenasip.com chains
+      and RSA from SSH on node-b, node-c and the build machines.
+- Handoff: `feature/no-rsa` and `feature/dannan-pin` wait to merge; node-a and AthenaPhone take the
+  new snakeoil set (ACTIVE.md, Next, After the RSA refusal).
+- [x] **Dannan linked** (stack integration, part B's first step, merged 2026-11-30, CI green on
+      every job, run 46525005897): `find_package(dannan 0.12.3 CONFIG REQUIRED)`, pinned first at
+      `0.12.1` (the release Dagda 0.5.0 is built on) and moved to `0.12.3`, its no-RSA patch, the
+      same day. Boost.JSON comes from libdannan alone (the binary defines none of its symbols);
+      `tools/ci.sh` builds Dannan at the tag with each step's compiler and sanitizer and checks a
+      sanitizer build is instrumented; the package Build-Depends on `libdannan-dev` 0.12. Suite on
+      a build machine linked on it: 1614 passed, 75 skipped (no Redis or broker there).
+- [x] **The plan brought up to date** (2026-11-30): node-a gone from the live nodes, the deploys
+      and the settled Boost question out of the maintainer's list, the 0.13.1/0.13.2 releases, the
+      repository's move and part B's question into it, the Dannan pin at 0.12.3 throughout.

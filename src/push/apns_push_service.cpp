@@ -163,6 +163,9 @@ bool ApnsPushService::configure(const YAML::Node& own_root, const Config& system
 
   Http2Client::Options options;
   if (own_root["ca_file"]) options.ca_file = scalar(own_root, "ca_file").value_or("");
+  // APNs serves only RSA certificates, so Apple's own hosts are a named exception to the refusal of RSA
+  // (servers/tls_policy.h); a proxy in api_base is the operator's and is not.
+  options.rsa.hosts = {"api.push.apple.com", "api.sandbox.push.apple.com"};
 
   auto client = std::make_shared<Http2Client>(_base_logger, options);
   if (!client->error().empty()) {
@@ -185,6 +188,7 @@ bool ApnsPushService::configure(const YAML::Node& own_root, const Config& system
   _client = std::move(client);
 
   _logger->info("team " + _team_id + ", key " + _key_id + ", " + _api_base);
+  _logger->warn("APNs serves only RSA certificates: accepted from Apple's hosts as a named exception, while RSA is refused everywhere else");
   return true;
 }
 

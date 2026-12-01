@@ -14,6 +14,14 @@
 
 namespace athenasip::types {
 
+// TLS to a trunk: its CA file (empty for the system's store), whether its carrier's RSA certificate is accepted, and
+// the trunk's name, for what is logged.
+struct TrunkTls {
+  std::string ca;
+  bool allow_rsa = false;
+  std::string trunk;
+};
+
 // A connection to another SIP service - a carrier, or a PBX this node peers with - that calls leave by and arrive
 // from. The node registers to it and answers its challenges; which calls use it is the policy's to say, from the
 // trunk's attributes (docs/scripting.md). Kept in the datastore so every node of a cluster has the same trunks.
@@ -47,6 +55,14 @@ struct Trunk {
 
   // A CA file for TLS to the trunk; empty is the system's store.
   std::string tls_ca;
+
+  // Whether TLS to the trunk accepts the carrier's RSA certificate. RSA is refused by default (the maintainer,
+  // 2026-11-30); a carrier that serves nothing else is opted in here, one trunk at a time, and warned of at startup,
+  // at each connect and by --check. TLS 1.2 to it is still ECDHE only.
+  bool tls_allow_rsa = false;
+
+  // What TLS to the trunk is verified with.
+  TrunkTls tls() const { return TrunkTls{tls_ca, tls_allow_rsa, name}; }
 
   // Anything a script wants to know about the trunk: prefixes, numbers, caller id. The node reads none of it.
   boost::json::object attributes;

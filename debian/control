@@ -4,15 +4,19 @@ Priority: optional
 Maintainer: tomdionysus <tomdionysus@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13),
                cmake (>= 3.23),
+               libboost-dev (>= 1.83),
+               libboost-thread-dev (>= 1.83),
+               libdannan-dev (>= 0.12.3),
+               libdannan-dev (<< 0.13~),
                liblua5.4-dev,
                libnghttp2-dev,
                libssl-dev,
                libyaml-cpp-dev,
                pkgconf
 Standards-Version: 4.7.2
-Homepage: https://github.com/blackravenltd/athenasip
-Vcs-Git: https://github.com/blackravenltd/athenasip.git
-Vcs-Browser: https://github.com/blackravenltd/athenasip
+Homepage: https://github.com/tomdionysus/athenasip
+Vcs-Git: https://github.com/tomdionysus/athenasip.git
+Vcs-Browser: https://github.com/tomdionysus/athenasip
 Rules-Requires-Root: no
 
 Package: athenasip

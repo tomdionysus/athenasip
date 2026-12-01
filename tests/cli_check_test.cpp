@@ -94,6 +94,37 @@ TEST(CliCheckTest, ANodeThatNeedsNothingExternalPasses) {
   EXPECT_TRUE(cli::passed(lines)) << cli::report(lines);
 }
 
+// Each push service accepted with RSA as a named exception is said, as a warning that does not fail the check.
+TEST(CliCheckTest, APushServiceThatNeedsRsaIsAWarning) {
+  CheckFixture f;
+  f.config->push_urls = {"apns://", "webpush://"};
+
+  const auto lines = f.run();
+
+  const auto* apns = CheckFixture::find(lines, "push apns");
+  ASSERT_NE(apns, nullptr) << cli::report(lines);
+  EXPECT_TRUE(apns->ok);
+  EXPECT_TRUE(apns->warning);
+  ASSERT_NE(CheckFixture::find(lines, "push webpush"), nullptr);
+  EXPECT_TRUE(cli::passed(lines)) << cli::report(lines);
+  EXPECT_NE(cli::report(lines).find("warn  push apns"), std::string::npos) << cli::report(lines);
+}
+
+// A listener's RSA certificate fails the check, saying it is RSA rather than that the files cannot be read.
+TEST(CliCheckTest, AnRsaListenerCertificateFailsWithTheReason) {
+  CheckFixture f;
+  f.config->tls_enable = true;
+  f.config->tls_cert_pem_filename = std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/rsa-test.cer";
+  f.config->tls_key_pem_filename = std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/rsa-test.key";
+
+  const auto lines = f.run();
+
+  const auto* certificate = CheckFixture::find(lines, "tls certificate");
+  ASSERT_NE(certificate, nullptr) << cli::report(lines);
+  EXPECT_FALSE(certificate->ok);
+  EXPECT_NE(certificate->detail.find("RSA is refused"), std::string::npos) << certificate->detail;
+}
+
 // An unknown driver scheme fails its own line; the remaining checks still run.
 TEST(CliCheckTest, AnUnknownDriverFailsAndTheRestIsStillTried) {
   CheckFixture f;

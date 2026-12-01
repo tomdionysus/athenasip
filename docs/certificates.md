@@ -7,6 +7,42 @@ A node uses certificates in two places:
 - **For the cluster**: nodes talk SIP to each other over mutual TLS, under an authority
   the cluster makes for itself.
 
+## No RSA
+
+RSA is refused, of any key length, as possibly broken. A listener does not start on an RSA
+certificate or key, or on a chain holding an RSA certificate or one signed with RSA (a
+cross-certificate from an RSA root: leave it out of the chain file). The cluster's
+authority and certificates, and what Redis, an MQTT broker and the other nodes present,
+are refused the same way. Use EC keys: P-256 is what AthenaSIP makes, and what certbot
+makes by default.
+
+TLS 1.2 is offered only with ECDHE and AES-GCM or ChaCha20-Poly1305, so a session's key
+never rests on a certificate's key, and TLS 1.3 is preferred.
+
+Some services this node reaches serve nothing but RSA, and are accepted as named
+exceptions, each warned of at startup and by `athenasip --check`:
+
+| Service | What is accepted |
+|---|---|
+| APNs | Apple's RSA certificates on `api.push.apple.com` and `api.sandbox.push.apple.com` |
+| Web Push to Firefox | Mozilla's RSA certificates on `*.push.services.mozilla.com` |
+| FCM | The RSA key Google issues for the service account, which FCM requires to sign the sign-in. Google's servers are ECDSA and held to it. |
+| A trunk with `tls_allow_rsa: true` | Its carrier's RSA certificate, for that trunk only, warned at each connection too |
+
+Chrome's and Apple's Web Push serve ECDSA and are held to it.
+
+### Old Android clients
+
+A Let's Encrypt chain with no RSA in it ends at ISRG Root X2, the ECDSA root. Android trusts that
+root only from Android 14; Android 7 to 13 trust only ISRG Root X1, which reaches the ECDSA chain
+through an RSA cross-certificate that the chain no longer carries. So on Android 13 and earlier a
+client using the system's roots refuses the node ("Trust anchor for certification path not
+found"): an old phone's browser opening the console, or a softphone over TLS or WSS.
+Browsers that ship their own roots (Chrome, Firefox) and every other current platform are
+unaffected. A client of your own can trust ISRG Root X2 beside the system's roots, as AthenaPhone
+does with a network security config pinned to its fingerprint; for anyone else's, an Android 14
+device is the fix.
+
 ## Certificates for clients
 
 | Listener | Keys | Without its own |
@@ -49,7 +85,8 @@ http:
 ```
 
 Use `fullchain.pem`, not `cert.pem`: without the intermediate certificate many clients
-refuse the connection. certbot keeps its files readable by root only, and the systemd unit
+refuse the connection. The certificate is an EC one: certbot makes ECDSA keys by default
+since 2.0, and `--key-type ecdsa` says so on an older one. certbot keeps its files readable by root only, and the systemd unit
 runs the node as the `athenasip` user, so copy the two files somewhere that user can read
 them, as above, from a certbot deploy hook. The node reads certificates when it starts:
 restart it after each renewal.

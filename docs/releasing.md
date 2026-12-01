@@ -88,7 +88,7 @@ The formula builds from the source archive GitHub made for the tag, so it needs 
 archive's address and checksum:
 
 ```bash
-SHA=$(curl -sL "https://github.com/blackravenltd/athenasip/archive/refs/tags/$VERSION.tar.gz" | shasum -a 256 | cut -d' ' -f1)
+SHA=$(curl -sL "https://github.com/tomdionysus/athenasip/archive/refs/tags/$VERSION.tar.gz" | shasum -a 256 | cut -d' ' -f1)
 sed -e "s/VERSION/$VERSION/" -e "s/SHA256/$SHA/" packaging/homebrew/athenasip.rb \
   > ../homebrew-athenasip/Formula/athenasip.rb
 ```

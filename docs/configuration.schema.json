@@ -496,42 +496,96 @@
         ]
       }
     },
-    "cluster": {
-      "description": "The inter-node listener: mutual TLS under the cluster CA (docs/certificates.md).",
+    "peers": {
+      "description": "SIP between nodes: mutual TLS under the cluster CA (docs/certificates.md), on the inter-node listener and on the flows this node opens to its peers.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "enable": {
-          "description": "Join a cluster. Needs a shared datastore, an event bus, and ca, cert and key.",
+          "description": "Join a cluster. Needs a shared datastore, an event bus, and tls.ca, tls.certificate and tls.key.",
+          "type": "boolean",
+          "default": false
+        },
+        "listen": {
+          "description": "The inter-node listener, named as Dannan names a listener's settings.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "description": "The address to bind.",
+              "type": "string",
+              "default": "0.0.0.0"
+            },
+            "port": {
+              "description": "The port to bind.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535,
+              "default": 5062
+            },
+            "advertise": {
+              "description": "What other nodes dial. The node's certificate must name it. Empty is the bind address, or sip.public_address on a wildcard bind.",
+              "type": "string"
+            }
+          }
+        },
+        "tls": {
+          "description": "The cluster's certificates, used by the listener and by the flows this node opens.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ca": {
+              "description": "The cluster CA's certificate, from athenasip --ca-init. Never RSA.",
+              "type": "string"
+            },
+            "certificate": {
+              "description": "This node's certificate, from athenasip --ca-node. Never RSA.",
+              "type": "string"
+            },
+            "key": {
+              "description": "This node's key.",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "cluster": {
+      "description": "Moved to peers (2026-11-30). These keys are still read, with a warning, where there is no peers section.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enable": {
+          "description": "Moved to peers.enable.",
           "type": "boolean",
           "default": false
         },
         "address": {
-          "description": "The address to bind.",
+          "description": "Moved to peers.listen.address.",
           "type": "string",
           "default": "0.0.0.0"
         },
         "port": {
-          "description": "The port to bind.",
+          "description": "Moved to peers.listen.port.",
           "type": "integer",
           "minimum": 0,
           "maximum": 65535,
           "default": 5062
         },
         "advertise": {
-          "description": "What other nodes dial. The node's certificate must name it. Empty is the bind address, or sip.public_address on a wildcard bind.",
+          "description": "Moved to peers.listen.advertise.",
           "type": "string"
         },
         "ca": {
-          "description": "The cluster CA's certificate, from athenasip --ca-init.",
+          "description": "Moved to peers.tls.ca.",
           "type": "string"
         },
         "cert": {
-          "description": "This node's certificate, from athenasip --ca-node.",
+          "description": "Moved to peers.tls.certificate.",
           "type": "string"
         },
         "key": {
-          "description": "This node's key.",
+          "description": "Moved to peers.tls.key.",
           "type": "string"
         }
       }

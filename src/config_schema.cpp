@@ -121,11 +121,13 @@ Settings build() {
   s.push_back(section("peers", "SIP between nodes: mutual TLS under the cluster CA (docs/certificates.md), on the inter-node listener and on the "
                                "flows this node opens to its peers."));
   s.push_back(boolean("peers.enable", "false", "Join a cluster. Needs a shared datastore, an event bus, and tls.ca, tls.certificate and tls.key."));
+  s.push_back(section("peers.listen", "The inter-node listener, named as Dannan names a listener's settings."));
   s.push_back(text("peers.listen.address", "0.0.0.0", "The address to bind."));
   s.push_back(port("peers.listen.port", "5062", "The port to bind."));
   s.push_back(text("peers.listen.advertise", "",
                    "What other nodes dial. The node's certificate must name it. Empty is the bind address, or sip.public_address on a "
                    "wildcard bind."));
+  s.push_back(section("peers.tls", "The cluster's certificates, used by the listener and by the flows this node opens."));
   s.push_back(text("peers.tls.ca", "", "The cluster CA's certificate, from athenasip --ca-init. Never RSA."));
   s.push_back(text("peers.tls.certificate", "", "This node's certificate, from athenasip --ca-node. Never RSA."));
   s.push_back(text("peers.tls.key", "", "This node's key."));

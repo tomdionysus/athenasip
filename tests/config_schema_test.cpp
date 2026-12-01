@@ -104,6 +104,10 @@ YAML::Node sample(const Setting& setting) {
   }
 }
 
+// cluster: holds the keys moved to peers: on 2026-11-30. They are read where there is no peers: section, and never
+// printed, so they do not round-trip; ConfigTest.TheOldClusterKeysAreReadWithAWarning covers them.
+bool moved(const Setting& setting) { return setting.key == "cluster" || setting.key.rfind("cluster.", 0) == 0; }
+
 bool same(const Setting& setting, const YAML::Node& expected, const YAML::Node& actual) {
   if (!actual) return false;
   switch (setting.type) {
@@ -153,7 +157,7 @@ std::string read_file(const std::string& relative) {
 TEST(ConfigSchemaTest, EverySettingIsReadWhereTheSchemaPutsIt) {
   YAML::Node document(YAML::NodeType::Map);
   for (const auto& setting : config_settings()) {
-    if (setting.type != Setting::Type::Section) put(document, setting.key, sample(setting));
+    if (setting.type != Setting::Type::Section && !moved(setting)) put(document, setting.key, sample(setting));
   }
 
   std::stringstream yaml;
@@ -164,7 +168,7 @@ TEST(ConfigSchemaTest, EverySettingIsReadWhereTheSchemaPutsIt) {
 
   const auto effective = YAML::Load(loaded.config->effective_yaml());
   for (const auto& setting : config_settings()) {
-    if (setting.type == Setting::Type::Section) continue;
+    if (setting.type == Setting::Type::Section || moved(setting)) continue;
     EXPECT_TRUE(same(setting, sample(setting), at(effective, setting.key)))
         << setting.key << " set to " << sample(setting) << ", printed as " << at(effective, setting.key);
   }
@@ -175,6 +179,7 @@ TEST(ConfigSchemaTest, EverySettingIsReadWhereTheSchemaPutsIt) {
 TEST(ConfigSchemaTest, TheDefaultsAreTheOnesTheNodeUses) {
   YAML::Node document(YAML::NodeType::Map);
   for (const auto& setting : config_settings()) {
+    if (moved(setting)) continue;
     if (setting.type == Setting::Type::Section) {
       if (!at(document, setting.key)) put(document, setting.key, YAML::Node(YAML::NodeType::Map));
     } else if (setting.required) {
@@ -194,7 +199,7 @@ TEST(ConfigSchemaTest, TheDefaultsAreTheOnesTheNodeUses) {
 
   const auto effective = YAML::Load(loaded.config->effective_yaml());
   for (const auto& setting : config_settings()) {
-    if (setting.type == Setting::Type::Section || setting.fallback.empty() || setting.required) continue;
+    if (setting.type == Setting::Type::Section || moved(setting) || setting.fallback.empty() || setting.required) continue;
     EXPECT_TRUE(same(setting, YAML::Load(setting.fallback), at(effective, setting.key)))
         << setting.key << " defaults to " << setting.fallback << " in the schema and " << at(effective, setting.key) << " in the node";
   }

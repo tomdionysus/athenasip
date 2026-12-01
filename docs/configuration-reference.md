@@ -138,19 +138,47 @@ SIP over WebSocket (RFC 7118), for browsers. No section, no listener.
 | `websocket.cert_pem_filename` | text | none | The wss certificate, PEM. Empty uses the tls section's. |
 | `websocket.key_pem_filename` | text | none | The wss certificate's key, PEM. Empty uses the tls section's. |
 
-## `cluster`
+## `peers`
 
-The inter-node listener: mutual TLS under the cluster CA (docs/certificates.md).
+SIP between nodes: mutual TLS under the cluster CA (docs/certificates.md), on the inter-node listener and on the flows this node opens to its peers.
 
 | Setting | Takes | Default | |
 |---|---|---|---|
-| `cluster.enable` | true or false | `false` | Join a cluster. Needs a shared datastore, an event bus, and ca, cert and key. |
-| `cluster.address` | text | `0.0.0.0` | The address to bind. |
-| `cluster.port` | integer, 0 to 65535 | `5062` | The port to bind. |
-| `cluster.advertise` | text | none | What other nodes dial. The node's certificate must name it. Empty is the bind address, or sip.public_address on a wildcard bind. |
-| `cluster.ca` | text | none | The cluster CA's certificate, from athenasip --ca-init. |
-| `cluster.cert` | text | none | This node's certificate, from athenasip --ca-node. |
-| `cluster.key` | text | none | This node's key. |
+| `peers.enable` | true or false | `false` | Join a cluster. Needs a shared datastore, an event bus, and tls.ca, tls.certificate and tls.key. |
+
+### `peers.listen`
+
+The inter-node listener, named as Dannan names a listener's settings.
+
+| Setting | Takes | Default | |
+|---|---|---|---|
+| `peers.listen.address` | text | `0.0.0.0` | The address to bind. |
+| `peers.listen.port` | integer, 0 to 65535 | `5062` | The port to bind. |
+| `peers.listen.advertise` | text | none | What other nodes dial. The node's certificate must name it. Empty is the bind address, or sip.public_address on a wildcard bind. |
+
+### `peers.tls`
+
+The cluster's certificates, used by the listener and by the flows this node opens.
+
+| Setting | Takes | Default | |
+|---|---|---|---|
+| `peers.tls.ca` | text | none | The cluster CA's certificate, from athenasip --ca-init. Never RSA. |
+| `peers.tls.certificate` | text | none | This node's certificate, from athenasip --ca-node. Never RSA. |
+| `peers.tls.key` | text | none | This node's key. |
+
+## `cluster`
+
+Moved to peers (2026-11-30). These keys are still read, with a warning, where there is no peers section.
+
+| Setting | Takes | Default | |
+|---|---|---|---|
+| `cluster.enable` | true or false | `false` | Moved to peers.enable. |
+| `cluster.address` | text | `0.0.0.0` | Moved to peers.listen.address. |
+| `cluster.port` | integer, 0 to 65535 | `5062` | Moved to peers.listen.port. |
+| `cluster.advertise` | text | none | Moved to peers.listen.advertise. |
+| `cluster.ca` | text | none | Moved to peers.tls.ca. |
+| `cluster.cert` | text | none | Moved to peers.tls.certificate. |
+| `cluster.key` | text | none | Moved to peers.tls.key. |
 
 ## `datastore`
 

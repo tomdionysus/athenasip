@@ -191,26 +191,31 @@ class WebSocketStream(Stream):
 
 
 def connect(args, transport):
+    # The address to send from, when the caller names one (a harness address of its own); any otherwise.
+    source = (args.bind, 0) if getattr(args, "bind", None) else None
+
     if transport == "udp":
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.settimeout(args.timeout)
+        if source:
+            sock.bind(source)
         sock.connect((args.host, args.sip_port))
         return Stream(sock, transport)
 
     if transport == "tcp":
-        sock = socket.create_connection((args.host, args.sip_port), args.timeout)
+        sock = socket.create_connection((args.host, args.sip_port), args.timeout, source)
         sock.settimeout(args.timeout)
         return Stream(sock, transport)
 
     if transport == "tls":
         context = ssl.create_default_context(cafile=None if args.ca == "system" else args.ca)
         # The fixture's certificate names 127.0.0.1, so by default the name checked is the address.
-        raw = socket.create_connection((args.host, args.tls_port), args.timeout)
+        raw = socket.create_connection((args.host, args.tls_port), args.timeout, source)
         raw.settimeout(args.timeout)
         return Stream(context.wrap_socket(raw, server_hostname=args.tls_name or args.host), transport)
 
     if transport == "ws":
-        sock = socket.create_connection((args.host, args.ws_port), args.timeout)
+        sock = socket.create_connection((args.host, args.ws_port), args.timeout, source)
         sock.settimeout(args.timeout)
 
         key = base64.b64encode(os.urandom(16)).decode()

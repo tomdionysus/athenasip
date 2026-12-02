@@ -90,6 +90,7 @@ def response_to(request, code, reason, contact=None, body=""):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True)
+    parser.add_argument("--bind", help="the address to connect from")
     parser.add_argument("--transport", choices=["tcp", "ws"], required=True)
     parser.add_argument("--realm", default="example.com")
     parser.add_argument("--user", required=True)

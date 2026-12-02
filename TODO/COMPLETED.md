@@ -4202,3 +4202,76 @@ Findings 43 and 44.
       after the failover, 0 errors), `trunk.sh` 4 of 4, `cluster.sh` 19 of 19, `--lua` 19 of 19;
       no failed regexp in any error file. The suite was not rerun (no source changed): 1716,
       1711 passed, 5 skipped, from the release step of 2026-12-02.
+
+## 2026-12-02: Moved from the plan when it was tidied
+
+Finished items that were still in `ACTIVE.md`, as they stood there.
+
+- [x] `feature/no-rsa` merged and pushed (2026-11-30); hosted CI runs the Redis and MQTT suites
+      against it (the build machine had neither).
+- [x] node-a is gone for the foreseeable future (the maintainer, 2026-11-30); it served the old
+      snakeoil set and is not redeployed. node-b and node-c take its place for AthenaPhone's
+      `test:athenasip` and the rtpengine check: both serve Let's Encrypt certificates, so no
+      snakeoil CA is involved.
+- [x] AthenaPhone told the snakeoil CA changed (2026-11-30, at the maintainer's word): it takes the
+      new `tls/ca/snakeca.crt`.
+- [x] AthenaPhone's `test:athenasip` against node-b (2026-11-30, run by its session, probe
+      subscribers 1901 and 1902 recreated for it): 17 passed, 0 failed, 4 skipped (UDP, TCP and WS
+      not offered; no restart command), over TLS 5061 and WSS 8089 against the system roots:
+      registration, RFC 5626 outbound, a bad password's 401, RFC 8599's 555, calls with media both
+      ways, hold, INFO DTMF, BYE, CANCEL and 486, and the client configuration over HTTPS.
+- [x] **The sipp, cluster and trunk harnesses on the build cluster** (`test/e2e/`), running
+      AthenaSIP nodes and sipp directly on claimed machines, not under Docker Compose (the
+      maintainer, 2026-11-20: "They should use the cluster as the other projects do"). Docker is
+      there for a single container (rtpengine, a broker). A node dropping is normal there. Then
+      everything changed since `0.12.0` gets its sipp run: the CANCEL scenarios' 487 CSeq, the
+      trunk harness against `trunks/changed` and the OPTIONS answer. Those three have had it
+      (2026-12-02, still under Compose, `COMPLETED.md`): `cancel-ringing` and `across-cancel-ringing`,
+      `trunk.sh` 4 of 4, and the OPTIONS exchange `register_retransmit.xml` now makes. Left: the
+      harnesses off Compose, done 2026-12-02 on `feature/harness-native` as `tools/ci.sh e2e`
+      (COMPLETED.md); `--rtpengine` still takes rtpengine from its image.
+- [x] `0.13.2` on node-b and node-c from the package (2026-11-23); node-b's build from source kept
+      to roll back to. node-c has AthenaSIP, rtpengine and coturn installed, stopped and disabled.
+- [x] node-b: the cluster CA made on it, a certificate for each node installed, its inter-node
+      listener up; Redis capped at 256 MB. Redis and the broker over TLS for node-c were set up
+      and then taken out again the same day, when the maintainer chose the in-process route
+      (Decisions, 2026-11-23): both are on loopback only, as before.
+- [x] node-c prepared (2026-11-23): its own name `node-c.example.com`, kept current by the
+      other service's DNS updater; a Let's Encrypt certificate by DNS-01 (hooks in
+      `/etc/letsencrypt/athenasip/`); rtpengine and coturn configured as node-b's. AthenaSIP,
+      rtpengine and coturn all stopped and disabled; its configuration holds placeholders for the
+      datastore and bus.
+- [x] Send Dagda AthenaSIP's requirements per shape (2026-11-23,
+      `TODO/2026-11-23-dagda-requirements.md`): twelve shapes, one read on the call path, one true
+      compare-and-set (the trunk lease), counters by sum, call records as a time-keyed log.
+- [x] Send Mimir the exact Redis command list with options and the five Lua scripts (2026-11-23, from
+      the audit), for its conformance and differential gates.
+- [x] Write the liveness pattern for Lir as a scenario (2026-11-23,
+      `TODO/2026-11-23-lir-liveness-scenario.md`): retained status and will on one topic, seven
+      steps from start to heal, each with what AthenaSIP needs of the broker; sent to Lir.
+- [x] Audit the Redis scripts (2026-11-23, `TODO/2026-11-23-redis-scripts-audit.md`): three of five
+      declare every key; `presence_put` and `presence_delete` build index keys inside the script.
+      Only a trunk's lease is a true compare-and-set; counters, the call index and presence need
+      atomicity, not CAS; a binding needs neither (higher CSeq wins, RFC 3261 10.3).
+- [x] **A RESP client by hand for `redis://`** (decided 2026-11-23, built the same day on
+      `feature/resp-client`): `src/datastores/resp.*` (RESP2, bounded, RESP3 refused, a fuzz
+      target) and `src/datastores/resp_connection.*` (TCP or verified TLS, `AUTH` and `SELECT`
+      first, pipelining, a deadline per request, reconnect with backoff and jitter). The driver's
+      requests and scripts are unchanged; `boost::redis` is gone. `RespTest`, `RespConnectionTest`
+      failing first against a stub; the suite with a real Redis 1684 on a build machine. Left: run
+      the driver's tests against Mimir when it can take them.
+- [x] **The build on Debian 13's Boost 1.83**, with `boost::mqtt5` pinned over it (decided
+      2026-11-23, merged and pushed 2026-11-24, CI green): vendored in `third_party/boost-mqtt5`
+      from the 1.89.0 release, `find_package(Boost 1.83 ...)` without Charconv, `tools/ci.sh deps`
+      installing Debian's packages, the package's Build-Depends. Boost.JSON comes from libdannan
+      since part B linked it (2026-11-30).
+- [x] `mqtt://` takes a list of brokers and moves to the next with backoff and jitter (2026-11-23):
+      `mqtt://h1:1883,h2:1883`, boost.mqtt5's reconnect (1 to 16 s, half a second of jitter);
+      `types::URL` keeps the text as given, since RFC 3986 holds one host
+      (`MqttEventSystemTest.AListOfBrokersMovesPastOneThatDoesNotAnswer`, failing first).
+- [x] `test/interop/live.json` describes node-b as it is now (2026-12-01): reached by address,
+      asking for its public name over TLS and WSS and trusting the public roots (`tls_name`, `ca`),
+      health through HAProxy (`health`), every transport. `call.py` and `smoke.py` now take the
+      binding away when they finish, and a WebSocket end keeps one Contact, so back-to-back runs no
+      longer fill the address of record's limit (403 Too Many Bindings). Two runs in a row from a
+      build machine: 9 of 9 each. node-c joins the file when it serves.

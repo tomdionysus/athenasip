@@ -1,90 +1,46 @@
 # AthenaSIP - Active Work
 
 Work happens on `develop`; `main` carries the last release, `0.14.1` (2026-12-01), tagged and
-on node-b from its arm64 package (node-c still has `0.13.2`, stopped). `0.13.0` is the last released on GitHub and in the
-apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait there for the maintainer. Every
-release from `0.5.0` on is tagged. Line numbers refer to the current tree; update them as files move.
+on node-b from its arm64 package (node-c has `0.13.2`, stopped). `0.13.0` is the last released on
+GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait there for the
+maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
+update them as files move.
 
-**Resume here (2026-12-02).** Start a fresh
-session, and before its context passes about 200k tokens write the handoff here and ask the
-maintainer for a `/clear`.
+**Resume here (2026-12-02).** Start a fresh session, and before its context passes about 200k
+tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` has `feature/peers` merged (SIP between nodes over Dannan's listener and
-  connector under `peers:`; release suite 1716, 1711 passed, 5 skipped). `0.14.1` is out:
-  routes over TLS and WSS name a host the certificate covers, deployed to node-b and retested on
-  the test phone (COMPLETED.md). History was re-scrubbed and force-pushed the same day (main,
-  develop, tags 0.14.0 and 0.14.1; backup bundle in the maintainer's `backups/`). Pushed:
-  `develop` up to the probe commit; local only: the plan notes, the `feature/peers` merge, and
-  the handoff commit (push when the maintainer says).
-- node-b, at the maintainer's word: plain UDP and TCP on 5060 and ws on 8088 beside TLS and WSS,
-  forwarded from outside to node-b only; its WebSocket origins now include the socket's own
-  (`https://<public name>:8089`). Rollback copies sit beside its config.
-- Done 2026-12-02: the sipp harnesses register again (COMPLETED.md, 2026-12-01 to 2026-12-02):
-  `cluster.sh` and `cluster.sh --lua` 19 of 19, `run.sh` and `run.sh --lua` 16 of 16, `trunk.sh`
-  4 of 4. To run them on a build machine without compiling: `build/peers-two-node.sh` and
-  `build/single-node-prebuilt.sh` (Compose from `/root/athenasip-compose` via `DOCKER_CONFIG`,
-  the node image from a release binary, a writable certificates directory under userns-remap).
-  No test is run more than ten times (the maintainer, 2026-12-01).
-- Done, `feature/harness-native` merged to `develop` 2026-12-02 (local, not pushed; COMPLETED.md,
-  2026-12-02): the harnesses off Compose. `tools/ci.sh e2e` runs `run.sh` and `cluster.sh`, each
-  also `--lua`, and `trunk.sh` with nodes, Redis, the broker and sipp as processes in the trixie
-  container, after `tools/ci.sh release`: 16, 16, 4, 19 and 19, all passing, on neptune.
-  The Compose files are gone. Hosted CI does not run `e2e` yet (the maintainer, 2026-12-02).
-- Done 2026-12-02 on `feature/rtpengine-native` (merged to `develop`, not pushed;
-  COMPLETED.md, "rtpengine as a process"): `run.sh --rtpengine` runs Debian's rtpengine as
-  processes, and `tools/ci.sh e2e` has a `rtpengine` pass: 18 of 18, with every other pass green.
-  The media scenarios' anchor checks now take `.30`/`.31` as the others do, and the stats parser
-  reads Debian's `in N p` format. Nothing in the harnesses needs Docker now.
-- Found 2026-12-02: in the media scenario a failed `check_it` regexp did not fail the call (sipp
-  counted it successful, with the failure in `.err`), where the same check failed
-  `delayed-offer` and `hold-resume`. Not yet understood (read sipp's `ereg` handling for a
-  check in a `recv` that is also the last `recv` before `pause`/`nop`, against the two that
-  do fail). Meanwhile `tools/ci.sh e2e` fails a pass with "Failed regexp" in any `.err` file.
-- `dannan::config` waits for Dannan 0.13.0 (in its gate now): its `Setting::Kind::node` and
-  `Settings::document()` (Dannan `ffa2c95`) carry the plugin sections and `http.api.ice_servers`
-  that 0.12.3's reader cannot, and the repin to 0.13.0 comes anyway with the DNS client (B2).
-  The setting list can be generated from `src/config_schema.cpp`.
-- Then: the stack's `dannan::config` naming (part B), node-c's in-process drivers, and the items
-  below. Owed: nothing to AthenaPhone (its retest passed); the maintainer's design question on a
-  node allowing its own WebSocket origin by default (Found setting up node-b).
-
-**Before that (2026-11-30).** RSA is refused (Decisions, 2026-11-30), merged to `develop`: a
-listener will not serve RSA, the cluster, Redis and MQTT will not trust it, TLS 1.2 is ECDHE with
-AEAD only, and APNs, Mozilla's Web Push, FCM's sign-in and opted-in trunks are the warned
-exceptions. The snakeoil set in `tls/` is P-256 now, a new CA; AthenaPhone reads it from this tree.
-On the hosts the same day: rtpengine's DTLS certificate pinned to P-256 on node-b and node-c, the
-cluster CA's private key moved off node-b to the maintainer's Mac, and (by the Macha session) the
-athenasip.com chains and the build machines' SSH freed of RSA. node-a is gone for the foreseeable
-future (the maintainer, 2026-11-30): node-b and node-c take its place for AthenaPhone's runs. Part B
-of the stack plan is under way: Dannan is linked, pinned at `0.12.3`, its no-RSA release (merged the same day), and its design
-question, inter-node SIP over Dannan's listener or AthenaSIP's own, waits for the maintainer.
-
-**Before that (2026-11-24).** The RESP client replaced `boost::redis`, the build moved to Debian
-13's Boost 1.83 with Boost.MQTT5 vendored (`COMPLETED.md`, 2026-11-23 to 2026-11-24). The stack
-moves to Boost 1.92.0 in Dannan 0.14.0 (its item under Next).
-
-**Before that (2026-11-23, evening).** `0.13.2` is tagged and on node-b and node-c from the arm64
-package (GitHub release and apt staging wait for the maintainer). Stack part A is done but for
-`live.json`. Decided today (Decisions, 2026-11-23): in the stack, AthenaSIP uses Dagda and Dannan
-in-process for storage and messaging, and every existing backend stays. So node-c does not join
-node-b over cross-site Redis and MQTT: it waits, stopped, for the in-process drivers (Next, The
-third node).
-
-**Before that (2026-11-22, evening).** `0.13.0` is out (`COMPLETED.md`, Releases). On `develop`
-since: the leaks at exit are gone and LeakSanitizer is back on in `tools/ci.sh asan`; two of them
-leaked in a running node too (every store lookup from a script, and the registrations and trunks
-listings). `websocket.tls` takes the `tls` section's certificate, the rtpengine control socket is
-bound, and the workflow actions are bumped with Dependabot pointed at `develop` (`COMPLETED.md`,
-After 0.13.0). Next is the harnesses on the build cluster (Next, First after 0.13.0). Every build
-and test run is on the build cluster, never on the maintainer's Mac (the maintainer, 2026-11-22).
-What is waiting on the maintainer is the first list below; read it before anything else.
+- State: `develop` is at the `feature/rtpengine-native` merge (`a739858`). Pushed: `develop` up
+  to the probe commit only. Local, to push when the maintainer says: the `feature/peers`,
+  `feature/harness-native` and `feature/rtpengine-native` merges and their handoffs. The release
+  suite on this tree is 1716, 1711 passed, 5 skipped.
+- The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
+  `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
+  `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (19) and `cluster.sh --lua` (19), all passing
+  on neptune on 2026-12-02. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
+  run `e2e` yet (the maintainer, 2026-12-02). How it was launched there: `/root/athenasip-native-e2e`
+  (`e2e.sh`, `release-e2e.sh`), `docker run --rm --userns host -v $PWD/src:/src -v
+  $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh /e2e.sh`; but take whichever machine is free
+  (Do not prefer nodes, below), rsync the tree and run `release` first.
+- Next, in order: (1) why sipp counts a call successful with a failed `check_it` regexp (Next,
+  The harnesses); (2) the harness items that were waiting on the cluster and are free now (the
+  same section); (3) `dannan::config`, which waits for Dannan 0.13.0 (in its gate): its
+  `Setting::Kind::node` and `Settings::document()` (Dannan `ffa2c95`) carry the plugin sections
+  and `http.api.ice_servers` that 0.12.3's reader cannot, and the repin comes anyway with the DNS
+  client (B2); the setting list can be generated from `src/config_schema.cpp`; (4) the rest of
+  Next.
+- Owed: nothing to AthenaPhone (its retest passed). A design question for the maintainer: a
+  node allowing its own WebSocket origin by default (Next, Found setting up node-b).
+- node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside
+  TLS and WSS, forwarded from outside to node-b only; its WebSocket origins include the socket's
+  own (`https://<public name>:8089`). Rollback copies sit beside its config.
 
 The stack: AthenaSIP is one of the Cluster Stack's projects (Decisions, 2026-11-20), and
 `TODO/2026-11-20-stack-integration.md` is the plan for what it takes from Dannan, Dagda, Lir,
-Mimir and Lugh. Dannan is pinned at `0.12.3` (0.12 from 2026-11-24, from the coordinating session:
-Dagda `0.5.0`, with the register map (D6) and leases (D5) the in-process datastore needs, is built
-on Dannan 0.12, and Dagda's library is tied to its exact Dannan; 0.12.3, 2026-11-30, refuses RSA
-throughout, as AthenaSIP does). The datastore and the bus wait on Dagda 0.5.0 and its log (D9).
+Mimir and Lugh. Dannan is pinned at `0.12.3` (no RSA anywhere, as AthenaSIP); SIP between nodes
+runs over its listener under `peers:`. In the stack AthenaSIP uses Dagda and Dannan in-process
+for storage and messaging, every existing backend staying (Decisions, 2026-11-23); those drivers
+wait on Dagda 0.5.0 and its log (D9), and node-c waits, stopped, for them. Pins move only at a
+minor release or for a fix (`CLAUDE.md`, Tests).
 
 **Do not prefer nodes** (the maintainer, 2026-11-23, through the coordinating session): a job that
 needs cores takes whichever build machine has them free now, never a particular one for its warm
@@ -93,7 +49,8 @@ compiler, tool or development package is installed there (claim 1 core, `nice -n
 install -y <pkg>`, a board note naming the package and the machine). Wait only when no machine has
 the cores, naming every machine (`claim-board wait --any`). The one exception is a job that must
 run on one machine (a service that lives there, or jupiter for TSan with clang 19), said in the
-claim's job text.
+claim's job text. Every build and test run is on the build cluster, never on the maintainer's Mac
+(the maintainer, 2026-11-22).
 
 Working rules from the stack (2026-11-20, the maintainer through the coordinating session):
 heavy builds and test runs go to the shared build cluster by the claim board, claimed only for
@@ -103,20 +60,20 @@ look again at what of ours it replaces; refer to other sessions by role in anyth
 
 Milestones 1 to 6 are complete, presence and the review's perimeter work too (`COMPLETED.md`
 has every item with what shipped). This file was rationalised against the tree on 2026-10-26,
-and against the record and the docs on 2026-11-22, without re-checking the code. What is open is
-in two lists: **Next**, which nothing blocks, in the order to work it, and **Waiting on
-something**, each item with what it waits on.
+against the record and the docs on 2026-11-22, and its lists tidied on 2026-12-02 (finished
+items moved to `COMPLETED.md`). What is open is in two lists: **Next**, which nothing blocks, in
+the order to work it, and **Waiting on something**, each item with what it waits on.
 
 **The live nodes**, neither production. node-a is gone for the foreseeable future (the
 maintainer, 2026-11-30), with its probe timer and its trunk to node-b.
-- `node-b` on 10.102.1.20 (reinstalled; AthenaSIP set up again on 2026-11-01): `0.13.2` from the
-  arm64 package (2026-11-23), the realm `athenasip.com`, secure transports only (TLS 5061 and WSS
-  8089), Redis and Mosquitto on loopback, rtpengine (DTLS certificate P-256) and coturn (3478, TLS
-  5349), the admin API and console on loopback behind the shared HAProxy at
-  `https://athenasip.com` (Let's Encrypt, ECDSA, chain to ISRG Root YE). Its cluster listener is up
-  with the cluster's certificates; the cluster CA's private key is off the node, on the
-  maintainer's Mac. Probe subscribers 1901 and 1902 (recreated 2026-11-30), password only in
-  `/root/.athenasip-probe-password` there. Each deploy there needs the maintainer's yes.
+- `node-b` on 10.102.1.20 (reinstalled; AthenaSIP set up again on 2026-11-01): `0.14.1` from the
+  arm64 package (2026-12-01), the realm `athenasip.com`, TLS 5061 and WSS 8089, and for testing
+  UDP and TCP 5060 and ws 8088 (2026-12-01); Redis and Mosquitto on loopback, rtpengine (DTLS
+  certificate P-256) and coturn (3478, TLS 5349), the admin API and console on loopback behind the
+  shared HAProxy at `https://athenasip.com` (Let's Encrypt, ECDSA, chain to ISRG Root YE). Its
+  cluster listener is up with the cluster's certificates; the cluster CA's private key is off the
+  node, on the maintainer's Mac. Probe subscribers 1901 and 1902 (recreated 2026-11-30), password
+  only in `/root/.athenasip-probe-password` there. Each deploy there needs the maintainer's yes.
 - `node-c` (node-c.example.com, another site): `0.13.2`, rtpengine and coturn installed,
   stopped and disabled, waiting for the in-process drivers (The third node).
 - TURN credentials are minted by each node under `http.api.turn_shared_secret` and handed out by
@@ -126,9 +83,9 @@ maintainer, 2026-11-30), with its probe timer and its trunk to node-b.
 **What passed for `0.13.0`** (2026-11-20, on an arm64 build machine, Debian 13): `tools/ci.sh`
 `check`, `release`, `asan` (with UBSan, leak checking off), `tsan` (1644 tests each, with Redis and
 a broker), `fuzz` (nine targets, 60 s each, nothing found), the Debian package with lintian; and
-every job of `ci.yml` on GitHub, amd64 and arm64. **Not run since `0.12.0`:** the sipp, cluster
-and trunk harnesses, the interop fixture and the suite with AthenaPhone. They need Docker Compose
-and are being moved onto the build cluster (Next). The release notes say so.
+every job of `ci.yml` on GitHub, amd64 and arm64. The harnesses were not run for it (they needed
+Compose then); they run again since 2026-12-02 as `tools/ci.sh e2e`, so the next minor release
+gates with them. The interop fixture and the suite with AthenaPhone have not run since `0.12.0`.
 
 **Once things are stable, video calling is a primary feature** (the maintainer, 2026-10-03): nothing
 built may assume a call is audio only.
@@ -155,18 +112,16 @@ the lists because a session that has lost its context needs to see them first.
    expires 2027-01-30.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
-5. **The stack's decisions**: all settled (2026-11-30, Decisions): SIP between nodes over Dannan's
-   listener under `peers:`, admin users local with Lugh beside, the Boost version.
-6. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a
+5. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a
    migration of every stored subscriber and binding key, so it waits for a decision on how.
-7. **Releases**: the GitHub releases and apt staging of `0.13.1` and `0.13.2` (tagged, the arm64
-   packages built and deployed); GitHub releases for `0.10.0` to `0.12.0` (notes written); the
+6. **Releases**: the GitHub releases and apt staging of `0.13.1` to `0.14.1` (tagged, the arm64
+   packages built, `0.14.1` deployed); GitHub releases for `0.10.0` to `0.12.0` (notes written); the
    Docker image and the Homebrew tap (`blackravenltd/homebrew-athenasip`) for any release; whether
    images go to Docker Hub at all. athenasip.org's "Where it stands" says presence is not built
    and AthenaPhone is iOS and Android (review finding 48); the site is outside the repo.
-8. **The Homebrew tap's name** (`blackravenltd/homebrew-athenasip`): whether it follows the
+7. **The Homebrew tap's name** (`blackravenltd/homebrew-athenasip`): whether it follows the
    repository to `tomdionysus` (the repository itself has, 2026-11-30).
-9. **The phone, when the maintainer lends it**: the browser call to AthenaPhone with
+8. **The phone, when the maintainer lends it**: the browser call to AthenaPhone with
    `ATHENA_INTEROP_PAGE_URL=https://10.102.1.50:8443` (plain http gives the page no
    microphone), and the hold, DTMF and transfer checks under Waiting on something.
    `phone.py` taps only while AthenaPhone is in front; its wireless adb port is found by mDNS.
@@ -180,12 +135,13 @@ before it cannot, and the exact commands. The short version, cheapest first:
 tools/ci.sh check|release|asan|tsan|fuzz   the release gate, on a build machine (CI runs
                                  the same steps on GitHub for develop and main)
 ./build-tests/athenasip_tests    the unit suite, with Redis and MQTT set or they skip
+tools/ci.sh e2e                  every harness below, against the release step's node
 test/e2e/run.sh [--rtpengine]    the sipp scenarios, the second with a real engine
 test/e2e/cluster.sh              the same call across two nodes of a cluster
 test/e2e/run.sh --lua            any harness on the standard Lua scripts
 test/e2e/trunk.sh                trunks, with sipp as the carrier
 test/suite/run.sh                everything that runs unattended, the siblings' specs too
-test/interop/verify.py live.json the live nodes, every transport (live.json is out of date: Next)
+test/interop/verify.py live.json the live nodes, every transport (node-b only until node-c serves)
 test/interop/phone.py            calls to and from AthenaPhone on the test phone, over adb
 test/interop/up.sh --rtpengine   a node to point a real client at
 test/interop/browser.sh          two browsers calling, direct then relayed through coturn
@@ -519,7 +475,6 @@ Dated, and not reopened without asking.
   never does on an RFC 4028 lapse, after which a proxy "MUST NOT send a BYE" (8.3). The BYE
   is the one the far end would send, entering the proxy like any in-dialog request.
 
-
 ## Architecture
 
 The layering follows RFC 3261's own: transport, transaction, transaction user. `Core`
@@ -586,41 +541,37 @@ none of them is mistaken for compliance. **Re-checked against the tree on 2026-1
 
 Nothing here waits on a device, a carrier, the maintainer or another repository. In order.
 
-### After the RSA refusal (2026-11-30)
+### The harnesses (free since 2026-12-02)
 
-- [x] `feature/no-rsa` merged and pushed (2026-11-30); hosted CI runs the Redis and MQTT suites
-      against it (the build machine had neither).
-- [x] node-a is gone for the foreseeable future (the maintainer, 2026-11-30); it served the old
-      snakeoil set and is not redeployed. node-b and node-c take its place for AthenaPhone's
-      `test:athenasip` and the rtpengine check: both serve Let's Encrypt certificates, so no
-      snakeoil CA is involved.
-- [x] AthenaPhone told the snakeoil CA changed (2026-11-30, at the maintainer's word): it takes the
-      new `tls/ca/snakeca.crt`.
-- [x] AthenaPhone's `test:athenasip` against node-b (2026-11-30, run by its session, probe
-      subscribers 1901 and 1902 recreated for it): 17 passed, 0 failed, 4 skipped (UDP, TCP and WS
-      not offered; no restart command), over TLS 5061 and WSS 8089 against the system roots:
-      registration, RFC 5626 outbound, a bad password's 401, RFC 8599's 555, calls with media both
-      ways, hold, INFO DTMF, BYE, CANCEL and 486, and the client configuration over HTTPS.
-- [ ] The same against node-c, once it serves (it waits for the in-process drivers and its site's
-      forwards).
+- [ ] **sipp counts a call successful with a failed `check_it` regexp** (found 2026-12-02): in
+      `media` (and, under rtpengine, `engine-failover`) the failure went to `.err` and the call
+      passed, where the same check failed `delayed-offer` and `hold-resume`. Read sipp's `ereg`
+      handling for a check in a `recv` that is the last before `pause` or `nop`, against the two
+      that do fail, and make a failed check fail the call. `tools/ci.sh e2e` fails a pass on
+      "Failed regexp" in any `.err` file meanwhile.
+- [ ] Two RFC 5626 flows on two nodes: the console phone registers reg-id 1 and 2 with one
+      +sip.instance, each flow preferring a different node. Unit tests prove both bindings side
+      by side and one flow at a time per instance on one node
+      (`RegistrarTest.ASecondRegIdIsASecondFlow`, `ProxyOutboundTest`); `cluster.sh` gains a case
+      with two nodes proving a call reaches the flow held by the other node, and that a 430 or a
+      closed flow there moves to the flow here.
+- [ ] `across-cancel-ringing` failed once in five runs at `5986eaa`, not reproduced since
+      (2026-10-06: 15 runs on its own, three of the full harness). Keep the next failure's logs
+      (`cluster-across-cancel-ringing*.log` and both nodes') and read them before naming a cause.
+- [ ] DTMF's sipp scenarios (DTMF, every flavour, below) and the push scenario (Smaller,
+      unblocked) now have a harness to run in.
+- [ ] Hosted CI running `tools/ci.sh e2e`, when the maintainer says (not yet, 2026-12-02).
+
+### rtpengine's DTLS key (2026-11-30)
+
 - [ ] rtpengine's DTLS certificate on node-b and node-c is configured P-256
       (`dtls-cert-cipher = prime256v1`) and node-b's was regenerated at restart; a handshake that
       shows its key is still to do (two probes on node-b did not complete one: rtpengine took the
       answer but no handshake from an address other than the SDP's). Its documentation's current
       default is P-256, its old one RSA 2048.
 
-### First after 0.13.0
+### The sanitizers
 
-- [ ] **The sipp, cluster and trunk harnesses on the build cluster** (`test/e2e/`), running
-      AthenaSIP nodes and sipp directly on claimed machines, not under Docker Compose (the
-      maintainer, 2026-11-20: "They should use the cluster as the other projects do"). Docker is
-      there for a single container (rtpengine, a broker). A node dropping is normal there. Then
-      everything changed since `0.12.0` gets its sipp run: the CANCEL scenarios' 487 CSeq, the
-      trunk harness against `trunks/changed` and the OPTIONS answer. Those three have had it
-      (2026-12-02, still under Compose, `COMPLETED.md`): `cancel-ringing` and `across-cancel-ringing`,
-      `trunk.sh` 4 of 4, and the OPTIONS exchange `register_retransmit.xml` now makes. Left: the
-      harnesses off Compose, done 2026-12-02 on `feature/harness-native` as `tools/ci.sh e2e`
-      (COMPLETED.md); `--rtpengine` still takes rtpengine from its image.
 - [ ] **Sanitizer runs build what they link with the same sanitizer** (the maintainer, 2026-11-20):
       Dannan is (`tools/ci.sh` builds it at the tag with `DANNAN_SANITIZE` for `asan` and `tsan`,
       and checks the library is instrumented), and Boost.JSON now comes from it. Boost.Thread is
@@ -636,66 +587,32 @@ services. It joins node-b's cluster (the maintainer, 2026-11-22). Nothing is com
 node-b: both install the arm64 package built on the build cluster. The other service's session is
 told before either machine is touched.
 
-- [x] `0.13.2` on node-b and node-c from the package (2026-11-23); node-b's build from source kept
-      to roll back to. node-c has AthenaSIP, rtpengine and coturn installed, stopped and disabled.
-- [x] node-b: the cluster CA made on it, a certificate for each node installed, its inter-node
-      listener up; Redis capped at 256 MB. Redis and the broker over TLS for node-c were set up
-      and then taken out again the same day, when the maintainer chose the in-process route
-      (Decisions, 2026-11-23): both are on loopback only, as before.
-- [x] node-c prepared (2026-11-23): its own name `node-c.example.com`, kept current by the
-      other service's DNS updater; a Let's Encrypt certificate by DNS-01 (hooks in
-      `/etc/letsencrypt/athenasip/`); rtpengine and coturn configured as node-b's. AthenaSIP,
-      rtpengine and coturn all stopped and disabled; its configuration holds placeholders for the
-      datastore and bus.
 - [ ] node-c joins node-b on the in-process `dagda://` and `dannan://` drivers once they exist
       (integration plan, part D). Until then it waits (the maintainer, 2026-11-23).
 - [ ] The realm's subscriber config listing both nodes.
 - [ ] A call each way between a phone on node-b and one on node-c, and a REGISTER through either
       reaching the other: `verify.py` with a `live.json` for the two.
+- [ ] AthenaPhone's `test:athenasip` against node-c, as it passed against node-b on 2026-11-30
+      (17 passed, 4 skipped).
 - [ ] The router forwards (Waiting on the maintainer, 2) are what this waits on from outside.
 
 ### The stack, now (2026-11-20)
 
 From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and nobody else.
 
-- [x] Send Dagda AthenaSIP's requirements per shape (2026-11-23,
-      `TODO/2026-11-23-dagda-requirements.md`): twelve shapes, one read on the call path, one true
-      compare-and-set (the trunk lease), counters by sum, call records as a time-keyed log.
-- [x] Send Mimir the exact Redis command list with options and the five Lua scripts (2026-11-23, from
-      the audit), for its conformance and differential gates.
-- [x] Write the liveness pattern for Lir as a scenario (2026-11-23,
-      `TODO/2026-11-23-lir-liveness-scenario.md`): retained status and will on one topic, seven
-      steps from start to heal, each with what AthenaSIP needs of the broker; sent to Lir.
-- [x] Audit the Redis scripts (2026-11-23, `TODO/2026-11-23-redis-scripts-audit.md`): three of five
-      declare every key; `presence_put` and `presence_delete` build index keys inside the script.
-      Only a trunk's lease is a true compare-and-set; counters, the call index and presence need
-      atomicity, not CAS; a binding needs neither (higher CSeq wins, RFC 3261 10.3).
 - [ ] `presence_put` and `presence_delete` declare every key: read the old record first, pass all
       keys in `KEYS` and the old value in `ARGV`, write only if it still holds, retry with a bound
       and a backoff (the audit's recommendation). Multi-key stays, for Mimir and Dagda to answer.
-- [x] **A RESP client by hand for `redis://`** (decided 2026-11-23, built the same day on
-      `feature/resp-client`): `src/datastores/resp.*` (RESP2, bounded, RESP3 refused, a fuzz
-      target) and `src/datastores/resp_connection.*` (TCP or verified TLS, `AUTH` and `SELECT`
-      first, pipelining, a deadline per request, reconnect with backoff and jitter). The driver's
-      requests and scripts are unchanged; `boost::redis` is gone. `RespTest`, `RespConnectionTest`
-      failing first against a stub; the suite with a real Redis 1684 on a build machine. Left: run
-      the driver's tests against Mimir when it can take them.
-- [x] **The build on Debian 13's Boost 1.83**, with `boost::mqtt5` pinned over it (decided
-      2026-11-23, merged and pushed 2026-11-24, CI green): vendored in `third_party/boost-mqtt5`
-      from the 1.89.0 release, `find_package(Boost 1.83 ...)` without Charconv, `tools/ci.sh deps`
-      installing Debian's packages, the package's Build-Depends. Boost.JSON comes from libdannan
-      since part B linked it (2026-11-30).
 - [ ] **The stack's Boost 1.92.0** (decided 2026-11-24, at AthenaSIP's proposal): Dannan builds
       and ships the headers, MQTT5 included, as the stack's own package beside Debian's 1.83 in the
       apt repository, in Dannan 0.14.0 (mid-December), with Dagda following. Boost types are in
       Dannan's public API, so every project repins together. AthenaSIP then moves onto that
       Dannan, drops `third_party/boost-mqtt5`, and changes its Build-Depends, `tools/ci.sh deps`
-      and the Dockerfile to the stack's package. Dannan says when the package is staged, to try
-      early.
-- [x] `mqtt://` takes a list of brokers and moves to the next with backoff and jitter (2026-11-23):
-      `mqtt://h1:1883,h2:1883`, boost.mqtt5's reconnect (1 to 16 s, half a second of jitter);
-      `types::URL` keeps the text as given, since RFC 3986 holds one host
-      (`MqttEventSystemTest.AListOfBrokersMovesPastOneThatDoesNotAnswer`, failing first).
+      and the Dockerfile to the stack's package. Staged 2026-12-02 (from Dannan's session):
+      `dannan-boost1.92-dev_1.92.0-1_all.deb` in `../dannan-boost/build-deb/`, headers and CMake
+      config under `/opt/dannan/boost-1.92.0`, used with `find_package(Boost 1.92.0 EXACT CONFIG
+      REQUIRED COMPONENTS headers)` and `-DBoost_ROOT=/opt/dannan/boost-1.92.0`; not yet in the apt
+      repository. AthenaSIP takes it with the Dannan 0.14.0 repin, at its next minor release.
 - [ ] `RtpengineMediaEngineTest.ConnectSucceedsWhileAnyEngineAnswers` aborted once in the full
       suite on a build machine (2026-11-23, "terminate called without an active exception", which
       is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
@@ -710,23 +627,11 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       destroys. Not proved: the run after it overwrote its log. To reproduce, run the suite once
       with the broker stopped, and read the MQTT driver's failed-connect path for a thread or
       timer left running.
-- [x] `test/interop/live.json` describes node-b as it is now (2026-12-01): reached by address,
-      asking for its public name over TLS and WSS and trusting the public roots (`tls_name`, `ca`),
-      health through HAProxy (`health`), every transport. `call.py` and `smoke.py` now take the
-      binding away when they finish, and a WebSocket end keeps one Contact, so back-to-back runs no
-      longer fill the address of record's limit (403 Too Many Bindings). Two runs in a row from a
-      build machine: 9 of 9 each. node-c joins the file when it serves.
 
-Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
-its question, answered 2026-11-30 (Decisions): SIP between nodes over Dannan's listener under
-`peers:` (merged 2026-12-01: the listener, the connector and `--check`'s peer check all on
-Dannan, the reference regenerated; release suite after merging `develop` 1716 tests, 1711 passed,
-5 skipped. In the two-node harness both nodes proved each other over the peer listener, but no
-call crossed until the harnesses register again, above), and
-`dannan::config` with the stack's naming (the integration plan has both). Later, each gated in
-that document: Lugh sign-in; the in-process `dagda://` datastore and `dannan://` event system on
-one Dannan instance per process (Decisions, 2026-11-23); `mqtt://` proved against Lir and the
-`redis://` tests against Mimir.
+Then the rest of part B: `dannan::config` with the stack's naming (Resume here, 3; the
+integration plan has it). Later, each gated in that document: Lugh sign-in; the in-process
+`dagda://` datastore and `dannan://` event system on one Dannan instance per process (Decisions,
+2026-11-23); `mqtt://` proved against Lir and the `redis://` tests against Mimir.
 
 ### Found setting up node-b (2026-11-01)
 
@@ -755,7 +660,7 @@ and replayed as unit tests (each fix brought its own test already).
 Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
 
 - [ ] A sipp scenario sending RFC 4733 events through the node, with and without
-      rtpengine, and one sending INFO to a leg that takes events (with the harnesses, above).
+      rtpengine, and one sending INFO to a leg that takes events (The harnesses, above).
 - [ ] Each conversion against a real rtpengine and a phone: an INFO phone to the carrier's
       voicemail, and the carrier's events to an INFO phone. The `block DTMF` flag on the offer
       towards an INFO leg and `DTMF-log-dest` per call are from rtpengine's ng documentation and
@@ -795,7 +700,7 @@ The order is the milestone's own:
       before step 5: `/api/v1/focuses` as a view on the trunks with a `focus` attribute
       (decision 1), and the quick start's `conf-` prefix with the numeric-prefix note
       (decision 4), which waits for a focus to show. Step 5 onward needs a FreeSWITCH as the
-      focus and sipp with three participants (with the harnesses, above).
+      focus and sipp with three participants (The harnesses, above).
 - [ ] RFC 4575 conference event package proxied to participants; roster in the admin
       and client APIs (the design's step 6, and its decision 3).
 - [ ] `MediaEngine::conference` capability implemented for rtpengine publish/subscribe
@@ -825,18 +730,6 @@ Each with what it waits on. None is forgotten; none can be worked here today.
       of PIDF, BLF pickup with Replaces from the dialog ids the node sends.
 - [ ] Interop matrix documented: AthenaPhone, JsSIP in Chrome, Firefox and Safari,
       Linphone, a hardware desk phone, Asterisk as a trunk.
-
-**The harnesses on the build cluster (Next):**
-
-- [ ] Two RFC 5626 flows on two nodes: the console phone registers reg-id 1 and 2 with one
-      +sip.instance, each flow preferring a different node. Unit tests prove both bindings side
-      by side and one flow at a time per instance on one node
-      (`RegistrarTest.ASecondRegIdIsASecondFlow`, `ProxyOutboundTest`); an interop case with
-      two nodes proves a call reaches the flow held by the other node, and that a 430 or a
-      closed flow there moves to the flow here.
-- [ ] `across-cancel-ringing` failed once in five runs at `5986eaa`, not reproduced since
-      (2026-10-06: 15 runs on its own, three of the full harness). Keep the next failure's logs
-      (`cluster-across-cancel-ringing*.log` and both nodes') and read them before naming a cause.
 
 **The maintainer's word (not now, 2026-10-12: do not ask):**
 

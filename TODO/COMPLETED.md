@@ -4126,3 +4126,27 @@ Findings 43 and 44.
 - [x] **The plan brought up to date** (2026-11-30): node-a gone from the live nodes, the deploys
       and the settled Boost question out of the maintainer's list, the 0.13.1/0.13.2 releases, the
       repository's move and part B's question into it, the Dannan pin at 0.12.3 throughout.
+
+## 2026-12-01 to 2026-12-02: The sipp harnesses register again
+
+- [x] **No sipp harness had registered anyone since 2026-10-26** (found 2026-12-01 running
+      `cluster.sh` for `feature/peers`: 0 of 19, the one-node control included). sipp 3.7.3 answers
+      a challenge with `uri="sip:<remote ip>:<port>"`, not the Request-URI, and the node has refused
+      that since `7ed9653` (RFC 2617 3.2.2.5, RFC 3261 22.4). Hosted CI does not run the harnesses,
+      and 0.13.0 and 0.14.x were gated without them. The fix is in the harnesses, not the node:
+      `test/e2e/sipp-entry.sh`, the sipp image's entrypoint, gives each run its `-auth_uri`;
+      `test/e2e/register_caller.sh` clears a caller's bindings (`Contact: *`) from the port after its
+      own, since sipp numbers branches afresh each run and a REGISTER from the same port matched the
+      clearing's transaction, then registers it in a run of its own; the eight caller scenarios lose
+      their REGISTER; `run.sh`, `cluster.sh` and `trunk.sh` source the helper.
+      `register_retransmit.xml` never sent a retransmission: sipp numbers `[branch]` by message index,
+      so its third REGISTER was a new transaction replaying a used nonce, and the node's
+      `401 stale=true` was right. It now repeats the branch (`[branch-4]`), with an OPTIONS exchange
+      first, because sipp takes a message equal to the last it received for a retransmission of
+      that message and loops. A REGISTER on a new branch got the 401 (the negative control); the
+      retransmission got the transaction's 200.
+      Counts on jupiter, from the `feature/peers` release binary with no compiling
+      (`build/peers-two-node.sh`, `build/single-node-prebuilt.sh`): `cluster.sh` 19 of 19
+      (media anchored once, 101 packets through node A and none through B; failover 9s);
+      `cluster.sh --lua` 19 of 19; `run.sh` 15 of 16, then `register-retransmit` alone 1 of 1
+      after its fix; `run.sh --lua` 16 of 16; `trunk.sh` 4 of 4.

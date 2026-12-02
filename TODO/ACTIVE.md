@@ -5,7 +5,7 @@ on node-b from its arm64 package (node-c still has `0.13.2`, stopped). `0.13.0` 
 apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait there for the maintainer. Every
 release from `0.5.0` on is tagged. Line numbers refer to the current tree; update them as files move.
 
-**Resume here (2026-12-01, evening; paused by the maintainer to save tokens).** Start a fresh
+**Resume here (2026-12-02).** Start a fresh
 session, and before its context passes about 200k tokens write the handoff here and ask the
 maintainer for a `/clear`.
 
@@ -19,20 +19,12 @@ maintainer for a `/clear`.
 - node-b, at the maintainer's word: plain UDP and TCP on 5060 and ws on 8088 beside TLS and WSS,
   forwarded from outside to node-b only; its WebSocket origins now include the socket's own
   (`https://<public name>:8089`). Rollback copies sit beside its config.
-- In progress, uncommitted in the working tree: the sipp harness fix (the item "No sipp harness
-  has registered anyone", below). `test/e2e/sipp-entry.sh` (the sipp image's entrypoint, giving
-  each run its `-auth_uri`), `test/e2e/register_caller.sh` (a caller clears its bindings from
-  the port after its own, then registers in a run of its own), the eight caller scenarios without
-  their REGISTER, `Dockerfile.sipp`, and `run.sh`, `cluster.sh` and `trunk.sh` sourcing the helper.
-  Two-node runs on a build machine: 0 of 19 before; 14 of 19 with the entrypoint (every call
-  across the nodes went through, media anchored once, records and failover right; the five
-  failures were the caller's bindings hitting the limit of ten); clearing them from the same
-  port failed every registration (branch reuse, explained in the helper); the run with the
-  clearing on its own port was stopped by the pause. Next: run `cluster.sh` once more, then
-  `run.sh` and `trunk.sh`, commit, and record the counts. How to run it on a build machine
-  without compiling: `build/peers-two-node.sh` (Compose from `/root/athenasip-compose`, the node
-  image from a release binary, a writable certificates directory). No test is run more than ten
-  times (the maintainer, 2026-12-01).
+- Done 2026-12-02: the sipp harnesses register again (COMPLETED.md, 2026-12-01 to 2026-12-02):
+  `cluster.sh` and `cluster.sh --lua` 19 of 19, `run.sh` and `run.sh --lua` 16 of 16, `trunk.sh`
+  4 of 4. To run them on a build machine without compiling: `build/peers-two-node.sh` and
+  `build/single-node-prebuilt.sh` (Compose from `/root/athenasip-compose` via `DOCKER_CONFIG`,
+  the node image from a release binary, a writable certificates directory under userns-remap).
+  No test is run more than ten times (the maintainer, 2026-12-01).
 - Then: the stack's `dannan::config` naming (part B), node-c's in-process drivers, and the items
   below. Owed: nothing to AthenaPhone (its retest passed); the maintainer's design question on a
   node allowing its own WebSocket origin by default (Found setting up node-b).
@@ -701,18 +693,6 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       binding away when they finish, and a WebSocket end keeps one Contact, so back-to-back runs no
       longer fill the address of record's limit (403 Too Many Bindings). Two runs in a row from a
       build machine: 9 of 9 each. node-c joins the file when it serves.
-- [ ] **No sipp harness has registered anyone since 2026-10-26** (found 2026-12-01, running
-      `cluster.sh` for `feature/peers`: 0 of 19, the one-node control included). sipp 3.7.3 answers a
-      challenge with `uri="sip:<remote ip>:<port>"`, not the Request-URI, and the node has refused
-      that since `7ed9653` ("a Digest uri that is not the Request-URI", RFC 2617 3.2.2.5, RFC 3261
-      22.4). Proved against a stand-in registrar: `-auth_uri example.com` gives `uri="sip:example.com"`;
-      a per-message `[authentication uri=...]` is ignored. Unnoticed because hosted CI does not run
-      the harnesses and 0.13.0 and 0.14.x were gated without them. The fix is in the harnesses, not
-      the node: register in a sipp run of its own with `-auth_uri <domain>`, and run each caller
-      scenario without its REGISTER and with `-auth_uri <callee>@<domain>` (`run.sh`, `cluster.sh`,
-      `trunk.sh`, and their `--lua` runs). Needed before the next minor release's gate. Running
-      `cluster.sh` on a build machine needs Compose (unpacked into `/root/athenasip-compose`, used
-      with `DOCKER_CONFIG`) and a writable certificates directory under userns-remap.
 
 Then the rest of part B, on Dannan `0.12.3` (linked 2026-11-30), once the maintainer has answered
 its question, answered 2026-11-30 (Decisions): SIP between nodes over Dannan's listener under

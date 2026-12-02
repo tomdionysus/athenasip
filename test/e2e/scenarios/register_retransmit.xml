@@ -46,12 +46,32 @@
 
   <recv response="200"/>
 
-  <!-- The same request again, branch and all. -->
+  <!-- Another exchange first: the answer to the retransmission is the same 200, byte for byte,
+       and sipp takes a message equal to the last it received for a retransmission of that one. -->
+  <send>
+    <![CDATA[
+
+      OPTIONS sip:[field0] SIP/2.0
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      From: <sip:[field1]@[field0]>;tag=[call_number]
+      To: <sip:[field0]>
+      Call-ID: [call_id]
+      CSeq: 3 OPTIONS
+      Max-Forwards: 70
+      Content-Length: 0
+
+    ]]>
+  </send>
+
+  <recv response="200"/>
+
+  <!-- The same request again, branch and all: sipp numbers [branch] by message index, so the
+       second REGISTER's, four messages back, is [branch-4]. -->
   <send>
     <![CDATA[
 
       REGISTER sip:[field0] SIP/2.0
-      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch-4]
       From: <sip:[field1]@[field0]>;tag=[call_number]
       To: <sip:[field1]@[field0]>
       Call-ID: [call_id]

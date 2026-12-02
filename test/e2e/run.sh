@@ -6,7 +6,9 @@
 # Licensed under the GNU GPLv3 – see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
 # The end-to-end harness. Brings up one node, provisions a realm and three subscribers
-# over the admin API, and runs each sipp scenario against it.
+# over the admin API, and runs each sipp scenario against it. The node runs as a process
+# on a loopback address of its own and sipp from its image (host.sh), so a build machine
+# runs it with nothing installed.
 #
 #   test/e2e/run.sh              every scenario
 #   test/e2e/run.sh register     only the ones whose name contains "register"
@@ -17,17 +19,16 @@ set -eu
 
 cd "$(dirname "$0")/../.."
 
-COMPOSE="docker compose -f docker-compose.test.yml"
 ENGINE="builtin"
 POLICY="builtin"
 CONFIG="test/e2e/config"
 
-# The media engine and the policy are compose overlays: the scenarios, provisioning and
-# node are the same, so a scenario that passes on one and fails on the other is its fault.
+# The media engine and the policy are other configurations: the scenarios, provisioning
+# and node are the same, so a scenario that passes on one and fails on the other is its
+# fault.
 while [ "${1:-}" = "--rtpengine" ] || [ "${1:-}" = "--lua" ]; do
   case "$1" in
     --rtpengine)
-      COMPOSE="${COMPOSE} -f docker-compose.rtpengine.yml"
       ENGINE="rtpengine"
       CONFIG="test/e2e/config-rtpengine"
       ;;
@@ -36,23 +37,28 @@ while [ "${1:-}" = "--rtpengine" ] || [ "${1:-}" = "--lua" ]; do
   shift
 done
 
+RESULTS="test/e2e/results"
+. test/e2e/host.sh
+. test/e2e/register_caller.sh
+
 if [ "${POLICY}" = "lua" ]; then
   . test/e2e/lua.sh
   lua_begin
   lua_node athenasip "${CONFIG}"
-  COMPOSE="${COMPOSE} -f ${LUA_DIR}/compose.yml"
+  CONFIG="${LUA_DIR}/athenasip"
 fi
 
-NODE="172.31.0.10"
+NODE="$(e2e_address 10)"
+UAS="$(e2e_address 20)"
+UAC="$(e2e_address 21)"
+WATCHER="$(e2e_address 22)"
 API="http://${NODE}:8080/api/v1"
-# The administrator the node creates as it starts (docker-compose.test.yml).
+# The administrator the node creates as it starts.
 ADMIN_USER="e2e-admin"
 ADMIN_PASSWORD="e2e-admin-password"
 ADMIN_TOKEN=""
 FILTER="${1:-}"
 
-RESULTS="test/e2e/results"
-. test/e2e/register_caller.sh
 mkdir -p "${RESULTS}"
 rm -f "${RESULTS}"/*.log "${RESULTS}"/*.err 2>/dev/null || true
 
@@ -69,43 +75,50 @@ next_port=5100
 allocate_port() { next_port=$((next_port + 2)); }
 
 cleanup() {
-  # The node's log, saved before the containers go.
-  docker logs athenasip-e2e >"${RESULTS}/node.log" 2>&1 || true
-
-  # And the engine's: its counters are the only evidence that it anchored a call.
+  # The engines' logs, saved before the containers go: their counters are the only
+  # evidence that one anchored a call.
   if [ "${ENGINE}" = "rtpengine" ]; then
     docker logs athenasip-e2e-rtpengine >"${RESULTS}/rtpengine.log" 2>&1 || true
     docker logs athenasip-e2e-rtpengine-b >"${RESULTS}/rtpengine-b.log" 2>&1 || true
   fi
-
-  ${COMPOSE} --profile e2e down --remove-orphans >/dev/null 2>&1 || true
+  e2e_end
 }
 trap cleanup EXIT
 
-# curl from inside the network: the node is not published to the host.
 api() {
-  ${COMPOSE} run --rm --no-deps --entrypoint curl sipp-uac \
-    -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" -H "Content-Type: application/json" "$@"
+  curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" -H "Content-Type: application/json" "$@"
 }
 
-echo "Building and starting the node..."
-echo "Media engine: ${ENGINE}, policy: ${POLICY}"
-${COMPOSE} up -d --build athenasip
+e2e_begin
+
+# rtpengine from its image, two engines as a pool, each on an address of its own.
+rtpengine_start() {
+  e2e_container -d --name "$1" drachtio/rtpengine:latest rtpengine \
+    --interface="$2" --listen-ng="$2:22222" --port-min="$3" --port-max="$4" \
+    --foreground --log-stderr --log-level=7 --delete-delay=0 >/dev/null
+}
+
+if [ "${ENGINE}" = "rtpengine" ]; then
+  echo "Starting rtpengine..."
+  rtpengine_start athenasip-e2e-rtpengine "$(e2e_address 30)" 23000 23200
+  rtpengine_start athenasip-e2e-rtpengine-b "$(e2e_address 31)" 23300 23500
+  sleep 2
+fi
+
+echo "Starting the node..."
+echo "Node: ${ATHENASIP_BIN}, media engine: ${ENGINE}, policy: ${POLICY}"
+# On memory://, --add-user creates the administrator and carries on serving. The
+# password goes in on standard input.
+mkdir -p "${E2E_WORK}/athenasip"
+printf '%s\n' "${ADMIN_PASSWORD}" >"${E2E_WORK}/athenasip/stdin"
+node_start athenasip "${NODE}" "${CONFIG}" --add-user "${ADMIN_USER}" \
+  --role manage-realms --role manage-realm-subscribers --role view-cluster-status --role manage-cluster --role manage-trunks
 
 echo "Waiting for it to serve..."
-attempt=0
-until ${COMPOSE} run --rm --no-deps --entrypoint curl sipp-uac -fsS "${API}/health" >/dev/null 2>&1; do
-  attempt=$((attempt + 1))
-  if [ "${attempt}" -ge 60 ]; then
-    echo "The node never became healthy."
-    ${COMPOSE} logs athenasip
-    exit 1
-  fi
-  sleep 1
-done
+node_healthy "${API}/health" athenasip || exit 1
 
 echo "Signing in..."
-ADMIN_TOKEN=$(${COMPOSE} run --rm --no-deps --entrypoint curl sipp-uac -fsS -H "Content-Type: application/json" \
+ADMIN_TOKEN=$(curl -fsS -H "Content-Type: application/json" \
   -d "{\"username\":\"${ADMIN_USER}\",\"password\":\"${ADMIN_PASSWORD}\"}" "${API}/auth/login" |
   sed -n 's/.*"token":"\([0-9a-f]*\)".*/\1/p')
 
@@ -142,7 +155,7 @@ run_one() {
   allocate_port
   uac_port="${next_port}"
 
-  if ${COMPOSE} run --rm sipp-uac \
+  if sipp "${UAC}" \
       -sf "/e2e/scenarios/${scenario}" -inf "/e2e/${csv}" \
       -au "${user}" -ap "${password}" \
       -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
@@ -189,7 +202,7 @@ run_pair() {
   # Clear the callee's bindings first with Contact: * and Expires: 0 (RFC 3261 10.2.2).
   # Each scenario registers from a new port, which adds a binding rather than replacing
   # one (10.3 step 7), and the node would fork to the dead ones.
-  ${COMPOSE} run --rm sipp-uas \
+  sipp "${UAS}" \
     -sf "/e2e/scenarios/deregister.xml" -inf "/e2e/${uas_csv}" \
     -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${dereg_port}" -cid_str "${name}-uas-dereg-%u-%p@%s" \
@@ -199,7 +212,7 @@ run_pair() {
   # The callee registers in a run of its own, on the port the UAS run then listens on.
   # sipp binds a scenario to one call, so a scenario that sent the REGISTER could not
   # accept the INVITE, which arrives with the caller's Call-ID.
-  ${COMPOSE} run --rm sipp-uas \
+  sipp "${UAS}" \
     -sf "/e2e/scenarios/register.xml" -inf "/e2e/${uas_csv}" \
     -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${uas_port}" -cid_str "${name}-uas-reg-%u-%p@%s" \
@@ -218,18 +231,18 @@ run_pair() {
       return 0
     }
 
-  ${COMPOSE} run -d --name "e2e-uas-${name}" sipp-uas \
+  sipp_start "athenasip-e2e-uas-${name}" "${UAS}" \
     -sf "/e2e/scenarios/${uas_scenario}" -inf "/e2e/${uas_csv}" \
     -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${uas_port}" -cid_str "${name}-uas-%u-%p@%s" \
     -m 1 -r 1 -timeout "${timeout}" -timeout_error \
     -trace_err -error_file "/results/${name}-uas.err" \
-    -nostdin "${NODE}:5060" >/dev/null 2>&1
+    -nostdin "${NODE}:5060"
 
   # The UAS run has to have the port open before the caller dials.
   sleep 2
 
-  if ${COMPOSE} run --rm sipp-uac \
+  if sipp "${UAC}" \
       -sf "/e2e/scenarios/${uac_scenario}" -inf "/e2e/${uac_csv}" \
       -au "${uac_user}" -ap "${uac_user}-secret" \
       -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
@@ -243,17 +256,16 @@ run_pair() {
     echo "    failed - see ${RESULTS}/${name}.log"
   fi
 
-  docker logs "e2e-uas-${name}" >"${RESULTS}/${name}-uas.log" 2>&1 || true
-  docker rm -f "e2e-uas-${name}" >/dev/null 2>&1 || true
+  sipp_stop "athenasip-e2e-uas-${name}" "${RESULTS}/${name}-uas.log"
 }
 
 # A media scenario passes whether or not the engine relayed the call, because declined
-# media flows directly between the two sipp containers. Only the engine's counters tell:
+# media flows directly between the two sipp runs. Only the engine's counters tell:
 # rtpengine's are in its log, the builtin relay's total is on /metrics.
 
 # The builtin relay's running total, from /metrics. Empty when the node does not say.
 relayed_total() {
-  ${COMPOSE} run --rm --no-deps --entrypoint curl sipp-uac -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "http://${NODE}:8080/metrics" 2>/dev/null |
+  curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "http://${NODE}:8080/metrics" 2>/dev/null |
     awk '/^athenasip_media_packets_relayed_total /{print $2}'
 }
 
@@ -324,16 +336,11 @@ run_pair media          uas_media.xml   bob.csv   bob   invite_media.xml     ali
 assert_media_relayed
 
 # The node ends a call over the admin API: both ends must be sent a BYE. Asked until the
-# call is answered; a ringing call is a 409. From inside the node's container, because a
-# sipp-uac container for curl would take the caller's address.
-node_api() {
-  docker exec athenasip-e2e curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "$@"
-}
-
+# call is answered; a ringing call is a 409.
 hang_up_when_answered() {
   for _ in $(seq 1 30); do
-    id=$(node_api "http://127.0.0.1:8080/api/v1/calls" 2>/dev/null | grep -o '"id":"hung-up-[^"]*"' | head -1 | sed 's/"id":"//; s/"$//')
-    if [ -n "${id}" ] && node_api -X DELETE "http://127.0.0.1:8080/api/v1/calls/$(printf '%s' "${id}" | sed 's/@/%40/g')" >/dev/null 2>&1; then
+    id=$(api "${API}/calls" 2>/dev/null | grep -o '"id":"hung-up-[^"]*"' | head -1 | sed 's/"id":"//; s/"$//')
+    if [ -n "${id}" ] && api -X DELETE "${API}/calls/$(printf '%s' "${id}" | sed 's/@/%40/g')" >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
@@ -386,23 +393,18 @@ case "blf" in
     allocate_port
     watch_port="${next_port}"
 
-    docker rm -f e2e-blf-watch >/dev/null 2>&1 || true
-    ${COMPOSE} run -d --name e2e-blf-watch sipp-watcher \
+    sipp_start athenasip-e2e-blf-watch "${WATCHER}" \
       -sf /e2e/scenarios/blf_watch.xml -inf /e2e/carol-watches-bob.csv -au carol -ap carol-secret \
       -p "${watch_port}" -cid_str "blf-watch-%u-%p@%s" \
       -m 1 -r 1 -timeout 60s -timeout_error \
       -trace_err -error_file "/results/blf-watch.err" \
-      -nostdin "${NODE}:5060" >/dev/null 2>&1
+      -nostdin "${NODE}:5060"
     sleep 2
 
     run_pair blf-call uas.xml bob.csv bob invite_bye.xml alice.csv alice 30s
 
-    watch_status=$(docker wait e2e-blf-watch 2>/dev/null || echo 1)
-    docker logs e2e-blf-watch >"${RESULTS}/blf-watch.log" 2>&1 || true
-    docker rm -f e2e-blf-watch >/dev/null 2>&1 || true
-
     echo "  blf (Carol's key for Bob, lit by the call and put out by its end)"
-    if [ "${watch_status}" = "0" ]; then
+    if sipp_wait athenasip-e2e-blf-watch "${RESULTS}/blf-watch.log"; then
       passed=$((passed + 1))
     else
       failed=$((failed + 1))

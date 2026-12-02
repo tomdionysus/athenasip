@@ -7,7 +7,9 @@
 #
 # The two-node harness. Brings up two nodes on one Redis and one broker, makes them a
 # cluster with certificates from the node's own --ca-init and --ca-node, and calls across
-# them with sipp.
+# them with sipp. The nodes, Redis, the broker and the flow callee run as processes on
+# loopback addresses of their own (host.sh), so redis-server, mosquitto and python3 must be
+# installed; tools/ci.sh deps installs them.
 #
 #   test/e2e/cluster.sh            every scenario
 #   test/e2e/cluster.sh across     only those whose name contains "across"
@@ -21,30 +23,41 @@ set -u
 
 cd "$(dirname "$0")/../.."
 
-COMPOSE="docker compose -f docker-compose.cluster.yml"
-IMAGE="athenasip-e2e-cluster-node"
+RESULTS="test/e2e/results"
+. test/e2e/host.sh
+. test/e2e/register_caller.sh
+
+CONFIG_A="test/e2e/config-cluster/node-a"
+CONFIG_B="test/e2e/config-cluster/node-b"
 
 # --lua: both nodes on the standard Lua scripts (lua.sh).
 if [ "${1:-}" = "--lua" ]; then
   . test/e2e/lua.sh
   lua_begin
-  lua_node node-a test/e2e/config-cluster/node-a
-  lua_node node-b test/e2e/config-cluster/node-b
-  COMPOSE="${COMPOSE} -f ${LUA_DIR}/compose.yml"
+  lua_node node-a "${CONFIG_A}"
+  lua_node node-b "${CONFIG_B}"
+  CONFIG_A="${LUA_DIR}/node-a"
+  CONFIG_B="${LUA_DIR}/node-b"
   shift
   echo "Policy: lua"
 fi
 
-NODE_A="172.31.0.10"
-NODE_B="172.31.0.11"
+for tool in redis-server mosquitto python3; do
+  command -v "${tool}" >/dev/null || { echo "${tool} is missing: install it, or run tools/ci.sh deps"; exit 1; }
+done
+
+NODE_A="$(e2e_address 10)"
+NODE_B="$(e2e_address 11)"
+UAS="$(e2e_address 20)"
+UAC="$(e2e_address 21)"
+CALLEE="$(e2e_address 22)"
+WATCHER="$(e2e_address 23)"
 ADMIN_USER="e2e-admin"
 ADMIN_PASSWORD="e2e-admin-password"
 ADMIN_TOKEN=""
 FILTER="${1:-}"
 
-RESULTS="test/e2e/results"
-. test/e2e/register_caller.sh
-CERTIFICATES="test/e2e/generated-cluster"
+CERTIFICATES="${E2E_WORK}/cluster"
 mkdir -p "${RESULTS}"
 rm -f "${RESULTS}"/cluster-*.log "${RESULTS}"/cluster-*.err 2>/dev/null || true
 
@@ -57,70 +70,58 @@ failures=""
 next_port=5100
 allocate_port() { next_port=$((next_port + 2)); }
 
-cleanup() {
-  docker logs athenasip-cluster-node-a >"${RESULTS}/cluster-node-a.log" 2>&1 || true
-  docker logs athenasip-cluster-node-b >"${RESULTS}/cluster-node-b.log" 2>&1 || true
-  ${COMPOSE} --profile e2e down --remove-orphans >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
+trap e2e_end EXIT
 
-curl_in() { ${COMPOSE} run --rm --no-deps --entrypoint curl sipp-uac -fsS "$@"; }
+api() { curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" -H "Content-Type: application/json" "$@"; }
 
-api() { curl_in -H "Authorization: Bearer ${ADMIN_TOKEN}" -H "Content-Type: application/json" "$@"; }
-
-# Node A first: node B is the same image, and building both at once runs two full compiles
-# side by side, which a Docker VM with 8 GB does not survive.
-echo "Building..."
-{ ${COMPOSE} build node-a && ${COMPOSE} --profile e2e build; } >"${RESULTS}/cluster-build.log" 2>&1 || {
-  echo "The build failed - see ${RESULTS}/cluster-build.log"
-  exit 1
-}
+e2e_begin
+echo "Node: ${ATHENASIP_BIN}"
 
 # The cluster's authority and a certificate for each node (docs/certificates.md). Fresh
 # every run: --ca-init refuses to overwrite an existing authority.
 echo "Making the cluster's certificates..."
-rm -rf "${CERTIFICATES}"
 mkdir -p "${CERTIFICATES}"
-ca() { docker run --rm -v "$(pwd)/${CERTIFICATES}:/cluster" "${IMAGE}" --ca-dir /cluster "$@"; }
-
-ca --ca-init >"${RESULTS}/cluster-ca.log" 2>&1 &&
-  ca --ca-node node-a --san "${NODE_A}" >>"${RESULTS}/cluster-ca.log" 2>&1 &&
-  ca --ca-node node-b --san "${NODE_B}" >>"${RESULTS}/cluster-ca.log" 2>&1 || {
+{
+  node_tool --ca-dir "${CERTIFICATES}" --ca-init &&
+    node_tool --ca-dir "${CERTIFICATES}" --ca-node node-a --san "${NODE_A}" &&
+    node_tool --ca-dir "${CERTIFICATES}" --ca-node node-b --san "${NODE_B}"
+} >"${RESULTS}/cluster-ca.log" 2>&1 || {
   echo "Could not make the certificates - see ${RESULTS}/cluster-ca.log"
   exit 1
 }
 
+# Nothing kept: every run starts from an empty store.
 echo "Starting Redis and the broker..."
-${COMPOSE} up -d redis mosquitto >/dev/null 2>&1
+service_start cluster-redis redis-server --bind "$(e2e_address 2)" --port 6379 --save '' --appendonly no --protected-mode no
+mkdir -p "${E2E_WORK}/cluster-mosquitto"
+sed "s/^listener 1883\$/listener 1883 $(e2e_address 3)/" test/e2e/config-cluster/mosquitto.conf >"${E2E_WORK}/cluster-mosquitto/mosquitto.conf"
+service_start cluster-mosquitto mosquitto -c "${E2E_WORK}/cluster-mosquitto/mosquitto.conf"
+for _ in $(seq 1 30); do
+  redis-cli -h "$(e2e_address 2)" -p 6379 ping >/dev/null 2>&1 && break
+  sleep 1
+done
 
 # The first administrator. With redis://, --add-user writes the user and exits, and both
 # nodes read it from the shared store.
 echo "Making the administrator..."
-${COMPOSE} run --rm --entrypoint /bin/sh node-a -c \
-  "printf '%s\n' '${ADMIN_PASSWORD}' | /usr/local/bin/athenasip --add-user ${ADMIN_USER} --role manage-realms --role manage-realm-subscribers --role view-cluster-status" \
-  >"${RESULTS}/cluster-add-user.log" 2>&1 || {
+node_render node-a "${NODE_A}" "${CONFIG_A}"
+printf '%s\n' "${ADMIN_PASSWORD}" |
+  node_tool --config "${E2E_WORK}/node-a/config.yaml" --add-user "${ADMIN_USER}" \
+    --role manage-realms --role manage-realm-subscribers --role view-cluster-status >"${RESULTS}/cluster-add-user.log" 2>&1 || {
   echo "Could not make the administrator - see ${RESULTS}/cluster-add-user.log"
   exit 1
 }
 
 echo "Starting the nodes..."
-${COMPOSE} up -d node-a node-b >/dev/null 2>&1
+node_start cluster-node-a "${NODE_A}" "${CONFIG_A}"
+node_start cluster-node-b "${NODE_B}" "${CONFIG_B}"
 
 echo "Waiting for both to serve..."
-for node in "${NODE_A}" "${NODE_B}"; do
-  attempt=0
-  until curl_in "http://${node}:8080/api/v1/health" >/dev/null 2>&1; do
-    attempt=$((attempt + 1))
-    if [ "${attempt}" -ge 60 ]; then
-      echo "The node at ${node} never became healthy."
-      exit 1
-    fi
-    sleep 1
-  done
-done
+node_healthy "http://${NODE_A}:8080/api/v1/health" cluster-node-a || exit 1
+node_healthy "http://${NODE_B}:8080/api/v1/health" cluster-node-b || exit 1
 
 echo "Signing in..."
-ADMIN_TOKEN=$(curl_in -H "Content-Type: application/json" \
+ADMIN_TOKEN=$(curl -fsS -H "Content-Type: application/json" \
   -d "{\"username\":\"${ADMIN_USER}\",\"password\":\"${ADMIN_PASSWORD}\"}" "http://${NODE_A}:8080/api/v1/auth/login" |
   sed -n 's/.*"token":"\([0-9a-f]*\)".*/\1/p')
 
@@ -182,13 +183,13 @@ run_pair() {
   dereg_port="${next_port}"
 
   # Every binding of the callee's, from whichever node took it: the store is shared.
-  ${COMPOSE} run --rm sipp-uas \
+  sipp "${UAS}" \
     -sf /e2e/scenarios/deregister.xml -inf "/e2e/${uas_csv}" -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${dereg_port}" -cid_str "${name}-uas-dereg-%u-%p@%s" \
     -m 1 -r 1 -timeout 20s -timeout_error \
     -nostdin "${uas_node}:5060" >"${RESULTS}/cluster-${name}-uas-deregister.log" 2>&1 || true
 
-  ${COMPOSE} run --rm sipp-uas \
+  sipp "${UAS}" \
     -sf /e2e/scenarios/register.xml -inf "/e2e/${uas_csv}" -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${uas_port}" -cid_str "${name}-uas-reg-%u-%p@%s" \
     -m 1 -r 1 -timeout 20s -timeout_error \
@@ -206,16 +207,16 @@ run_pair() {
     return 0
   }
 
-  ${COMPOSE} run -d --name "cluster-uas-${name}" sipp-uas \
+  sipp_start "cluster-uas-${name}" "${UAS}" \
     -sf "/e2e/scenarios/${uas_scenario}" -inf "/e2e/${uas_csv}" -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${uas_port}" -cid_str "${name}-uas-%u-%p@%s" \
     -m 1 -r 1 -timeout "${timeout}" -timeout_error \
     -trace_err -error_file "/results/cluster-${name}-uas.err" \
-    -nostdin "${uas_node}:5060" >/dev/null 2>&1
+    -nostdin "${uas_node}:5060"
 
   sleep 2
 
-  if ${COMPOSE} run --rm sipp-uac \
+  if sipp "${UAC}" \
     -sf "/e2e/scenarios/${uac_scenario}" -inf "/e2e/${uac_csv}" -au alice -ap alice-secret \
     -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
     -m 1 -r 1 -timeout "${timeout}" -timeout_error \
@@ -228,8 +229,7 @@ run_pair() {
     echo "    failed - see ${RESULTS}/cluster-${name}.log"
   fi
 
-  docker logs "cluster-uas-${name}" >"${RESULTS}/cluster-${name}-uas.log" 2>&1 || true
-  docker rm -f "cluster-uas-${name}" >/dev/null 2>&1 || true
+  sipp_stop "cluster-uas-${name}" "${RESULTS}/cluster-${name}-uas.log"
 }
 
 # The callee holds a connection to one node and is reachable only down it; the caller
@@ -252,26 +252,24 @@ run_flow() {
   allocate_port
   dereg_port="${next_port}"
 
-  ${COMPOSE} run --rm sipp-uas \
+  sipp "${UAS}" \
     -sf /e2e/scenarios/deregister.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
     -p "${dereg_port}" -cid_str "${name}-uas-dereg-%u-%p@%s" \
     -m 1 -r 1 -timeout 20s -timeout_error \
     -nostdin "${callee_node}:5060" >"${RESULTS}/cluster-${name}-uas-deregister.log" 2>&1 || true
 
-  docker rm -f "cluster-callee-${name}" >/dev/null 2>&1 || true
-  ${COMPOSE} run -d --name "cluster-callee-${name}" flow-callee \
-    --host "${callee_node}" --transport "${transport}" --user bob --password bob-secret >/dev/null 2>&1
+  service_start "cluster-${name}-callee" python3 test/e2e/flow_callee.py \
+    --host "${callee_node}" --bind "${CALLEE}" --transport "${transport}" --user bob --password bob-secret
 
   # Wait for the binding to be visible from the caller's node.
   attempt=0
-  until api "http://${caller_node}:8080/api/v1/registrations" 2>/dev/null | grep -q "\"flow_id\":\"${transport}://172.31.0.22"; do
+  until api "http://${caller_node}:8080/api/v1/registrations" 2>/dev/null | grep -q "\"flow_id\":\"${transport}://${CALLEE}"; do
     attempt=$((attempt + 1))
     if [ "${attempt}" -ge 15 ]; then
       failed=$((failed + 1))
       failures="${failures} ${name}"
       echo "    failed - the callee never registered over ${transport}"
-      docker logs "cluster-callee-${name}" >"${RESULTS}/cluster-${name}-callee.log" 2>&1 || true
-      docker rm -f "cluster-callee-${name}" >/dev/null 2>&1 || true
+      node_stop "cluster-${name}-callee"
       return 0
     fi
     sleep 1
@@ -279,7 +277,7 @@ run_flow() {
 
   caller_ok=0
   register_caller alice.csv alice "${uac_port}" "${caller_node}" "${RESULTS}/cluster-${name}-uac-register.log" || caller_ok=1
-  ${COMPOSE} run --rm sipp-uac \
+  sipp "${UAC}" \
     -sf /e2e/scenarios/invite_bye.xml -inf /e2e/alice.csv -au alice -ap alice-secret \
     -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
     -m 1 -r 1 -timeout 30s -timeout_error \
@@ -288,9 +286,8 @@ run_flow() {
 
   # The callee exits on BYE, or after thirty idle seconds, with a status saying whether
   # it saw the whole call.
-  callee_status=$(docker wait "cluster-callee-${name}" 2>/dev/null || echo 1)
-  docker logs "cluster-callee-${name}" >"${RESULTS}/cluster-${name}-callee.log" 2>&1 || true
-  docker rm -f "cluster-callee-${name}" >/dev/null 2>&1 || true
+  callee_status=0
+  service_wait "cluster-${name}-callee" || callee_status=1
 
   if [ "${caller_ok}" -eq 0 ] && [ "${callee_status}" = "0" ]; then
     passed=$((passed + 1))
@@ -385,20 +382,18 @@ case "across-blf" in
     allocate_port
     watch_port="${next_port}"
 
-    docker rm -f cluster-blf-watch >/dev/null 2>&1 || true
-    ${COMPOSE} run -d --name cluster-blf-watch sipp-watcher \
+    sipp_start cluster-blf-watch "${WATCHER}" \
       -sf /e2e/scenarios/blf_watch.xml -inf /e2e/carol-watches-bob.csv -au carol -ap carol-secret \
       -p "${watch_port}" -cid_str "across-blf-watch-%u-%p@%s" \
       -m 1 -r 1 -timeout 60s -timeout_error \
       -trace_err -error_file "/results/cluster-across-blf-watch.err" \
-      -nostdin "${NODE_B}:5060" >/dev/null 2>&1
+      -nostdin "${NODE_B}:5060"
     sleep 2
 
     run_pair across-blf-call "${NODE_B}" uas.xml "${NODE_A}" invite_bye.xml 30s
 
-    watch_status=$(docker wait cluster-blf-watch 2>/dev/null || echo 1)
-    docker logs cluster-blf-watch >"${RESULTS}/cluster-across-blf-watch.log" 2>&1 || true
-    docker rm -f cluster-blf-watch >/dev/null 2>&1 || true
+    watch_status=0
+    sipp_wait cluster-blf-watch "${RESULTS}/cluster-across-blf-watch.log" || watch_status=1
 
     echo "  across-blf (Carol's key on node B, the call through node A)"
     if [ "${watch_status}" = "0" ]; then
@@ -427,7 +422,7 @@ case "failover" in
     allocate_port
     uac_port="${next_port}"
 
-    ${COMPOSE} run --rm sipp-uas \
+    sipp "${UAS}" \
       -sf /e2e/scenarios/register.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
       -p "${bob_port}" -cid_str "failover-reg-a-%u-%p@%s" \
       -m 1 -r 1 -timeout 20s -timeout_error \
@@ -439,44 +434,45 @@ case "failover" in
     allocate_port
     orphan_port="${next_port}"
 
-    ${COMPOSE} run --rm sipp-uas \
+    sipp "${UAS}" \
       -sf /e2e/scenarios/register.xml -inf /e2e/carol.csv -au carol -ap carol-secret \
       -p "${carol_port}" -cid_str "failover-orphan-reg-%u-%p@%s" \
       -m 1 -r 1 -timeout 20s -timeout_error \
       -nostdin "${NODE_B}:5060" >"${RESULTS}/cluster-failover-orphan-register.log" 2>&1
-    ${COMPOSE} run -d --name cluster-uas-orphan sipp-uas \
+    sipp_start cluster-uas-orphan "${UAS}" \
       -sf /e2e/scenarios/uas_silent.xml -inf /e2e/carol.csv -au carol -ap carol-secret \
-      -p "${carol_port}" -m 1 -r 1 -timeout 60s -nostdin "${NODE_B}:5060" >/dev/null 2>&1
+      -p "${carol_port}" -m 1 -r 1 -timeout 60s -nostdin "${NODE_B}:5060"
     register_caller alice-to-carol.csv alice "${orphan_port}" "${NODE_A}" "${RESULTS}/cluster-failover-orphan-uac-register.log" || true
-    ${COMPOSE} run -d --name cluster-uac-orphan sipp-uac \
+    sipp_start cluster-uac-orphan "${UAC}" \
       -sf /e2e/scenarios/invite_timeout.xml -inf /e2e/alice-to-carol.csv -au alice -ap alice-secret \
       -p "${orphan_port}" -cid_str "failover-orphan-%u-%p@%s" \
-      -m 1 -r 1 -timeout 60s -nostdin "${NODE_A}:5060" >/dev/null 2>&1
+      -m 1 -r 1 -timeout 60s -nostdin "${NODE_A}:5060"
     sleep 3
 
-    docker kill athenasip-cluster-node-a >/dev/null 2>&1
+    node_stop cluster-node-a KILL
     killed_at=$(date +%s)
 
     # Their record stays open; the addresses they hold are the next sipp runs'.
-    docker rm -f cluster-uas-orphan cluster-uac-orphan >/dev/null 2>&1 || true
+    sipp_stop cluster-uas-orphan "${RESULTS}/cluster-failover-orphan-uas.log"
+    sipp_stop cluster-uac-orphan "${RESULTS}/cluster-failover-orphan-uac.log"
 
-    ${COMPOSE} run --rm sipp-uas \
+    sipp "${UAS}" \
       -sf /e2e/scenarios/register.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
       -p "${bob_port}" -cid_str "failover-reg-b-%u-%p@%s" \
       -m 1 -r 1 -timeout 20s -timeout_error \
       -nostdin "${NODE_B}:5060" >"${RESULTS}/cluster-failover-register-b.log" 2>&1
     registered=$?
 
-    ${COMPOSE} run -d --name cluster-uas-failover sipp-uas \
+    sipp_start cluster-uas-failover "${UAS}" \
       -sf /e2e/scenarios/uas.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
       -p "${bob_port}" -cid_str "failover-uas-%u-%p@%s" \
       -m 1 -r 1 -timeout 30s -timeout_error \
       -trace_err -error_file "/results/cluster-failover-uas.err" \
-      -nostdin "${NODE_B}:5060" >/dev/null 2>&1
+      -nostdin "${NODE_B}:5060"
     sleep 2
 
     register_caller alice.csv alice "${uac_port}" "${NODE_B}" "${RESULTS}/cluster-failover-uac-register.log" || true
-    ${COMPOSE} run --rm sipp-uac \
+    sipp "${UAC}" \
       -sf /e2e/scenarios/invite_bye.xml -inf /e2e/alice.csv -au alice -ap alice-secret \
       -p "${uac_port}" -cid_str "failover-%u-%p@%s" \
       -m 1 -r 1 -timeout 30s -timeout_error \
@@ -485,8 +481,7 @@ case "failover" in
     called=$?
     elapsed=$(($(date +%s) - killed_at))
 
-    docker logs cluster-uas-failover >"${RESULTS}/cluster-failover-uas.log" 2>&1 || true
-    docker rm -f cluster-uas-failover >/dev/null 2>&1 || true
+    sipp_stop cluster-uas-failover "${RESULTS}/cluster-failover-uas.log"
 
     echo "    node A killed; Bob registered through node B and was called ${elapsed}s later"
 

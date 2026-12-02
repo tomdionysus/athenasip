@@ -6,9 +6,10 @@
 # Licensed under the GNU GPLv3 – see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
 # The trunk harness. One node on the standard trunk script (athenasip.trunks), sipp as a
-# carrier at 172.31.0.20 and the subscribers at 172.31.0.21. The node registers to the
+# carrier at ${E2E_NET}20 and the subscribers at ${E2E_NET}21. The node registers to the
 # carrier and answers its challenge, calls out through it with the trunk's caller ID, tries
-# a second trunk when the first fails, and is called in through it.
+# a second trunk when the first fails, and is called in through it. The node and sipp run
+# as in run.sh (host.sh).
 #
 #   test/e2e/trunk.sh            every scenario
 #   test/e2e/trunk.sh failover   only those whose name contains "failover"
@@ -17,21 +18,26 @@ set -eu
 
 cd "$(dirname "$0")/../.."
 
+RESULTS="test/e2e/results"
+. test/e2e/host.sh
+. test/e2e/register_caller.sh
 . test/e2e/lua.sh
 lua_begin
 lua_node athenasip test/e2e/config
 mkdir -p "${LUA_DIR}/athenasip/scripts"
 printf 'authorize, route, on_failure, register = require("athenasip.trunks").hooks()\n' >"${LUA_DIR}/athenasip/scripts/main.lua"
-printf '  lua:\n    path: [/root/.athenasip/scripts]\n' >>"${LUA_DIR}/athenasip/config.yaml"
+printf '  lua:\n    path: [%s]\n' "$(pwd)/${LUA_DIR}/athenasip/scripts" >>"${LUA_DIR}/athenasip/config.yaml"
 
-COMPOSE="docker compose -f docker-compose.test.yml -f ${LUA_DIR}/compose.yml"
-NODE="172.31.0.10"
+NODE="$(e2e_address 10)"
+CARRIER="$(e2e_address 20)"
+UAC="$(e2e_address 21)"
 API="http://${NODE}:8080/api/v1"
+# The administrator the node creates as it starts.
+ADMIN_USER="e2e-admin"
+ADMIN_PASSWORD="e2e-admin-password"
 ADMIN_TOKEN=""
 FILTER="${1:-}"
 
-RESULTS="test/e2e/results"
-. test/e2e/register_caller.sh
 mkdir -p "${RESULTS}"
 rm -f "${RESULTS}"/trunk-*.log "${RESULTS}"/trunk-*.err 2>/dev/null || true
 
@@ -39,15 +45,9 @@ passed=0
 failed=0
 failures=""
 
-cleanup() {
-  docker logs athenasip-e2e >"${RESULTS}/trunk-node.log" 2>&1 || true
-  for name in e2e-carrier e2e-callee; do docker rm -f "${name}" >/dev/null 2>&1 || true; done
-  ${COMPOSE} --profile e2e down --remove-orphans >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
+trap e2e_end EXIT
 
-curl_in() { ${COMPOSE} run --rm --no-deps --entrypoint curl sipp-uac -fsS "$@"; }
-api() { curl_in -H "Authorization: Bearer ${ADMIN_TOKEN}" -H "Content-Type: application/json" "$@"; }
+api() { curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" -H "Content-Type: application/json" "$@"; }
 
 pass() {
   passed=$((passed + 1))
@@ -66,53 +66,48 @@ wanted() {
   esac
 }
 
-# sipp on one side, detached, so the other side can run against it.
-#   start_side <container name> <service> <scenario> <port> [sipp arguments...]
+# sipp on one side, in the background, so the other side can run against it.
+#   start_side <name> <address> <scenario> <port> [sipp arguments...]
 start_side() {
-  container="$1"
-  service="$2"
+  side="$1"
+  side_address="$2"
   scenario="$3"
   port="$4"
   shift 4
-  docker rm -f "${container}" >/dev/null 2>&1 || true
-  ${COMPOSE} run -d --name "${container}" "${service}" \
+  sipp_start "${side}" "${side_address}" \
     -sf "/e2e/scenarios/${scenario}" -p "${port}" -m 1 -r 1 -timeout 60s -timeout_error \
-    -cid_str "${container}-%u-%p@%s" -trace_err -error_file "/results/${container}-${scenario%.xml}.err" "$@" -nostdin "${NODE}:5060" >/dev/null 2>&1
+    -cid_str "${side}-%u-%p@%s" -trace_err -error_file "/results/${side}-${scenario%.xml}.err" "$@" -nostdin "${NODE}:5060"
   sleep 2
 }
 
-# Whether a detached side finished its scenario, with its log kept.
+# Whether a side in the background finished its scenario, with its log kept.
 side_passed() {
-  status=$(docker wait "$1" 2>/dev/null || echo 1)
-  docker logs "$1" >"${RESULTS}/trunk-$2.log" 2>&1 || true
-  docker rm -f "$1" >/dev/null 2>&1 || true
-  [ "${status}" = "0" ]
+  sipp_wait "$1" "${RESULTS}/trunk-$2.log"
 }
 
-# A subscriber's call from 172.31.0.21.
+# A subscriber's call from ${UAC}.
 caller() {
   register_caller "$2" "$3" "$4" "${NODE}" "${RESULTS}/trunk-$5-register.log" || return 1
-  ${COMPOSE} run --rm sipp-uac \
+  sipp "${UAC}" \
     -sf "/e2e/scenarios/$1" -inf "/e2e/$2" -au "$3" -ap "$3-secret" \
     -p "$4" -cid_str "trunk-$5-%u-%p@%s" -m 1 -r 1 -timeout 30s -timeout_error \
     -trace_err -error_file "/results/trunk-$5.err" -nostdin "${NODE}:5060" >"${RESULTS}/trunk-$5.log" 2>&1
 }
 
-echo "Building and starting the node, policy: lua, athenasip.trunks..."
-${COMPOSE} up -d --build athenasip
+e2e_begin
 
-attempt=0
-until curl_in "${API}/health" >/dev/null 2>&1; do
-  attempt=$((attempt + 1))
-  if [ "${attempt}" -ge 60 ]; then
-    echo "The node never became healthy."
-    ${COMPOSE} logs athenasip
-    exit 1
-  fi
-  sleep 1
-done
+echo "Starting the node, policy: lua, athenasip.trunks..."
+echo "Node: ${ATHENASIP_BIN}"
+# On memory://, --add-user creates the administrator and carries on serving. The
+# password goes in on standard input.
+mkdir -p "${E2E_WORK}/trunk-node"
+printf '%s\n' "${ADMIN_PASSWORD}" >"${E2E_WORK}/trunk-node/stdin"
+node_start trunk-node "${NODE}" "${LUA_DIR}/athenasip" --add-user "${ADMIN_USER}" \
+  --role manage-realms --role manage-realm-subscribers --role view-cluster-status --role manage-cluster --role manage-trunks
+node_healthy "${API}/health" trunk-node || exit 1
 
-ADMIN_TOKEN=$(curl_in -H "Content-Type: application/json" -d '{"username":"e2e-admin","password":"e2e-admin-password"}' "${API}/auth/login" |
+ADMIN_TOKEN=$(curl -fsS -H "Content-Type: application/json" \
+  -d "{\"username\":\"${ADMIN_USER}\",\"password\":\"${ADMIN_PASSWORD}\"}" "${API}/auth/login" |
   sed -n 's/.*"token":"\([0-9a-f]*\)".*/\1/p')
 [ -n "${ADMIN_TOKEN}" ] || { echo "Could not sign in."; exit 1; }
 
@@ -127,14 +122,14 @@ echo "Running scenarios..."
 # other scenarios need the trunks, and a registration the carrier never granted would be retried into them.
 echo "  trunk-register"
 if true; then
-  start_side e2e-carrier sipp-uas carrier_register.xml 5060
+  start_side e2e-carrier "${CARRIER}" carrier_register.xml 5060
   api -X POST "${API}/trunks" -d '{
-    "name": "acme", "uri": "sip:172.31.0.20:5060", "username": "4420", "password": "carrier-secret",
-    "register": {"enabled": true, "expires": 3600}, "inbound_addresses": ["172.31.0.20/32"],
+    "name": "acme", "uri": "sip:'"${CARRIER}"':5060", "username": "4420", "password": "carrier-secret",
+    "register": {"enabled": true, "expires": 3600}, "inbound_addresses": ["'"${CARRIER}"'/32"],
     "attributes": {"prefixes": ["+44"], "country": "44", "priority": 10, "caller_id": "+442071234567",
                    "numbers": {"+442071234567": "sip:bob@example.com"}}}' >/dev/null
   api -X POST "${API}/trunks" -d '{
-    "name": "backup", "uri": "sip:172.31.0.20:5060",
+    "name": "backup", "uri": "sip:'"${CARRIER}"':5060",
     "attributes": {"prefixes": ["+44"], "country": "44", "priority": 20, "dial_format": "digits"}}' >/dev/null
 
   if side_passed e2e-carrier register; then
@@ -152,14 +147,14 @@ fi
 
 # Out: Alice dials a national number; it leaves by acme, which challenges.
 if wanted trunk-out; then
-  start_side e2e-carrier sipp-uas carrier_call.xml 5060
+  start_side e2e-carrier "${CARRIER}" carrier_call.xml 5060
   if caller invite_bye.xml alice-to-number.csv alice 5102 out; then out_ok=yes; else out_ok=no; fi
   if side_passed e2e-carrier out-carrier && [ "${out_ok}" = yes ]; then pass; else fail trunk-out "see ${RESULTS}/trunk-out.log and trunk-out-carrier.log"; fi
 fi
 
 # Failover: acme answers 503, backup carries the call.
 if wanted trunk-failover; then
-  start_side e2e-carrier sipp-uas carrier_failover.xml 5060
+  start_side e2e-carrier "${CARRIER}" carrier_failover.xml 5060
   if caller invite_bye.xml alice-to-number.csv alice 5104 failover; then failover_ok=yes; else failover_ok=no; fi
   if side_passed e2e-carrier failover-carrier && [ "${failover_ok}" = yes ]; then
     pass
@@ -170,14 +165,13 @@ fi
 
 # In: the carrier calls the number that names Bob.
 if wanted trunk-in; then
-  ${COMPOSE} run --rm sipp-uac -sf /e2e/scenarios/register.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
+  sipp "${UAC}" -sf /e2e/scenarios/register.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
     -p 5106 -m 1 -r 1 -timeout 20s -timeout_error -nostdin "${NODE}:5060" >"${RESULTS}/trunk-in-register.log" 2>&1 || true
-  docker rm -f e2e-callee >/dev/null 2>&1 || true
-  ${COMPOSE} run -d --name e2e-callee sipp-uac -sf /e2e/scenarios/uas.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
-    -p 5106 -m 1 -r 1 -timeout 30s -timeout_error -nostdin "${NODE}:5060" >/dev/null 2>&1
+  sipp_start e2e-callee "${UAC}" -sf /e2e/scenarios/uas.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
+    -p 5106 -m 1 -r 1 -timeout 30s -timeout_error -nostdin "${NODE}:5060"
   sleep 2
 
-  if ${COMPOSE} run --rm sipp-uas -sf /e2e/scenarios/carrier_inbound.xml -p 5060 -m 1 -r 1 -timeout 30s -timeout_error \
+  if sipp "${CARRIER}" -sf /e2e/scenarios/carrier_inbound.xml -p 5060 -m 1 -r 1 -timeout 30s -timeout_error \
       -trace_err -error_file /results/trunk-in.err -nostdin "${NODE}:5060" >"${RESULTS}/trunk-in.log" 2>&1 && side_passed e2e-callee in-callee; then
     pass
   else

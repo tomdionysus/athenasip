@@ -91,7 +91,7 @@
 
   <recv response="200" rtd="true" rrs="true">
     <action>
-      <ereg regexp="c=IN IP4 172\.31\.0\.(10|30|31)" search_in="body" check_it="true" assign_to="answer_anchored"/>
+      <ereg regexp="c=IN IP4 [0-9]+\.[0-9]+\.[0-9]+\.(10|30|31)[^0-9]" search_in="body" check_it="true" assign_to="answer_anchored"/>
     </action>
   </recv>
 
@@ -146,7 +146,7 @@
   <recv response="200">
     <action>
       <ereg regexp="a=recvonly" search_in="body" check_it="true" assign_to="held"/>
-      <ereg regexp="c=IN IP4 172\.31\.0\.(10|30|31)" search_in="body" check_it="true" assign_to="hold_anchored"/>
+      <ereg regexp="c=IN IP4 [0-9]+\.[0-9]+\.[0-9]+\.(10|30|31)[^0-9]" search_in="body" check_it="true" assign_to="hold_anchored"/>
     </action>
   </recv>
 
@@ -201,7 +201,7 @@
   <recv response="200">
     <action>
       <ereg regexp="a=sendrecv" search_in="body" check_it="true" assign_to="resumed"/>
-      <ereg regexp="c=IN IP4 172\.31\.0\.(10|30|31)" search_in="body" check_it="true" assign_to="resume_anchored"/>
+      <ereg regexp="c=IN IP4 [0-9]+\.[0-9]+\.[0-9]+\.(10|30|31)[^0-9]" search_in="body" check_it="true" assign_to="resume_anchored"/>
     </action>
   </recv>
 

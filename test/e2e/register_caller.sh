@@ -10,6 +10,8 @@
 #
 #   register_caller <csv> <user> <port> <node> <log>
 #
+# From ${UAC}, the caller's address (host.sh).
+#
 # The caller's bindings are cleared first (Contact: *, RFC 3261 10.2.2), as the callee's are: each call registers
 # from a new port, which adds a binding (10.3 step 7), and an address of record holds ten at most. The clearing
 # goes from the port after the caller's (the harnesses allocate ports two apart): sipp numbers its branches afresh
@@ -17,12 +19,12 @@
 # retransmission.
 
 register_caller() {
-  ${COMPOSE} run --rm sipp-uac \
+  sipp "${UAC}" \
     -sf /e2e/scenarios/deregister.xml -inf "/e2e/$1" -au "$2" -ap "$2-secret" \
     -p "$(($3 + 1))" -cid_str "caller-dereg-$3-%u-%p@%s" \
     -m 1 -r 1 -timeout 20s -timeout_error \
     -nostdin "$4:5060" >"$5.deregister" 2>&1 || true
-  ${COMPOSE} run --rm sipp-uac \
+  sipp "${UAC}" \
     -sf /e2e/scenarios/register.xml -inf "/e2e/$1" -au "$2" -ap "$2-secret" \
     -p "$3" -cid_str "caller-reg-$3-%u-%p@%s" \
     -m 1 -r 1 -timeout 20s -timeout_error \

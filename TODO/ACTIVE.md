@@ -25,6 +25,21 @@ maintainer for a `/clear`.
   `build/single-node-prebuilt.sh` (Compose from `/root/athenasip-compose` via `DOCKER_CONFIG`,
   the node image from a release binary, a writable certificates directory under userns-remap).
   No test is run more than ten times (the maintainer, 2026-12-01).
+- Done, `feature/harness-native` merged to `develop` 2026-12-02 (local, not pushed; COMPLETED.md,
+  2026-12-02): the harnesses off Compose. `tools/ci.sh e2e` runs `run.sh` and `cluster.sh`, each
+  also `--lua`, and `trunk.sh` with nodes, Redis, the broker and sipp as processes in the trixie
+  container, after `tools/ci.sh release`: 16, 16, 4, 19 and 19, all passing, on neptune.
+  The Compose files are gone. Hosted CI does not run `e2e` yet (the maintainer, 2026-12-02). Next:
+  `run.sh --rtpengine` with rtpengine as a process (the `rtpengine-daemon` package, userspace),
+  so nothing in the harnesses needs Docker.
+- Found 2026-12-02: in the media scenario a failed `check_it` regexp did not fail the call (sipp
+  counted it successful, with the failure in `.err`), where the same check failed
+  `delayed-offer` and `hold-resume`. Until that is understood, a harness pass also reads its
+  `.err` files for "Failed regexp" (none in the run above).
+- `dannan::config` waits for Dannan 0.13.0 (in its gate now): its `Setting::Kind::node` and
+  `Settings::document()` (Dannan `ffa2c95`) carry the plugin sections and `http.api.ice_servers`
+  that 0.12.3's reader cannot, and the repin to 0.13.0 comes anyway with the DNS client (B2).
+  The setting list can be generated from `src/config_schema.cpp`.
 - Then: the stack's `dannan::config` naming (part B), node-c's in-process drivers, and the items
   below. Owed: nothing to AthenaPhone (its retest passed); the maintainer's design question on a
   node allowing its own WebSocket origin by default (Found setting up node-b).
@@ -597,7 +612,11 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
       maintainer, 2026-11-20: "They should use the cluster as the other projects do"). Docker is
       there for a single container (rtpengine, a broker). A node dropping is normal there. Then
       everything changed since `0.12.0` gets its sipp run: the CANCEL scenarios' 487 CSeq, the
-      trunk harness against `trunks/changed` and the OPTIONS answer.
+      trunk harness against `trunks/changed` and the OPTIONS answer. Those three have had it
+      (2026-12-02, still under Compose, `COMPLETED.md`): `cancel-ringing` and `across-cancel-ringing`,
+      `trunk.sh` 4 of 4, and the OPTIONS exchange `register_retransmit.xml` now makes. Left: the
+      harnesses off Compose, done 2026-12-02 on `feature/harness-native` as `tools/ci.sh e2e`
+      (COMPLETED.md); `--rtpengine` still takes rtpengine from its image.
 - [ ] **Sanitizer runs build what they link with the same sanitizer** (the maintainer, 2026-11-20):
       Dannan is (`tools/ci.sh` builds it at the tag with `DANNAN_SANITIZE` for `asan` and `tsan`,
       and checks the library is instrumented), and Boost.JSON now comes from it. Boost.Thread is

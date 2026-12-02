@@ -4,7 +4,7 @@
 <!--
   The callee's half of the delayed offer. The INVITE has no body, so this end offers in its
   200 (RFC 3264 section 5), and the answer in the ACK must name the relay, not the caller
-  at 172.31.0.21. run.sh registers it first; see uas.xml.
+  at .21 on the harness network. run.sh registers it first; see uas.xml.
 -->
 <scenario name="Callee: offer in the 200, answer in the ACK">
 
@@ -60,7 +60,7 @@
 
   <recv request="ACK" rtd="true" crlf="true">
     <action>
-      <ereg regexp="c=IN IP4 172\.31\.0\.(10|30|31)" search_in="body" check_it="true" assign_to="answer_anchored"/>
+      <ereg regexp="c=IN IP4 [0-9]+\.[0-9]+\.[0-9]+\.(10|30|31)[^0-9]" search_in="body" check_it="true" assign_to="answer_anchored"/>
     </action>
   </recv>
 

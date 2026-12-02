@@ -5,7 +5,7 @@
 # Licensed under the GNU GPLv3 – see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
 # sipp from Debian's package, plus curl, which the harness uses to provision over the
-# admin API.
+# admin API. sipp-entry.sh gives each run the -auth_uri its scenario's challenges need.
 
 FROM debian:trixie-slim
 
@@ -15,6 +15,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         sip-tester \
     && rm -rf /var/lib/apt/lists/*
 
+COPY sipp-entry.sh /usr/local/bin/sipp-entry
+
 WORKDIR /e2e
 
-ENTRYPOINT ["sipp"]
+ENTRYPOINT ["/usr/local/bin/sipp-entry"]

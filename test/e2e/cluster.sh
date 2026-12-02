@@ -43,6 +43,7 @@ ADMIN_TOKEN=""
 FILTER="${1:-}"
 
 RESULTS="test/e2e/results"
+. test/e2e/register_caller.sh
 CERTIFICATES="test/e2e/generated-cluster"
 mkdir -p "${RESULTS}"
 rm -f "${RESULTS}"/cluster-*.log "${RESULTS}"/cluster-*.err 2>/dev/null || true
@@ -198,6 +199,13 @@ run_pair() {
     return 0
   }
 
+  register_caller "${uac_csv}" alice "${uac_port}" "${uac_node}" "${RESULTS}/cluster-${name}-uac-register.log" || {
+    failed=$((failed + 1))
+    failures="${failures} ${name}"
+    echo "    failed to register the caller - see ${RESULTS}/cluster-${name}-uac-register.log"
+    return 0
+  }
+
   ${COMPOSE} run -d --name "cluster-uas-${name}" sipp-uas \
     -sf "/e2e/scenarios/${uas_scenario}" -inf "/e2e/${uas_csv}" -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${uas_port}" -cid_str "${name}-uas-%u-%p@%s" \
@@ -270,6 +278,7 @@ run_flow() {
   done
 
   caller_ok=0
+  register_caller alice.csv alice "${uac_port}" "${caller_node}" "${RESULTS}/cluster-${name}-uac-register.log" || caller_ok=1
   ${COMPOSE} run --rm sipp-uac \
     -sf /e2e/scenarios/invite_bye.xml -inf /e2e/alice.csv -au alice -ap alice-secret \
     -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
@@ -438,6 +447,7 @@ case "failover" in
     ${COMPOSE} run -d --name cluster-uas-orphan sipp-uas \
       -sf /e2e/scenarios/uas_silent.xml -inf /e2e/carol.csv -au carol -ap carol-secret \
       -p "${carol_port}" -m 1 -r 1 -timeout 60s -nostdin "${NODE_B}:5060" >/dev/null 2>&1
+    register_caller alice-to-carol.csv alice "${orphan_port}" "${NODE_A}" "${RESULTS}/cluster-failover-orphan-uac-register.log" || true
     ${COMPOSE} run -d --name cluster-uac-orphan sipp-uac \
       -sf /e2e/scenarios/invite_timeout.xml -inf /e2e/alice-to-carol.csv -au alice -ap alice-secret \
       -p "${orphan_port}" -cid_str "failover-orphan-%u-%p@%s" \
@@ -465,6 +475,7 @@ case "failover" in
       -nostdin "${NODE_B}:5060" >/dev/null 2>&1
     sleep 2
 
+    register_caller alice.csv alice "${uac_port}" "${NODE_B}" "${RESULTS}/cluster-failover-uac-register.log" || true
     ${COMPOSE} run --rm sipp-uac \
       -sf /e2e/scenarios/invite_bye.xml -inf /e2e/alice.csv -au alice -ap alice-secret \
       -p "${uac_port}" -cid_str "failover-%u-%p@%s" \

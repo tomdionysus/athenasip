@@ -52,6 +52,7 @@ ADMIN_TOKEN=""
 FILTER="${1:-}"
 
 RESULTS="test/e2e/results"
+. test/e2e/register_caller.sh
 mkdir -p "${RESULTS}"
 rm -f "${RESULTS}"/*.log "${RESULTS}"/*.err 2>/dev/null || true
 
@@ -207,6 +208,13 @@ run_pair() {
       failed=$((failed + 1))
       failures="${failures} ${name}"
       echo "    failed to register the callee - see ${RESULTS}/${name}-uas-register.log"
+      return 0
+    }
+
+  register_caller "${uac_csv}" "${uac_user}" "${uac_port}" "${NODE}" "${RESULTS}/${name}-uac-register.log" || {
+      failed=$((failed + 1))
+      failures="${failures} ${name}"
+      echo "    failed to register the caller - see ${RESULTS}/${name}-uac-register.log"
       return 0
     }
 

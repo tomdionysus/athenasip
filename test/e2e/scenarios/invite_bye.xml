@@ -3,49 +3,14 @@
 
 <!--
   RFC 3261 sections 13 and 16: a whole call through the proxy. INVITE, 180, 200, ACK and
-  BYE. The caller registers first and answers the proxy's 407 (22.3). The BYE returns
+  BYE. The caller, registered beforehand, answers the proxy's 407 (22.3). The BYE returns
   through the node by the Record-Route it wrote into the dialog (16.6 step 4).
 -->
 <scenario name="Caller: INVITE, 180, 200, ACK, BYE">
 
-  <send retrans="500">
-    <![CDATA[
-
-      REGISTER sip:[field0] SIP/2.0
-      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
-      From: <sip:[field1]@[field0]>;tag=uac-[call_number]
-      To: <sip:[field1]@[field0]>
-      Call-ID: [call_id]
-      CSeq: 1 REGISTER
-      Contact: <sip:[field1]@[local_ip]:[local_port];transport=[transport]>
-      Max-Forwards: 70
-      Expires: 3600
-      Content-Length: 0
-
-    ]]>
-  </send>
-
-  <recv response="401" auth="true"/>
-
-  <send retrans="500">
-    <![CDATA[
-
-      REGISTER sip:[field0] SIP/2.0
-      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
-      From: <sip:[field1]@[field0]>;tag=uac-[call_number]
-      To: <sip:[field1]@[field0]>
-      Call-ID: [call_id]
-      CSeq: 2 REGISTER
-      Contact: <sip:[field1]@[local_ip]:[local_port];transport=[transport]>
-      [authentication]
-      Max-Forwards: 70
-      Expires: 3600
-      Content-Length: 0
-
-    ]]>
-  </send>
-
-  <recv response="200"/>
+  <!-- The harness registers the caller first, in a sipp run of its own: sipp answers every
+       challenge in a run with the one -auth_uri it is given, and a REGISTER's Request-URI is
+       not an INVITE's (RFC 3261 22.4). -->
 
   <send retrans="500">
     <![CDATA[

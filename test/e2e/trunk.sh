@@ -31,6 +31,7 @@ ADMIN_TOKEN=""
 FILTER="${1:-}"
 
 RESULTS="test/e2e/results"
+. test/e2e/register_caller.sh
 mkdir -p "${RESULTS}"
 rm -f "${RESULTS}"/trunk-*.log "${RESULTS}"/trunk-*.err 2>/dev/null || true
 
@@ -90,6 +91,7 @@ side_passed() {
 
 # A subscriber's call from 172.31.0.21.
 caller() {
+  register_caller "$2" "$3" "$4" "${NODE}" "${RESULTS}/trunk-$5-register.log" || return 1
   ${COMPOSE} run --rm sipp-uac \
     -sf "/e2e/scenarios/$1" -inf "/e2e/$2" -au "$3" -ap "$3-secret" \
     -p "$4" -cid_str "trunk-$5-%u-%p@%s" -m 1 -r 1 -timeout 30s -timeout_error \

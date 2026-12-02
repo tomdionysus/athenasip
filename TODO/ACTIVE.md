@@ -25,6 +25,24 @@ maintainer for a `/clear`.
   `build/single-node-prebuilt.sh` (Compose from `/root/athenasip-compose` via `DOCKER_CONFIG`,
   the node image from a release binary, a writable certificates directory under userns-remap).
   No test is run more than ten times (the maintainer, 2026-12-01).
+- In progress on `feature/harness-native` (off `develop`, committed, not merged): the harnesses
+  off Compose (item "The sipp, cluster and trunk harnesses on the build cluster", below).
+  `test/e2e/host.sh` is the helper (nodes as processes on 127.31.0.x, sipp from its image by
+  `docker run --network host --userns host`); `run.sh`, `lua.sh` and `register_caller.sh` are on
+  it; `trunk.sh` and `cluster.sh` are not yet, and are broken on the branch until they are
+  (`register_caller` now wants `${UAC}` and host.sh's `sipp`). First try on neptune: the build
+  machines lack the node's runtime libraries (`liblua5.4` not found), because builds there run in
+  a trixie container. Next, as proposed: a `tools/ci.sh e2e` step running the harness inside that
+  container with `sip-tester`, Redis, mosquitto and rtpengine installed in it, sipp run natively
+  when `sipp` is on the path (host.sh's image path kept for elsewhere), the container mounting
+  `test/e2e` at `/e2e` and the results at `/results` so the scenario paths hold. Then
+  `trunk.sh`, `cluster.sh` (nodes 127.31.0.10 and .11), the docs (`docs/testing.md`,
+  `test/e2e/README.md`) and dropping `docker-compose.test.yml`, `.cluster.yml` and
+  `.rtpengine.yml`.
+- `dannan::config` waits for Dannan 0.13.0 (in its gate now): its `Setting::Kind::node` and
+  `Settings::document()` (Dannan `ffa2c95`) carry the plugin sections and `http.api.ice_servers`
+  that 0.12.3's reader cannot, and the repin to 0.13.0 comes anyway with the DNS client (B2).
+  The setting list can be generated from `src/config_schema.cpp`.
 - Then: the stack's `dannan::config` naming (part B), node-c's in-process drivers, and the items
   below. Owed: nothing to AthenaPhone (its retest passed); the maintainer's design question on a
   node allowing its own WebSocket origin by default (Found setting up node-b).
@@ -597,7 +615,12 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
       maintainer, 2026-11-20: "They should use the cluster as the other projects do"). Docker is
       there for a single container (rtpengine, a broker). A node dropping is normal there. Then
       everything changed since `0.12.0` gets its sipp run: the CANCEL scenarios' 487 CSeq, the
-      trunk harness against `trunks/changed` and the OPTIONS answer.
+      trunk harness against `trunks/changed` and the OPTIONS answer. Those three have had it
+      (2026-12-02, still under Compose, `COMPLETED.md`): `cancel-ringing` and `across-cancel-ringing`,
+      `trunk.sh` 4 of 4, and the OPTIONS exchange `register_retransmit.xml` now makes. Left: the
+      harnesses off Compose. The plan for it: nodes as processes on loopback addresses (127.0.0.10
+      and up), sipp from its image as one `docker run --network host` per scenario, Redis and
+      the broker started as `tools/ci.sh` starts them; nothing installed on the shared machines.
 - [ ] **Sanitizer runs build what they link with the same sanitizer** (the maintainer, 2026-11-20):
       Dannan is (`tools/ci.sh` builds it at the tag with `DANNAN_SANITIZE` for `asan` and `tsan`,
       and checks the library is instrumented), and Boost.JSON now comes from it. Boost.Thread is

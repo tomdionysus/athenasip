@@ -4150,3 +4150,28 @@ Findings 43 and 44.
       (media anchored once, 101 packets through node A and none through B; failover 9s);
       `cluster.sh --lua` 19 of 19; `run.sh` 15 of 16, then `register-retransmit` alone 1 of 1
       after its fix; `run.sh --lua` 16 of 16; `trunk.sh` 4 of 4.
+
+## 2026-12-02: The harnesses off Compose
+
+- [x] **The sipp, cluster and trunk harnesses run as processes, and as `tools/ci.sh e2e`**
+      (`feature/harness-native`). `test/e2e/host.sh` starts each node, and for `cluster.sh` Redis,
+      Mosquitto and `flow_callee.py`, as a process on a loopback address of its own
+      (`E2E_NET`, default `127.31.0.`; the last octet is the role), rendering the configurations
+      from their 172.31.0.x and Compose service names. sipp runs natively when it is on the path
+      (Debian's `sip-tester`, through `sipp-entry.sh` for its `-auth_uri`, `/e2e` and `/results`
+      mapped to the files here), from its image otherwise; `E2E_SIPP` chooses. `tools/ci.sh e2e`
+      runs `run.sh`, `run.sh --lua`, `trunk.sh`, `cluster.sh` and `cluster.sh --lua` against the
+      `release` step's node in the trixie container, logs in `build-ci-e2e/<pass>/`; `deps` adds
+      `curl`, `python3` and `sip-tester`. `docker-compose.test.yml`, `.cluster.yml` and
+      `.rtpengine.yml` are gone; `run.sh --rtpengine` alone still takes rtpengine from its image.
+      Found on the way: `host.sh`'s helpers assigned `name` and `address`, so a background sipp run
+      renamed `run_pair`'s call (its logs, Call-ID and failure line; `hung-up`'s DELETE never found
+      its call); they use `_e2e_` names now. Six scenarios checked the anchoring address as
+      172.31.0.x; they match the last octet now (`.10`, or `.30`/`.31` for rtpengine).
+      `flow_callee.py` takes `--bind` (through `test/interop/smoke.py`'s `connect`) so its flow
+      comes from its own address.
+      Counts on neptune in the trixie container, from this branch: `tools/ci.sh release` 1716,
+      1711 passed, 5 skipped; `tools/ci.sh e2e` `run.sh` 16 of 16, `--lua` 16 of 16, `trunk.sh`
+      4 of 4, `cluster.sh` 19 of 19 (101 packets through node A, none through B), `--lua` 19 of
+      19; no failed regexp in any error file. `--rtpengine` not run (Docker for rtpengine).
+

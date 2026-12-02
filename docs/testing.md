@@ -4,7 +4,7 @@
 |---|---|---|
 | [Unit tests](#unit-tests) | does the code do what the RFC says | a test build |
 | [Sanitizers](#sanitizers) | is it memory- and thread-safe under the same tests | not routine, see below |
-| [sipp harness](#the-sipp-harness) | does a real client on a real socket agree | Docker |
+| [sipp harness](#the-sipp-harness) | does a real client on a real socket agree | a build machine (`tools/ci.sh e2e`) |
 | [Interop fixture](#the-interop-fixture) | does a particular SIP client work, on every transport | Docker |
 | [Browser call](#the-browser-call) | does a browser agree, with media through rtpengine | Docker, `console/` |
 | [Live call](#the-live-call) | did a person hear it | a device |
@@ -36,11 +36,8 @@ tools/ci.sh asan        # with UBSan and LeakSanitizer
 tools/ci.sh tsan
 tools/ci.sh fuzz
 
-test/e2e/run.sh
+tools/ci.sh e2e         # run.sh and cluster.sh, each also --lua, and trunk.sh
 test/e2e/run.sh --rtpengine
-test/e2e/run.sh --lua
-test/e2e/cluster.sh --lua
-test/e2e/trunk.sh
 test/suite/run.sh
 ```
 
@@ -176,7 +173,7 @@ kind with a sample of each on 2026-10-26, and none read was a mistake. Pass `-Ws
 container: `deps` (the packages, and Boost built once into `/opt/athenasip-deps`), `check`
 (the header block on every source), `release` (g++, warnings as errors, the unit suite with a
 Redis and a broker of its own), `clang`, `asan`, `tsan`, `coverage` (lcov over `src/`),
-`fuzz` and `console`. `.github/workflows/ci.yml` runs them on a push to `develop` or `main` and
+`fuzz`, `console` and `e2e` (the sipp harnesses against the `release` step's node). `.github/workflows/ci.yml` runs them on a push to `develop` or `main` and
 on a pull request, with `release` on arm64 as well; a change to prose alone (`TODO/`, `docs/`
 apart from `docs/api/`, any Markdown) builds nothing. `codeql.yml` scans the C++ and the
 console on a push to `main` and once a week. A feature branch is checked on a build machine
@@ -199,7 +196,11 @@ bounds is a finding, and the input that caused it becomes a unit test.
 
 ## The sipp harness
 
-sipp clients against a node in Docker, asserting what the RFCs require.
+sipp clients against a node, asserting what the RFCs require. The node and what it needs
+run as processes on loopback addresses of their own, sipp too where it is installed; on a
+build machine all of it runs as `tools/ci.sh e2e` in the trixie container, after
+`tools/ci.sh release`, with each pass's logs in `build-ci-e2e/`. `--rtpengine` alone still
+needs Docker, for rtpengine's image.
 
 ```bash
 test/e2e/run.sh                      # one node, built-in relay

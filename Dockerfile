@@ -4,7 +4,7 @@
 # Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 # Licensed under the GNU GPLv3 – see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
-# One node, built from this tree. docker-compose.test.yml uses it for the sipp harness.
+# One node, built from this tree, for the quickstart stack (docker-compose.yml, docker/up.sh --build).
 
 FROM debian:trixie-slim AS build
 

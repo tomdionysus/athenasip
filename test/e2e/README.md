@@ -1,6 +1,19 @@
 # AthenaSIP - End-to-end harness
 
-sipp clients on real sockets against a node in Docker, asserting what the RFCs require.
+sipp clients on real sockets against a node, asserting what the RFCs require. The node,
+and for `cluster.sh` its Redis, broker and flow callee, run as processes on loopback
+addresses of their own (`host.sh`); no Compose and no network of their own. On a build
+machine the harnesses run as one step, in the trixie container the builds use:
+
+```
+tools/ci.sh release    # the node
+tools/ci.sh e2e        # run.sh and cluster.sh, each also --lua, and trunk.sh
+```
+
+The step keeps each pass's logs in `build-ci-e2e/<pass>/`. By hand, a harness wants a node
+binary (`build-ci-release/athenasip`, then `build/athenasip`, or `ATHENASIP_BIN`, with
+`ATHENASIP_LIBRARY` for a `libdannan` not installed), `curl`, and for `cluster.sh`
+`redis-server`, `mosquitto` and `python3`.
 
 ```
 test/e2e/run.sh                 # every scenario, one node, built-in relay
@@ -13,29 +26,37 @@ test/e2e/cluster.sh --lua
 test/e2e/trunk.sh               # trunks to sipp as a carrier
 ```
 
-`--lua` mounts each node's configuration again with `policy.url: lua://` and no scripts
+`--lua` writes each node's configuration again with `policy.url: lua://` and no scripts
 of its own, so the node runs the standard scripts, which must decide as `builtin://`
 does: the scenarios are the same, and one that fails only with `--lua` is the scripts
 disagreeing (`lua.sh`).
 
-`--rtpengine` must come before a name filter. It needs only Docker. The first run
-builds the node image, including Boost from source; that layer is cached afterwards.
+sipp runs natively when it is on the path (Debian's `sip-tester`), and otherwise from
+`Dockerfile.sipp`, one container at a time on the host's network; `E2E_SIPP=native` or
+`image` chooses. Either way `sipp-entry.sh` gives each run the `-auth_uri` its scenario's
+challenges need. `--rtpengine` runs rtpengine from its image and so needs Docker; it must
+come before a name filter.
 
-Logs land in `test/e2e/results/`: one per sipp end, plus the node's own (`node.log`,
-`rtpengine.log`, `cluster-*.log`).
+The configurations keep the addresses they were written with, 172.31.0.x, and are
+rendered for the run onto `E2E_NET` (default `127.31.0.`): the last octet is the role, so
+`.10` is always the node (`node_render` in `host.sh`). The scenarios check addresses by
+their last octet only.
+
+Logs land in `test/e2e/results/`: one per sipp end, plus each node's and service's own
+(`athenasip.log`, `trunk-node.log`, `cluster-node-a.log`, `cluster-redis.log`, ...).
 
 ## One node
 
-`docker-compose.test.yml` puts one node and two sipp containers on their own network,
-with fixed addresses so a callee registers at an address the node can route back to.
-`docker-compose.rtpengine.yml` is the overlay that adds rtpengine.
+Each end has an address of its own, so a callee registers at an address the node can
+route back to.
 
 | | Address | |
 |---|---|---|
-| `athenasip` | 172.31.0.10 | the node, `memory://` and `local://` |
-| `sipp-uas` | 172.31.0.20 | the callee |
-| `sipp-uac` | 172.31.0.21 | the caller |
-| `rtpengine` | 172.31.0.30 | with `--rtpengine` only |
+| the node | `E2E_NET`10 | `memory://` and `local://` |
+| the callee | `E2E_NET`20 | |
+| the caller | `E2E_NET`21 | |
+| the BLF watcher | `E2E_NET`22 | |
+| rtpengine | `E2E_NET`30, 31 | with `--rtpengine` only, a pool of two |
 
 The node starts with `--add-user`, which creates the administrator `e2e-admin`. `run.sh`
 signs in as it and provisions the realm `example.com` and subscribers `alice`, `bob` and
@@ -55,7 +76,7 @@ signs in as it and provisions the realm `example.com` and subscribers `alice`, `
 | `delayed-offer` | An INVITE with no body: the offer comes in the 200 and the answer in the ACK, and the node anchors both | RFC 3261 13.2.1; RFC 3264 5 |
 | `hold-resume` | Two re-INVITEs in the dialog: hold offers `sendonly` and is answered `recvonly`, resume offers `sendrecv`, and the direction survives the relay | RFC 3264 8.4; RFC 6337 5.3; RFC 3261 12.2.1.1 |
 | `presence` | A PUBLISH is given an entity tag and refreshed by it with no body; a SUBSCRIBE to the publisher's own presence is sent what it published; Expires: 0 ends the subscription with a final NOTIFY and then removes the publication | RFC 3903 4, 6; RFC 3856; RFC 6665 4.1.2.3, 4.2.1.2 |
-| `blf`, `blf-call` | Carol's BLF key for Bob (`sipp-watcher`, 172.31.0.22) is sent Bob's line as free, then confirmed while Alice calls him, then free again when the call ends | RFC 4235 3.7.1, 4.1 |
+| `blf`, `blf-call` | Carol's BLF key for Bob (the watcher, `E2E_NET`22) is sent Bob's line as free, then confirmed while Alice calls him, then free again when the call ends | RFC 4235 3.7.1, 4.1 |
 | `invite-timeout` | An unanswered INVITE is retransmitted, gives up at timer B, and the caller is told 408 | RFC 3261 17.1.1.2 |
 
 `media-relayed` exists because a call completes whether or not the engine anchored it: a
@@ -67,16 +88,18 @@ and rtpengine's log for rtpengine.
 
 ## Two nodes
 
-`cluster.sh` uses `docker-compose.cluster.yml`: two nodes sharing one Redis and one
-Mosquitto, joined with certificates from `--ca-init` and `--ca-node`
-(written to `test/e2e/generated-cluster/`).
+`cluster.sh` runs two nodes sharing one Redis and one Mosquitto, joined with certificates
+from `--ca-init` and `--ca-node` (written under `test/e2e/work/cluster/`).
 
 | | Address |
 |---|---|
-| Redis | 172.31.0.2 |
-| Mosquitto | 172.31.0.3 |
-| Node A | 172.31.0.10 |
-| Node B | 172.31.0.11 |
+| Redis | `E2E_NET`2 |
+| Mosquitto | `E2E_NET`3 |
+| Node A | `E2E_NET`10 |
+| Node B | `E2E_NET`11 |
+| the callee, the caller | `E2E_NET`20, 21 |
+| the flow callee | `E2E_NET`22 |
+| the BLF watcher | `E2E_NET`23 |
 
 | Scenario | What it proves |
 |---|---|
@@ -86,13 +109,13 @@ Mosquitto, joined with certificates from `--ca-init` and `--ca-node`
 | `across-cancel-ringing`, `across-busy`, `across-delayed-offer`, `across-hold-resume`, `across-invite-timeout` | The single-node scenarios, across the two nodes |
 | `one-node-tcp-flow`, `across-tcp-flow`, `one-node-ws-flow`, `across-ws-flow` | A callee reachable only down the TCP or WebSocket connection it registered on (`flow_callee.py`) |
 | `across-call-records` | Both nodes list the same call records, and a call across them names both |
-| `across-blf`, `across-blf-call` | Carol's BLF key for Bob held by node B (`sipp-watcher`, 172.31.0.23) lights and goes dark for a call Alice makes through node A: node A's call record and its signal on the bus are what node B notifies from |
+| `across-blf`, `across-blf-call` | Carol's BLF key for Bob held by node B (the watcher, `E2E_NET`23) lights and goes dark for a call Alice makes through node A: node A's call record and its signal on the bus are what node B notifies from |
 | `failover` | Last, because it kills node A: the callee registered through node A registers again through node B, and a new call reaches it within a minute |
 
 ## Trunks
 
 `trunk.sh` runs one node on `athenasip.trunks` (`policy.url: lua://` with a one-line
-`main.lua`), sipp as a carrier at 172.31.0.20 and the subscribers at 172.31.0.21. It
+`main.lua`), sipp as a carrier at `E2E_NET`20 and the subscribers at `E2E_NET`21. It
 creates two trunks over the API, both to the carrier: `acme` (username `4420`, registers,
 `prefixes: ["+44"]`, `priority: 10`, caller ID `+442071234567`, which also brings
 `+442071234567` in to Bob) and `backup` (`priority: 20`, `dial_format: digits`).

@@ -199,8 +199,10 @@ bounds is a finding, and the input that caused it becomes a unit test.
 sipp clients against a node, asserting what the RFCs require. The node and what it needs
 run as processes on loopback addresses of their own, sipp too where it is installed; on a
 build machine all of it runs as `tools/ci.sh e2e` in the trixie container, after
-`tools/ci.sh release`, with each pass's logs in `build-ci-e2e/`. `--rtpengine` alone still
-needs Docker, for rtpengine's image.
+`tools/ci.sh release`, with each pass's logs in `build-ci-e2e/`; `--rtpengine` included,
+with rtpengine from Debian's `rtpengine-daemon`. Nothing in the harness needs Docker where
+sipp and rtpengine are installed. A pass fails on a "Failed regexp" in any of its `.err`
+files, since sipp can count such a call successful.
 
 ```bash
 test/e2e/run.sh                      # one node, built-in relay

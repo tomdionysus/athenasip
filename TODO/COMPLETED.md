@@ -4175,3 +4175,30 @@ Findings 43 and 44.
       4 of 4, `cluster.sh` 19 of 19 (101 packets through node A, none through B), `--lua` 19 of
       19; no failed regexp in any error file. `--rtpengine` not run (Docker for rtpengine).
 
+
+## 2026-12-02: rtpengine as a process, and the media checks under rtpengine
+
+- [x] **`run.sh --rtpengine` needs no Docker** (`feature/rtpengine-native`). Where `rtpengine` is
+      on the path (Debian's `rtpengine-daemon`, 12.5 in trixie) the pool's two engines run as
+      processes through `service_start`, userspace only (`--table=-1`) and with
+      `--config-file=none`, so the package's settings do not leak in; their logs are
+      `athenasip-e2e-rtpengine{,-b,-again}.log` in the results. The image stays the fallback,
+      and `E2E_RTPENGINE` chooses. The failover stops the first engine with `node_stop` and
+      starts it again under `-again`, keeping the first log. `tools/ci.sh deps` installs
+      `rtpengine-daemon`; `tools/ci.sh e2e` adds a `rtpengine` pass. A pass now fails on any
+      "Failed regexp" in its `.err` files (the open finding below), instead of a reader
+      checking by hand.
+      Found on the way: (1) Debian's rtpengine writes its end-of-call port stats as
+      `SSRC x, in N p, N b, N e, N ts, out N p, ...` where the image's wrote `SSRC x, N p, ...`;
+      the parser read `in 101` as 0 and reported "relayed nothing". It now reads both formats.
+      (2) `invite_media.xml` and `uas_media.xml` still checked the anchor for `.10` only.
+      They were missed when the other four scenarios moved to `(10|30|31)`, so under rtpengine
+      both ends logged a failed regexp while sipp counted the call successful. The new `.err`
+      gate caught it. They now match the others; the engine counters still prove which engine
+      anchored the call.
+      Counts on neptune in the trixie container, `tools/ci.sh e2e` against the `release` build
+      of `develop` (only scripts and scenarios changed since): `run.sh` 16 of 16, `--lua` 16 of
+      16, `--rtpengine` 18 of 18 (101 packets through engine A for `media`, 101 through engine B
+      after the failover, 0 errors), `trunk.sh` 4 of 4, `cluster.sh` 19 of 19, `--lua` 19 of 19;
+      no failed regexp in any error file. The suite was not rerun (no source changed): 1716,
+      1711 passed, 5 skipped, from the release step of 2026-12-02.

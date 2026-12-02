@@ -17,6 +17,7 @@
 #   tools/ci.sh fuzz       every fuzz target for FUZZ_SECONDS (default 60) each, with ASan and UBSan
 #   tools/ci.sh dannan [n] Dannan alone, Release, into build-ci-dannan-<n> (default release), for a build of its own
 #   tools/ci.sh console    the console's typecheck, unit tests and build
+#   tools/ci.sh e2e        the sipp harnesses against the release step's node: run.sh and cluster.sh, each also --lua, and trunk.sh
 #
 # Each build step first builds Dannan, the stack's network layer, from its public repository at DANNAN_TAG (the pin in
 # CMakeLists.txt), library only, into build-ci-dannan-<step> with the step's compiler and sanitizer: a sanitizer build
@@ -34,9 +35,9 @@ cd "$ROOT"
 deps() {
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq --no-install-recommends build-essential ca-certificates clang cmake git lcov libgtest-dev libgmock-dev \
-    libboost-dev libboost-thread-dev liblua5.4-dev libnghttp2-dev libssl-dev libyaml-cpp-dev mosquitto pkg-config \
-    redis-server >/dev/null
+  apt-get install -y -qq --no-install-recommends build-essential ca-certificates clang cmake curl git lcov libgtest-dev \
+    libgmock-dev libboost-dev libboost-thread-dev liblua5.4-dev libnghttp2-dev libssl-dev libyaml-cpp-dev mosquitto \
+    pkg-config python3 redis-server sip-tester >/dev/null
 }
 
 check() {
@@ -99,6 +100,32 @@ suite() {
   return "$status"
 }
 
+# The sipp harness, sipp run natively (test/e2e/host.sh), against the node the release step built. Each pass's logs are
+# kept in build-ci-e2e/<pass>.
+e2e() {
+  for tool in sipp curl redis-server mosquitto python3; do
+    command -v "$tool" >/dev/null || { echo "ci.sh: $tool is missing; run 'tools/ci.sh deps' or install it" >&2; return 1; }
+  done
+  [ -x "$ROOT/build-ci-release/athenasip" ] || { echo "ci.sh: no node; run 'tools/ci.sh release' first" >&2; return 1; }
+  export ATHENASIP_BIN="$ROOT/build-ci-release/athenasip" ATHENASIP_LIBRARY="$ROOT/build-ci-dannan-release/lib" E2E_SIPP=native
+  rm -rf "$ROOT/build-ci-e2e"
+  mkdir -p "$ROOT/build-ci-e2e"
+  status=0
+  for pass in builtin lua trunk cluster cluster-lua; do
+    echo "== $pass"
+    case "$pass" in
+      builtin) test/e2e/run.sh || status=1 ;;
+      lua) test/e2e/run.sh --lua || status=1 ;;
+      trunk) test/e2e/trunk.sh || status=1 ;;
+      cluster) test/e2e/cluster.sh || status=1 ;;
+      cluster-lua) test/e2e/cluster.sh --lua || status=1 ;;
+    esac
+    cp -r test/e2e/results "$ROOT/build-ci-e2e/$pass"
+    rm -rf test/e2e/results
+  done
+  return "$status"
+}
+
 case "${1:-}" in
   deps) deps ;;
   check) check ;;
@@ -137,9 +164,10 @@ case "${1:-}" in
     done
     ;;
   dannan) dannan "${2:-release}" -DCMAKE_BUILD_TYPE=Release ;;
+  e2e) e2e ;;
   console) (cd console && npm ci --no-audit --no-fund && npm run typecheck && npm test && npx vite build) ;;
   *)
-    echo "usage: tools/ci.sh deps|check|release|clang|asan|tsan|coverage|fuzz|dannan [name]|console" >&2
+    echo "usage: tools/ci.sh deps|check|release|clang|asan|tsan|coverage|fuzz|dannan [name]|console|e2e" >&2
     exit 2
     ;;
 esac

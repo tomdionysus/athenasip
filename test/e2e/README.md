@@ -34,8 +34,10 @@ disagreeing (`lua.sh`).
 sipp runs natively when it is on the path (Debian's `sip-tester`), and otherwise from
 `Dockerfile.sipp`, one container at a time on the host's network; `E2E_SIPP=native` or
 `image` chooses. Either way `sipp-entry.sh` gives each run the `-auth_uri` its scenario's
-challenges need. `--rtpengine` runs rtpengine from its image and so needs Docker; it must
-come before a name filter.
+challenges need. `--rtpengine` runs a pool of two rtpengines the same way: as processes
+when `rtpengine` is on the path (Debian's `rtpengine-daemon`, userspace only, no
+configuration file), from the `drachtio/rtpengine` image otherwise; `E2E_RTPENGINE`
+chooses. It must come before a name filter.
 
 The configurations keep the addresses they were written with, 172.31.0.x, and are
 rendered for the run onto `E2E_NET` (default `127.31.0.`): the last octet is the role, so

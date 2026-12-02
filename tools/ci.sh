@@ -17,7 +17,7 @@
 #   tools/ci.sh fuzz       every fuzz target for FUZZ_SECONDS (default 60) each, with ASan and UBSan
 #   tools/ci.sh dannan [n] Dannan alone, Release, into build-ci-dannan-<n> (default release), for a build of its own
 #   tools/ci.sh console    the console's typecheck, unit tests and build
-#   tools/ci.sh e2e        the sipp harnesses against the release step's node: run.sh and cluster.sh, each also --lua, and trunk.sh
+#   tools/ci.sh e2e        the sipp harnesses against the release step's node: run.sh (also --lua and --rtpengine), cluster.sh (also --lua), trunk.sh
 #
 # Each build step first builds Dannan, the stack's network layer, from its public repository at DANNAN_TAG (the pin in
 # CMakeLists.txt), library only, into build-ci-dannan-<step> with the step's compiler and sanitizer: a sanitizer build
@@ -37,7 +37,7 @@ deps() {
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends build-essential ca-certificates clang cmake curl git lcov libgtest-dev \
     libgmock-dev libboost-dev libboost-thread-dev liblua5.4-dev libnghttp2-dev libssl-dev libyaml-cpp-dev mosquitto \
-    pkg-config python3 redis-server sip-tester >/dev/null
+    pkg-config python3 redis-server rtpengine-daemon sip-tester >/dev/null
 }
 
 check() {
@@ -103,23 +103,31 @@ suite() {
 # The sipp harness, sipp run natively (test/e2e/host.sh), against the node the release step built. Each pass's logs are
 # kept in build-ci-e2e/<pass>.
 e2e() {
-  for tool in sipp curl redis-server mosquitto python3; do
+  for tool in sipp curl redis-server mosquitto python3 rtpengine; do
     command -v "$tool" >/dev/null || { echo "ci.sh: $tool is missing; run 'tools/ci.sh deps' or install it" >&2; return 1; }
   done
   [ -x "$ROOT/build-ci-release/athenasip" ] || { echo "ci.sh: no node; run 'tools/ci.sh release' first" >&2; return 1; }
-  export ATHENASIP_BIN="$ROOT/build-ci-release/athenasip" ATHENASIP_LIBRARY="$ROOT/build-ci-dannan-release/lib" E2E_SIPP=native
+  export ATHENASIP_BIN="$ROOT/build-ci-release/athenasip" ATHENASIP_LIBRARY="$ROOT/build-ci-dannan-release/lib" E2E_SIPP=native \
+    E2E_RTPENGINE=native
   rm -rf "$ROOT/build-ci-e2e"
   mkdir -p "$ROOT/build-ci-e2e"
   status=0
-  for pass in builtin lua trunk cluster cluster-lua; do
+  for pass in builtin lua rtpengine trunk cluster cluster-lua; do
     echo "== $pass"
     case "$pass" in
       builtin) test/e2e/run.sh || status=1 ;;
       lua) test/e2e/run.sh --lua || status=1 ;;
+      rtpengine) test/e2e/run.sh --rtpengine || status=1 ;;
       trunk) test/e2e/trunk.sh || status=1 ;;
       cluster) test/e2e/cluster.sh || status=1 ;;
       cluster-lua) test/e2e/cluster.sh --lua || status=1 ;;
     esac
+    # sipp can count a call successful with a failed check_it regexp in its .err (found 2026-12-02); until that is
+    # understood, such a line fails the pass.
+    if grep -l 'Failed regexp' test/e2e/results/*.err 2>/dev/null; then
+      echo "ci.sh: a failed regexp in the $pass pass's .err files above" >&2
+      status=1
+    fi
     cp -r test/e2e/results "$ROOT/build-ci-e2e/$pass"
     rm -rf test/e2e/results
   done

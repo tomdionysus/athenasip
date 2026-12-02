@@ -7,8 +7,9 @@
 #
 # The end-to-end harness. Brings up one node, provisions a realm and three subscribers
 # over the admin API, and runs each sipp scenario against it. The node runs as a process
-# on a loopback address of its own and sipp from its image (host.sh), so a build machine
-# runs it with nothing installed.
+# on a loopback address of its own; sipp and rtpengine run as processes where they are
+# installed and from their images otherwise (host.sh), so a build machine runs it with
+# nothing installed.
 #
 #   test/e2e/run.sh              every scenario
 #   test/e2e/run.sh register     only the ones whose name contains "register"
@@ -74,12 +75,18 @@ next_port=5100
 # Not a function that echoes: $(...) is a subshell, and the counter would not advance.
 allocate_port() { next_port=$((next_port + 2)); }
 
+# rtpengine as a process where it is installed (the rtpengine-daemon package), and
+# otherwise from its image, as sipp is (host.sh).
+if [ -z "${E2E_RTPENGINE:-}" ]; then
+  if command -v rtpengine >/dev/null 2>&1; then E2E_RTPENGINE=native; else E2E_RTPENGINE=image; fi
+fi
+
 cleanup() {
   # The engines' logs, saved before the containers go: their counters are the only
-  # evidence that one anchored a call.
-  if [ "${ENGINE}" = "rtpengine" ]; then
-    docker logs athenasip-e2e-rtpengine >"${RESULTS}/rtpengine.log" 2>&1 || true
-    docker logs athenasip-e2e-rtpengine-b >"${RESULTS}/rtpengine-b.log" 2>&1 || true
+  # evidence that one anchored a call. A process's are in ${RESULTS} already.
+  if [ "${ENGINE}" = "rtpengine" ] && [ "${E2E_RTPENGINE}" = "image" ]; then
+    docker logs athenasip-e2e-rtpengine >"${RESULTS}/athenasip-e2e-rtpengine.log" 2>&1 || true
+    docker logs athenasip-e2e-rtpengine-b >"${RESULTS}/athenasip-e2e-rtpengine-b.log" 2>&1 || true
   fi
   e2e_end
 }
@@ -91,18 +98,54 @@ api() {
 
 e2e_begin
 
-# rtpengine from its image, two engines as a pool, each on an address of its own.
+# Two engines as a pool, each on an address of its own. As a process it is userspace only
+# (no kernel forwarding table) and reads no configuration file, so the package's own
+# settings do not leak in; its log is ${RESULTS}/<name>.log.
 rtpengine_start() {
+  if [ "${E2E_RTPENGINE}" = "native" ]; then
+    service_start "$1" rtpengine --config-file=none --table=-1 \
+      --interface="$2" --listen-ng="$2:22222" --port-min="$3" --port-max="$4" \
+      --foreground --log-stderr --log-level=7 --delete-delay=0
+    return 0
+  fi
   e2e_container -d --name "$1" drachtio/rtpengine:latest rtpengine \
     --interface="$2" --listen-ng="$2:22222" --port-min="$3" --port-max="$4" \
     --foreground --log-stderr --log-level=7 --delete-delay=0 >/dev/null
 }
 
+rtpengine_start_a() { rtpengine_start athenasip-e2e-rtpengine "$(e2e_address 30)" 23000 23200; }
+rtpengine_start_b() { rtpengine_start athenasip-e2e-rtpengine-b "$(e2e_address 31)" 23300 23500; }
+
+rtpengine_stop_a() {
+  if [ "${E2E_RTPENGINE}" = "native" ]; then
+    node_stop athenasip-e2e-rtpengine
+  else
+    docker stop athenasip-e2e-rtpengine >/dev/null
+  fi
+}
+
+# The first engine back, for the scenarios after the failover. As a process it starts
+# again under a name of its own, so the first run's log is kept.
+rtpengine_restart_a() {
+  if [ "${E2E_RTPENGINE}" = "native" ]; then
+    rtpengine_start athenasip-e2e-rtpengine-again "$(e2e_address 30)" 23000 23200
+  else
+    docker start athenasip-e2e-rtpengine >/dev/null
+  fi
+}
+
 if [ "${ENGINE}" = "rtpengine" ]; then
-  echo "Starting rtpengine..."
-  rtpengine_start athenasip-e2e-rtpengine "$(e2e_address 30)" 23000 23200
-  rtpengine_start athenasip-e2e-rtpengine-b "$(e2e_address 31)" 23300 23500
+  echo "Starting rtpengine (${E2E_RTPENGINE})..."
+  rtpengine_start_a
+  rtpengine_start_b
   sleep 2
+  for _engine in athenasip-e2e-rtpengine athenasip-e2e-rtpengine-b; do
+    if [ "${E2E_RTPENGINE}" = "native" ] && ! kill -0 "$(cat "${E2E_WORK}/${_engine}/pid")" 2>/dev/null; then
+      echo "${_engine} exited; the end of ${RESULTS}/${_engine}.log:"
+      tail -20 "${RESULTS}/${_engine}.log"
+      exit 1
+    fi
+  done
 fi
 
 echo "Starting the node..."
@@ -270,9 +313,22 @@ relayed_total() {
 }
 
 # What one rtpengine says it relayed, and rejected, over its life.
-engine_stats() { docker logs "$1" 2>&1 | grep -E '^\[.*Port .*<>.*[0-9]+ p,' || true; }
-engine_relayed() { engine_stats "$1" | awk -F'SSRC [^,]*, ' '{print $2}' | awk -F' p,' '{s+=$1} END {print s+0}'; }
-engine_errors() { engine_stats "$1" | awk -F'b, ' '{print $2}' | awk -F' e,' '{s+=$1} END {print s+0}'; }
+engine_log() {
+  if [ "${E2E_RTPENGINE}" = "native" ]; then
+    cat "${RESULTS}/$1.log" 2>/dev/null || true
+  else
+    docker logs "$1" 2>&1 || true
+  fi
+}
+# One line per port at a call's end: "SSRC x, N p, N b, N e, ..." from the image's
+# rtpengine, "SSRC x, in N p, N b, N e, N ts, out N p, ..." from Debian's. Each packet a
+# port takes in is counted once, so what came in is what was relayed.
+engine_stats() {
+  engine_log "$1" | grep -E '^\[.*Port .*<>.*[0-9]+ p,' |
+    sed -nE 's/.*SSRC [^,]*, (in )?([0-9]+) p, [0-9]+ b, ([0-9]+) e.*/\2 \3/p' || true
+}
+engine_relayed() { engine_stats "$1" | awk '{s+=$1} END {print s+0}'; }
+engine_errors() { engine_stats "$1" | awk '{s+=$2} END {print s+0}'; }
 
 assert_media_relayed() {
   case "media" in
@@ -365,7 +421,7 @@ run_pair hold-resume    uas_hold.xml          bob.csv bob invite_hold.xml       
 if [ "${ENGINE}" = "rtpengine" ]; then
   case "engine-failover" in
     *${FILTER}*)
-      docker stop athenasip-e2e-rtpengine >/dev/null
+      rtpengine_stop_a
       before=$(engine_relayed athenasip-e2e-rtpengine-b)
       run_pair engine-failover uas_media.xml bob.csv bob invite_media.xml alice.csv alice 40s
       sleep 2
@@ -378,7 +434,7 @@ if [ "${ENGINE}" = "rtpengine" ]; then
         failures="${failures} engine-failover-relayed"
         echo "    failed - the second engine relayed nothing, so the call did not move to it"
       fi
-      docker start athenasip-e2e-rtpengine >/dev/null
+      rtpengine_restart_a
       ;;
   esac
 fi

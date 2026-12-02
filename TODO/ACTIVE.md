@@ -29,13 +29,17 @@ maintainer for a `/clear`.
   2026-12-02): the harnesses off Compose. `tools/ci.sh e2e` runs `run.sh` and `cluster.sh`, each
   also `--lua`, and `trunk.sh` with nodes, Redis, the broker and sipp as processes in the trixie
   container, after `tools/ci.sh release`: 16, 16, 4, 19 and 19, all passing, on neptune.
-  The Compose files are gone. Hosted CI does not run `e2e` yet (the maintainer, 2026-12-02). Next:
-  `run.sh --rtpengine` with rtpengine as a process (the `rtpengine-daemon` package, userspace),
-  so nothing in the harnesses needs Docker.
+  The Compose files are gone. Hosted CI does not run `e2e` yet (the maintainer, 2026-12-02).
+- Done 2026-12-02 on `feature/rtpengine-native` (merged to `develop`, not pushed;
+  COMPLETED.md, "rtpengine as a process"): `run.sh --rtpengine` runs Debian's rtpengine as
+  processes, and `tools/ci.sh e2e` has a `rtpengine` pass: 18 of 18, with every other pass green.
+  The media scenarios' anchor checks now take `.30`/`.31` as the others do, and the stats parser
+  reads Debian's `in N p` format. Nothing in the harnesses needs Docker now.
 - Found 2026-12-02: in the media scenario a failed `check_it` regexp did not fail the call (sipp
   counted it successful, with the failure in `.err`), where the same check failed
-  `delayed-offer` and `hold-resume`. Until that is understood, a harness pass also reads its
-  `.err` files for "Failed regexp" (none in the run above).
+  `delayed-offer` and `hold-resume`. Not yet understood (read sipp's `ereg` handling for a
+  check in a `recv` that is also the last `recv` before `pause`/`nop`, against the two that
+  do fail). Meanwhile `tools/ci.sh e2e` fails a pass with "Failed regexp" in any `.err` file.
 - `dannan::config` waits for Dannan 0.13.0 (in its gate now): its `Setting::Kind::node` and
   `Settings::document()` (Dannan `ffa2c95`) carry the plugin sections and `http.api.ice_servers`
   that 0.12.3's reader cannot, and the repin to 0.13.0 comes anyway with the DNS client (B2).

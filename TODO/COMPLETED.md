@@ -4389,3 +4389,7 @@ and green on the new; `tools/ci.sh release` 1714 passed, 0 failed, 5 skipped. Th
 run on this branch. A run between them failed the origin test on a stale object, left by the red
 build because rsync put back the header's older date: after a red build, touch what was swapped. Merged into
 `develop` the same day.
+
+Both branches merged (2026-12-23): `tools/ci.sh release` on the merged `develop`, built from scratch in
+the trixie container on mars: 1727 passed, 0 failed, 5 skipped. The e2e harness was not run again on the
+merged tree. Pushed to `develop`; no tag, no release.

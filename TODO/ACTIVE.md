@@ -9,17 +9,16 @@ update them as files move.
 **Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: local `develop` carries the merges of 2026-12-23 (a client registered through two nodes
-  rings once; a node's own WebSocket origin; a UDP listener's abort on stopping), **not pushed**:
-  the release suite has not run on the merged tree. `origin/develop` is at `eaf00d9`, hosted CI
-  green. Each branch passed its own gate (the record): 1724 and 1714 passed, 5 skipped each.
-- In progress: `tools/ci.sh release` on merged `develop`, about 1727 passed and 5 skipped expected.
-  A first run on jupiter was stopped while compiling: the claim had gone from the board (jupiter
-  had restarted) and others held the cores. Mars answers ping but not ssh. A `claim-board wait`
-  for 2 cores on the other three is queued; its result is in `build/flows/wait.out`. Look at the
-  board before starting, and again if a run outlasts its claim.
-- Also in hand, needing no cores yet: `feature/presence-keys` (The stack, now), red test first.
-- Then, in order: push `develop` if it passes (Decisions, 2026-12-23); `tools/ci.sh console` on
+- State: `develop` carries the merges of 2026-12-23 (a client registered through two nodes rings
+  once; a node's own WebSocket origin; a UDP listener's abort on stopping) and is pushed: 1727
+  passed, 0 failed, 5 skipped on the merged tree (the record). Hosted CI's result on it is to read.
+- Also waiting for cores: `feature/presence-keys` (The stack, now; worktree `build/presence-keys`),
+  written and committed there, never built. Red first: the branch's tests over `develop`'s
+  `src/datastores/redis_datastore.*`; then green with the branch's own, and `release`; then merge
+  and tell Mimir its replayed bodies changed.
+- And `feature/dependencies` (worktree `build/dependencies`), committed there by topic, nothing in
+  it run yet: the console's tests under Node 26, and the quickstart brought up once.
+- Then, in order: `tools/ci.sh console` on
   `feature/react-router` under Node 26 or 22.22.2 (the container has no Node), commit, merge; the
   rest of Dependencies to their latest, reporting the audit before and after to the coordinating
   session; then the list below. Deploying the router fix to node-b waits on the maintainer.
@@ -592,9 +591,18 @@ their latest versions, at a low priority. The stack's own libraries stay at thei
 - [ ] CI: CodeQL's action v3 to v4, Node 22 to 26. The others are at their latest major.
 - [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis 7
       floating to `7.4.12`, in `docs/testing.md` too, until Mimir replaces it (next section).
-- [ ] `drachtio/rtpengine:latest`, in the quickstart and the interop stack, was last built in
-      2021-03 (amd64 only) and faces the network. Replace it with Debian's rtpengine, as
-      `test/interop/rtpengine/Dockerfile` builds it.
+- [ ] `drachtio/rtpengine:latest`, in the quickstart, the interop stack and `test/e2e/run.sh`, was
+      last built in 2021-03 (amd64 only) and faces the network. Replaced on `feature/dependencies`
+      by an image built from Debian's package, in `docker/rtpengine/`, shared by all three; nothing
+      is published. To check: the engine starts and is healthy, in the quickstart and in
+      `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`.
+      - It also fixes CVE-2025-53399 (DSA-6683-1: a remote sender can inject or intercept media),
+        present in anything before Debian's `12.5.1.31-1+deb13u1`, so the image must take
+        `trixie-security`. node-b has the fixed version (read 2026-12-23); node-c did not answer.
+      - Open, for a design question later: upstream says the fix only narrows the default learning
+        to the first five packets, and that strict source, with learning off, or the new `recrypt`
+        flag closes it for SRTP. AthenaSIP sends none of these flags; strict source breaks
+        clients behind NAT.
 - [ ] The vendored Boost.MQTT5 is 1.89.0, unchanged; 1.93.0 is the latest. Whether that still builds
       on Debian's Boost 1.83 is to be tried, or it waits for the stack's Boost.
 - Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.

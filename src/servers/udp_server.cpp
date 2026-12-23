@@ -48,6 +48,9 @@ void UDPServer::start() {
   _logger->debug("Starting...");
 
   boost::asio::post(_strand, [this]() {
+    // Stopped before this thread first ran: stop() is draining the context, with the socket closed.
+    if (_stopping) return;
+
     _logger->info("Listening on " + _socket.local_endpoint().address().to_string() + ":" + std::to_string(_port) + " (udp://)");
     start_receive();
   });
@@ -172,6 +175,12 @@ bool UDPServer::open_datagram_flow(boost::asio::ip::udp::endpoint remote, std::f
   auto self = std::static_pointer_cast<UDPServer>(this->shared_from_this());
 
   boost::asio::dispatch(_strand, [this, self, remote, handler = std::move(handler)]() {
+    // Asked for before stop() and run by its drain: there is no socket left to make a flow on.
+    if (_stopping) {
+      boost::asio::post(_core->strand(), [handler]() { handler(nullptr); });
+      return;
+    }
+
     const auto key = remote.address().to_string() + ":" + std::to_string(remote.port());
 
     std::shared_ptr<UDPConnection> connection;

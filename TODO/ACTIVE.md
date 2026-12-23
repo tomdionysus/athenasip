@@ -608,6 +608,13 @@ Mimir's to close. From Mimir's documents at 0.2.x and `docs/redis-scripts.md`, n
   several keys, all or none, up to five of ours: its blocker for us now. Presence no longer waits on
   it (every key is declared since 2026-12-23, and Mimir's gate replays the new body). It will say
   when each lands and when a build is ready for our suite.
+- For our key design (the coordinating session, 2026-12-23, on the maintainer's ruling for 0.3.0): a
+  script over keys in different slots will cost about three majority round trips, over keys sharing a
+  hash tag one, once Dannan 0.17.0 lands. The presence script cannot share one tag as it stands: the
+  record and its presentity index could (`{<aor>}`, though a record is now keyed by its ID alone),
+  but the holder's index, by node, spans every presentity. Bringing it to one round trip would mean writing the
+  holder's index apart, no longer in the same step. To weigh once it can be measured; a design
+  question for the maintainer.
 - Settled by its answers: the limit of about 8 writes a second to one key goes in 0.3.0 (it
   measured 8,242 a second on one node there, 6,520 from three); records over 64 KiB, large sets
   included, trail on other nodes until 0.3.0 (`CLIENT STRICT ON` until then); on a private Compose

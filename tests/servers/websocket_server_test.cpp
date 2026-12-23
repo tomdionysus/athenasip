@@ -45,13 +45,14 @@ struct WebsocketFixture : CoreFixture {
     server = std::make_shared<athenasip::servers::WebsocketServer>(logger, core, "127.0.0.1", 0);
     if (tls) EXPECT_TRUE(server->set_certificates(kCert, kKey));
 
+    core->server_register(server);
     server->start();
   }
 
   ~WebsocketFixture() {
     on_strand([this]() { core->channel_close_all(); });
     settle();
-    server->stop();
+    core->server_stop_all();
   }
 
   std::uint16_t port() const { return server->port(); }

@@ -221,6 +221,10 @@ void Core::server_stop_all() {
   // A server holds the Core and the Core its servers: stopped, they are let go.
   auto servers = std::exchange(_servers, {});
   for (auto& server : servers) server->stop();
+
+  // A connection accepted since the flows were closed is filed by now, and nothing else would close it. It goes while
+  // its listener is still here, whose io_context its socket and timers run on.
+  call_on_strand([this]() { channel_close_all(); });
 }
 
 void Core::realm_get_by_name(std::string realm_name, plugins::Handler<std::shared_ptr<Realm>> handler) {

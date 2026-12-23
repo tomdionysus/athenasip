@@ -780,11 +780,16 @@ Unblocked since the console moved into this repository (2026-11-20):
         components, and the calls following the API.
       - First step, waiting on nobody (`feature/admin-plugin`): the plugin entry beside `main.tsx`
         in a library build, with the router under `host.basePath`, styles that hold in a shadow root
-        and overlays kept inside it; its own sign-in with an AthenaSIP user, as the standalone page,
-        until the API takes Lugh's tokens; and in the server the manifest, the module's serving and
+        and overlays kept inside it; and in the server the manifest, the module's serving and
         CORS from configured origins, none by default. Nothing in `/api/v1` changes shape.
+        No sign-in form of its own: the token comes from `host.accessToken()`, tested against a
+        stand-in that accepts it. Until our API takes Lugh's tokens the console lists AthenaSIP as a
+        link to its own page (Tir Admin's decision of 2026-12-13, told to us 2026-12-24). The live
+        console's origin will be `https://admin.tomcully.com`.
       - Second: the common API parts from Dannan's HTTP kit, which is planned for its 0.16.0 (0.15.0 is
-        the latest tag), at our next minor. Third: the console's own sign-on, with part C (Lugh).
+        the latest tag), at our next minor. Third: the console's sign-on, with part C: Lugh's verifier, which Lugh
+        is writing for its release on Dannan 0.16.0, and the six roles mapped to scopes, `admin`
+        including the rest. The plugin goes live with this step, not before.
       - The softphone and the subscriber's own pages: Tir Admin's rule is that a plugin can do all
         its standalone page does, so no limit of its console is a reason to leave them out
         (2026-12-23). A plugin may hold the subscriber's Digest credential itself, and the

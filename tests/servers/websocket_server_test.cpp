@@ -89,6 +89,22 @@ int response_code_of(const std::string& raw) {
   return header.response_code;
 }
 
+// The status an upgrade gets when it names that origin, or none when it is empty.
+unsigned upgrade_from(const WebsocketFixture& fixture, const std::string& origin) {
+  net::io_context io;
+  websocket::stream<tcp::socket> ws(io);
+  net::connect(ws.next_layer(), std::vector<tcp::endpoint>{tcp::endpoint(net::ip::make_address("127.0.0.1"), fixture.port())});
+  ws.set_option(websocket::stream_base::decorator([origin](websocket::request_type& request) {
+    request.set(http::field::sec_websocket_protocol, "sip");
+    if (!origin.empty()) request.set(http::field::origin, origin);
+  }));
+  websocket::response_type response;
+  beast::error_code ec;
+  ws.handshake(response, fixture.authority(), "/", ec);
+  if (!ec) ws.close(websocket::close_code::normal, ec);
+  return response.result_int();
+}
+
 }  // namespace
 
 // wss is the only way in for a browser on an https page. The whole path: TLS handshake, HTTP upgrade, SIP over
@@ -215,22 +231,48 @@ TEST(WebsocketServerTest, AnOriginNotAllowedIsRefusedAtTheUpgrade) {
   WebsocketFixture fixture(false);
   fixture.config->sip_websocket_allowed_origins = {"https://console.example.com"};
 
-  const auto upgrade = [&fixture](const std::string& origin) {
-    net::io_context io;
-    websocket::stream<tcp::socket> ws(io);
-    net::connect(ws.next_layer(), std::vector<tcp::endpoint>{tcp::endpoint(net::ip::make_address("127.0.0.1"), fixture.port())});
-    ws.set_option(websocket::stream_base::decorator([origin](websocket::request_type& request) {
-      request.set(http::field::sec_websocket_protocol, "sip");
-      if (!origin.empty()) request.set(http::field::origin, origin);
-    }));
-    websocket::response_type response;
-    beast::error_code ec;
-    ws.handshake(response, fixture.authority(), "/", ec);
-    if (!ec) ws.close(websocket::close_code::normal, ec);
-    return response.result_int();
-  };
+  EXPECT_EQ(upgrade_from(fixture, "https://elsewhere.example"), 403u);
+  EXPECT_EQ(upgrade_from(fixture, "https://console.example.com"), 101u);
+  EXPECT_EQ(upgrade_from(fixture, ""), 101u) << "no Origin: not a browser";
+}
 
-  EXPECT_EQ(upgrade("https://elsewhere.example"), 403u);
-  EXPECT_EQ(upgrade("https://console.example.com"), 101u);
-  EXPECT_EQ(upgrade(""), 101u) << "no Origin: not a browser";
+// RFC 6455 10.2: the check is against origins the server does not expect, and its own is not one of them. React
+// Native's WebSocket sends the origin of the socket itself. An origin is its scheme, host and port, and leaves out a
+// default port (RFC 6454 4 and 6.2).
+TEST(WebsocketServerTest, TheNodesOwnOriginIsAllowedWithoutBeingListed) {
+  WebsocketFixture fixture(false);
+  fixture.config->sip_websocket_allowed_origins = {"https://console.example.com"};
+  fixture.config->sip_public_address = "SIP.example.com";
+  fixture.config->websocket_enable = true;
+  fixture.config->websocket_tls = false;
+  fixture.config->websocket_port = 8088;
+  fixture.config->websocket_secure_port = 8089;
+
+  EXPECT_EQ(upgrade_from(fixture, "https://sip.example.com:8089"), 101u) << "the wss listener's";
+  EXPECT_EQ(upgrade_from(fixture, "http://sip.example.com:8088"), 101u) << "the ws listener's";
+  EXPECT_EQ(upgrade_from(fixture, "https://sip.example.com"), 101u) << "the bare name";
+
+  EXPECT_EQ(upgrade_from(fixture, "https://sip.example.com:9999"), 403u) << "another port is another origin";
+  EXPECT_EQ(upgrade_from(fixture, "http://sip.example.com:8089"), 403u) << "another scheme is another origin";
+  EXPECT_EQ(upgrade_from(fixture, "https://sip.example.com.elsewhere.example:8089"), 403u);
+
+  fixture.config->websocket_secure_port = 443;
+  EXPECT_EQ(upgrade_from(fixture, "https://sip.example.com:8089"), 403u);
+  EXPECT_EQ(upgrade_from(fixture, "https://sip.example.com"), 101u);
+
+  fixture.config->websocket_secure_port = 8089;
+  fixture.config->sip_public_address = "2001:db8::1";
+  EXPECT_EQ(upgrade_from(fixture, "https://[2001:db8::1]:8089"), 101u);
+}
+
+// With no public address the node has only a bind address, and a page can be served from a wildcard's or loopback's.
+TEST(WebsocketServerTest, ABindAddressIsNotAnOriginOfTheNodes) {
+  WebsocketFixture fixture(false);
+  fixture.config->sip_websocket_allowed_origins = {"https://console.example.com"};
+  fixture.config->websocket_enable = true;
+  fixture.config->websocket_address = "0.0.0.0";
+  fixture.config->websocket_port = 8088;
+
+  EXPECT_EQ(upgrade_from(fixture, "http://0.0.0.0:8088"), 403u);
+  EXPECT_EQ(upgrade_from(fixture, "https://0.0.0.0"), 403u);
 }

@@ -27,7 +27,7 @@
           "default": []
         },
         "websocket_allowed_origins": {
-          "description": "The web origins whose pages may open a SIP WebSocket here, such as https://console.example.com. Empty allows any; a request with no Origin, as a phone sends, is always allowed.",
+          "description": "The web origins whose pages may open a SIP WebSocket here, such as https://console.example.com. Empty allows any; a request with no Origin, as a phone sends, is always allowed, and so is this node's own origin: https:// and sip.public_address, bare or with the WebSocket port.",
           "type": "array",
           "items": {
             "type": "string"

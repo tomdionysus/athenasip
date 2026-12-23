@@ -9,26 +9,29 @@ update them as files move.
 **Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` carries the merges of 2026-12-23 (a client registered through two nodes rings
-  once; a node's own WebSocket origin; a UDP listener's abort on stopping) and is pushed: 1727
-  passed, 0 failed, 5 skipped on the merged tree (the record). Hosted CI's result on it is to read.
-- Also waiting for cores: `feature/presence-keys` (The stack, now; worktree `build/presence-keys`),
-  written and committed there, never built. Red first: the branch's tests over `develop`'s
-  `src/datastores/redis_datastore.*`; then green with the branch's own, and `release`; then merge
-  and tell Mimir its replayed bodies changed.
-- And `feature/dependencies` (worktree `build/dependencies`), committed there by topic, nothing in
-  it run yet: the console's tests under Node 26, and the quickstart brought up once.
-- Console runs under Node 26, 2026-12-23, both red; neither merged. `feature/react-router`: 248
-  passed, 10 failed, all in `PhoneHost.test.tsx`: Node 26 has a `localStorage` of its own, undefined
-  without a file, and Vitest 3 lets it hide jsdom's. The test setup, not the router: rerun it under
-  Node 22, which CI uses on `develop`. `feature/dependencies`: stopped at the type check (TypeScript 7
-  no longer finds Node's types unnamed; JsSIP's connection may be null); mended there, not rerun, and
-  whether Vitest 5 still hides jsdom's `localStorage` under Node 26 is to be seen. The board keeps
-  one wait a session: the queued 2 cores serve these two first, then `feature/presence-keys`.
-- Then, in order: `tools/ci.sh console` on
-  `feature/react-router` under Node 22.22.2 or later 22 (the `node:22-trixie` image), commit, merge; the
-  rest of Dependencies to their latest, reporting the audit before and after to the coordinating
-  session; then the list below. Deploying the router fix to node-b waits on the maintainer.
+- State: `origin/develop` is at `5842b0a`, the merges of 2026-12-23 (a client registered through two
+  nodes rings once; a node's own WebSocket origin; a UDP listener's abort on stopping): 1727 passed,
+  0 failed, 5 skipped on the merged tree. **Hosted CI on it failed, in `asan` alone** (run
+  51393520073; the other seven jobs passed), so nothing more is pushed until that is understood:
+  heap-use-after-free in `ClusterTlsTest.ANodeOpensTlsToAPeerAndKnowsWhoItIs`. The fixture's
+  `~PeerServer` (`src/servers/peer_server.cpp:22`) freed its listener's io_context on the test's
+  thread; then `Core::channel_close_all`, on the global one, dropped a channel's last hold on a
+  `StreamConnection` whose Dannan `Stream` has a timer on that context. To settle: whether the
+  node itself can stop in that order, or only the fixture. The log is `build/flows/ci-failed.log`.
+- Local `develop` also has `feature/react-router` (7.18.8) merged, not pushed: 258 console tests
+  passed of 258 under Node 22. Deploying it to node-b waits on the maintainer.
+- `feature/presence-keys` (worktree `build/presence-keys`): `tools/ci.sh release` 1731 passed, 0
+  failed, 5 skipped on mars. Three of its four tests were seen red on the old code; the fourth,
+  `EveryKeyAPresenceScriptTouchesIsDeclared`, needs a Redis, which that run lacked, so it was
+  skipped: being rerun with one (`build/flows/red2.out`). Red there, it merges; then tell Mimir that
+  its replayed bodies changed.
+- `feature/dependencies` (worktree `build/dependencies`): 258 console tests passed of 258 under Node
+  26. Left before merging: the quickstart brought up once with the new images,
+  `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`, the browser call for JsSIP, and the audit
+  before and after to the coordinating session.
+- The router branch's tests fail under Node 26 (10 of 258): its `localStorage`, undefined without a
+  file, hides jsdom's under Vitest 3. `feature/dependencies` (Vitest 5) has no such fault.
+- The board keeps one wait a session; a second replaces the first.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
   `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing

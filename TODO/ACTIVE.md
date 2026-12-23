@@ -769,10 +769,16 @@ Unblocked since the console moved into this repository (2026-11-20):
       - Order: the common parts come with Dannan's HTTP kit (0.16.0), so the API waits for the repin
         at a minor release, and sign-in through the console for part C. The plugin entry and the
         styles wait for neither.
+      - The softphone and the subscriber's own pages: Tir Admin's rule is that a plugin can do all
+        its standalone page does, so no limit of its console is a reason to leave them out
+        (2026-12-23). A plugin may hold the subscriber's Digest credential itself, and the
+        microphone should work there (Tir Admin has not tried it). A SIP WebSocket on another host
+        or port is listed in the registry's `reaches` as `https://host:port`; the console's content
+        policy is being widened for that. The console is served over HTTPS, so `wss://` only.
       - For the maintainer when it starts: the contract changes `/api/v1` for whatever calls it now,
-        so change it in one minor release or serve both for one; the scope names; and whether the
-        softphone and the subscriber's own pages stay on the standalone page only (recommended: they
-        sign in with the subscriber's Digest, not as an administrator).
+        so change it in one minor release or serve both for one; which area each role maps to in
+        `athenasip:<area>.write`; and whether the softphone and the subscriber's pages belong in an
+        administration console at all, a question of purpose only.
 
 ### Smaller, unblocked
 

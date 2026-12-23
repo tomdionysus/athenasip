@@ -121,8 +121,10 @@ the lists because a session that has lost its context needs to see them first.
    expires 2027-01-30.
    **The live domain does not resolve** (found 2026-12-23): the name servers the registry
    delegates it to refuse it, so the console, SIP by name and TURN by name fail for every
-   client. node-b itself is up and answers when the name is pointed at it by hand. The zone or
-   the delegation is the maintainer's to put right; the certificate's renewal by TXT needs it too.
+   client. node-b itself is up and answers when the name is pointed at it by hand. The zone is
+   served, with the right address, by the maintainer's own three name servers, which the registry
+   does not name yet: changing the delegation at the registrar to those three is what is left, and
+   is the maintainer's. The certificate's renewal by TXT needs it too.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
 5. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a

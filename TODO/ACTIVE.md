@@ -6,32 +6,35 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-22).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` carries the `feature/peers`, `feature/harness-native`,
-  `feature/rtpengine-native` and `feature/sipp-check-it` merges, and was pushed on 2026-12-22 at
-  the maintainer's word: read hosted CI's result when it has ended. The release
-  suite on this tree is 1716, 1711 passed, 5 skipped.
+- State: local `develop` carries the merges of 2026-12-23 (a client registered through two nodes
+  rings once; a node's own WebSocket origin; a UDP listener's abort on stopping), **not pushed**:
+  the release suite has not run on the merged tree. `origin/develop` is at `eaf00d9`, hosted CI
+  green. Each branch passed its own gate (the record): 1724 and 1714 passed, 5 skipped each.
+- In progress: `tools/ci.sh release` on merged `develop`, about 1727 passed and 5 skipped expected.
+  A first run on jupiter was stopped while compiling: the claim had gone from the board (jupiter
+  had restarted) and others held the cores. Mars answers ping but not ssh. A `claim-board wait`
+  for 2 cores on the other three is queued; its result is in `build/flows/wait.out`. Look at the
+  board before starting, and again if a run outlasts its claim.
+- Then, in order: push `develop` if it passes (Decisions, 2026-12-23); `tools/ci.sh console` on
+  `feature/react-router` under Node 26 or 22.22.2 (the container has no Node), commit, merge; the
+  rest of Dependencies to their latest, reporting the audit before and after to the coordinating
+  session; then the list below. Deploying the router fix to node-b waits on the maintainer.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
-  `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (19) and `cluster.sh --lua` (19), all passing
-  on neptune on 2026-12-02. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
+  `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
+  on jupiter on 2026-12-23. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
   run `e2e` yet (the maintainer, 2026-12-02). How it was launched there: `/root/athenasip-native-e2e`
   (`e2e.sh`, `release-e2e.sh`), `docker run --rm --userns host -v $PWD/src:/src -v
   $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh /e2e.sh`; but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- In progress: the harness items' first case, two flows on two nodes, which found a defect (The
-  harnesses, below). Its unit tests are red (the
-  item has the result) and go with the fix on `feature/instance-across-nodes`, to the design the
-  maintainer chose on 2026-12-22 (Decisions). mars has the build tree, `/root/athenasip-flows`;
-  `build/flows/red.sh` (gitignored) rebuilds it and runs a filter.
-- Next, in order: (1) that defect; (2) a node's own WebSocket origin allowed by default
-  (Found setting up node-b); (3) the other harness items; (4) `dannan::config` with the repin to
+- Next, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
   `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
-  `src/config_schema.cpp`; (5) the rest of Next.
+  `src/config_schema.cpp`; (3) the rest of Next.
 - Owed: nothing to AthenaPhone (its retest passed).
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside
   TLS and WSS, forwarded from outside to node-b only; its WebSocket origins include the socket's
@@ -205,6 +208,10 @@ Dated, and not reopened without asking.
   peer's ordinary request carries `Reject-Contact` for it. The Request-URI stays the address of
   record, so the peer's policy still applies, and an older peer ignores the headers. Not taken: a
   Path with a flow token, which skips the peer's policy.
+- (2026-12-23) **Commits and pushes are made as the work needs them** (the maintainer: "commit and
+  push when you need to"), without asking each time: finished, gated work on a feature branch, its
+  merge into `develop`, and `develop`'s push. Tags, releases, `main` and deploys still wait for his
+  word each time.
 - (2026-12-22) **A node's own WebSocket origin is allowed without being listed** (the maintainer):
   it is never cross-site, and a client that sends it was refused with a 403.
 - (2026-11-30) **SIP between nodes runs over Dannan's listener and connector, under `peers:`** (the
@@ -556,41 +563,41 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 
 ### The harnesses (free since 2026-12-02)
 
-- [ ] **Two RFC 5626 flows on two nodes are two targets** (found 2026-12-22 by reading, and
-      shown by tests the same day). The console phone registers reg-id 1 and 2 with one +sip.instance, each
-      flow preferring a different node. `Proxy::_add_targets` (`src/proxy.cpp:1381`) groups an
-      instance's flows, but a flow held by another node becomes a peer target first (1411-1416),
-      with no instance. So after one flow answers 486 the call goes on to the other flow and the
-      same client is rung again; RFC 5626 5.3 allows one flow per instance in the target set, and
-      moves on only for a 408 or a 430. Beside it, `_send_best` (1657) turns a 430 into a 480 for a
-      peer too, where section 11 has 430 between proxies, so the first node could not tell a
-      failed flow from the client's own 480. The move to the other flow works today only because
-      every failure moves on.
-      - Tests, in `tests/proxy_cluster_forwarding_test.cpp`, run once on mars with the
-        cluster and outbound suites: 17, 15 passed, 2 failed as expected,
-        `OneClientWithAFlowOnEachNodeIsRungOnce` (the busy client is rung on its second flow) and
-        `APeerIsToldThatAFlowFailed` (the peer is sent 480, not 430).
-        `AFailedFlowIsReplacedByTheClientsFlowOnTheOtherNode` passes, and must go on passing.
-      - The difficulty: a peer is sent one request for all the flows it holds
-        (`ANodeHoldingTwoFlowsIsSentOneRequest`), so it may stand for several clients.
-        **Decided** (the maintainer, 2026-12-22): name the client with RFC 3841 caller preferences. An
-        instance with flows on more than one node gets one target, and the request to a peer for it
-        carries `Accept-Contact: *;+sip.instance="<urn>";require;explicit`; the node's ordinary
-        request carries `Reject-Contact` for that instance. Everything else stays one request per
-        node. The Request-URI stays the address of record, so the peer's policy still applies, and
-        an older peer ignores the headers and behaves as today. The peer honours them only from
-        another node, removes them before the client, and answers 430 when the instance's flows
-        there have all failed. The other way, a Path with a flow token (RFC 3327, RFC 5626 5.1),
-        skips the peer's policy, and only the node that sealed a token can open it.
-      - Then `cluster.sh`: `flow_callee.py` gains an instance, a reg-id, a second node and an
-        answer code; cases for a call reaching the other node's flow, a closed flow there moving
-        to the flow here, and a busy client rung once.
 - [ ] `across-cancel-ringing` failed once in five runs at `5986eaa`, not reproduced since
       (2026-10-06: 15 runs on its own, three of the full harness). Keep the next failure's logs
       (`cluster-across-cancel-ringing*.log` and both nodes') and read them before naming a cause.
 - [ ] DTMF's sipp scenarios (DTMF, every flavour, below) and the push scenario (Smaller,
       unblocked) now have a harness to run in.
 - [ ] Hosted CI running `tools/ci.sh e2e`, when the maintainer says (not yet, 2026-12-02).
+
+### Dependencies to their latest (2026-12-23, low priority)
+
+The maintainer, relayed by the coordinating session: update common packages and dependencies to
+their latest versions, at a low priority. The stack's own libraries stay at their planned pins. On
+`feature/dependencies` (worktree `build/dependencies`), nothing tested yet; the audits are in
+`build/deps-audit/`.
+
+- [ ] First, alone, on `feature/react-router` (worktree `build/react-router`): react-router-dom
+      7.18.4 to 7.18.8, past both advisories, the only shipped package with any. `npm audit` 10 to
+      8. To do: `tools/ci.sh console`, commit, merge; deploying it waits on the maintainer.
+- [ ] The console's lockfile: `npm audit` 10 (3 critical, 5 high, 2 moderate) before, 0 after. Vite
+      7 to 8, Vitest 3 to 5, TypeScript 5 to 7, jsdom 27 to 31, plugin-react 5 to 6, JsSIP 3.13.8 to
+      3.15.1, react-router-dom 7.18.4 to 7.18.8. Only react-router was shipped, and its two
+      advisories are in server rendering and the turbo-stream deserialiser; the console uses
+      `BrowserRouter` alone, so neither looks reachable in what is deployed. Node to build is now
+      22.22.2 or newer. To do: `tools/ci.sh console` on a build machine under Node 26, and the
+      browser call, for JsSIP.
+- [ ] CI: CodeQL's action v3 to v4, Node 22 to 26. The others are at their latest major.
+- [ ] Images: coturn 4.18.0 to 4.19.2, Redis 7 to 8. To do: bring the quickstart up on them once.
+      The Redis image is not test-only: it is the quickstart's datastore, pulled by whoever runs it,
+      not shipped by us. Redis is the canonical datastore, so Valkey there would be the maintainer's
+      decision.
+- [ ] `drachtio/rtpengine:latest`, in the quickstart and the interop stack, was last built in
+      2021-03 (amd64 only) and faces the network. Replace it with Debian's rtpengine, as
+      `test/interop/rtpengine/Dockerfile` builds it.
+- [ ] The vendored Boost.MQTT5 is 1.89.0, unchanged; 1.93.0 is the latest. Whether that still builds
+      on Debian's Boost 1.83 is to be tried, or it waits for the stack's Boost.
+- Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.
 
 ### rtpengine's DTLS key (2026-11-30)
 
@@ -683,12 +690,6 @@ integration plan has it). Later, each gated in that document: Lugh sign-in; the 
 
 ### Found setting up node-b (2026-11-01)
 
-- [ ] **A node's own origin is allowed by default** (found 2026-12-01; decided 2026-12-22). React Native's WebSocket, as AthenaPhone's JsSIP engine uses it, sends
-      `Origin: https://<public name>:<wss port>`, the socket's own origin, and node-b's
-      `sip.websocket_allowed_origins` listed only the console's `https://<public name>`, so the
-      upgrade got 403. Fixed on node-b by listing it. A socket's own origin is never cross-site,
-      so allowing `https://<public_address>:<port>` and the bare name without being told would be
-      the least astonishing. To do, with a test from RFC 6455 10.2.
 - [ ] **PROXY protocol v2 from a trusted proxy**, on the HTTP and WebSocket listeners
       (asked of the maintainer, not yet answered: Waiting on the maintainer, 3). Behind HAProxy
       every connection comes from HAProxy, so the per-source API limits are shared by everyone,

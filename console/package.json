@@ -23,7 +23,7 @@
     "jssip": "^3.10.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "react-router-dom": "^7.9.1"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

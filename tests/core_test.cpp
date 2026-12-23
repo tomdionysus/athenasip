@@ -21,6 +21,7 @@
 #include "helpers/sync_event_system_helper.h"
 #include "mocks/connection_mock.h"
 #include "mocks/logger_mock.h"
+#include "servers/server.h"
 #include "transactions/non_invite_server_transaction.h"
 
 using namespace athenasip;
@@ -211,6 +212,49 @@ TEST(CoreTest, ChannelCloseIsIdempotent) {
 
   f.on_strand([&]() { f.core->channel_close_all(); });
   EXPECT_EQ(connection->close_calls, 1);
+}
+
+namespace {
+
+// A listener that accepts one more connection as it is stopped, and says whether that flow was closed by the time the
+// listener was freed: a flow's socket and timers run on its listener's io_context, which goes with it.
+class LateListener : public servers::Server {
+ public:
+  LateListener(std::shared_ptr<Logger> logger, std::shared_ptr<Core> core, std::shared_ptr<Channel>& accepted, bool& closed_first)
+      : Server(std::move(logger), std::move(core)), _accepted(accepted), _closed_first(closed_first) {}
+
+  ~LateListener() {
+    _closed_first = _core->call_on_strand([this]() { return _accepted && _accepted->state == Channel::State::Closed; });
+  }
+
+  void start() override {}
+  void stop() override {
+    _accepted = std::make_shared<Channel>(_logger, _core, std::make_shared<MockConnection>("tcp", "192.0.2.60"));
+    _accepted->start();
+  }
+
+ private:
+  std::shared_ptr<Channel>& _accepted;
+  bool& _closed_first;
+};
+
+}  // namespace
+
+// A connection accepted after a stopping node has closed its flows, and before its listeners have stopped, is closed
+// too, while its listener is still there.
+TEST(CoreTest, AFlowAcceptedAsTheNodeStopsIsClosedBeforeItsListenerGoes) {
+  Fixture f;
+
+  std::shared_ptr<Channel> accepted;
+  bool closed_first = false;
+  f.core->server_register(std::make_shared<LateListener>(f.logger, f.core, accepted, closed_first));
+
+  f.on_strand([&]() { f.core->channel_close_all(); });
+  f.core->server_stop_all();
+
+  ASSERT_NE(accepted, nullptr);
+  EXPECT_TRUE(closed_first);
+  f.on_strand([&]() { accepted->close(); });
 }
 
 // RFC 3261 10.3 step 7: a successful REGISTER stores the contact as a binding.

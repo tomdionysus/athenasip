@@ -9,22 +9,10 @@ update them as files move.
 **Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `origin/develop` is at `5842b0a`, the merges of 2026-12-23 (a client registered through two
-  nodes rings once; a node's own WebSocket origin; a UDP listener's abort on stopping): 1727 passed,
-  0 failed, 5 skipped on the merged tree. **Hosted CI on it failed, in `asan` alone** (run
-  51393520073; the other seven jobs passed), so nothing more is pushed until that is understood:
-  heap-use-after-free in `ClusterTlsTest.ANodeOpensTlsToAPeerAndKnowsWhoItIs`. The fixture's
-  `~PeerServer` (`src/servers/peer_server.cpp:22`) freed its listener's io_context on the test's
-  thread; then `Core::channel_close_all`, on the global one, dropped a channel's last hold on a
-  `StreamConnection` whose Dannan `Stream` has a timer on that context. To settle: whether the
-  node itself can stop in that order, or only the fixture. The log is `build/flows/ci-failed.log`.
-- Local `develop` also has `feature/react-router` (7.18.8) merged, not pushed: 258 console tests
-  passed of 258 under Node 22. Deploying it to node-b waits on the maintainer.
-- `feature/presence-keys` (worktree `build/presence-keys`): `tools/ci.sh release` 1731 passed, 0
-  failed, 5 skipped on mars. Three of its four tests were seen red on the old code; the fourth,
-  `EveryKeyAPresenceScriptTouchesIsDeclared`, needs a Redis, which that run lacked, so it was
-  skipped: being rerun with one (`build/flows/red2.out`). Red there, it merges; then tell Mimir that
-  its replayed bodies changed.
+- State: `develop` is pushed with the shutdown fix, the presence scripts and react-router 7.18.8
+  (1732 passed, 0 failed, 5 skipped; `TODO/COMPLETED.md`, 2026-12-23). Hosted CI on it is still to be
+  read, `asan` above all: its use-after-free on `5842b0a` is what the shutdown fix is for. Deploying
+  the router fix to node-b waits on the maintainer.
 - `feature/dependencies` (worktree `build/dependencies`): 258 console tests passed of 258 under Node
   26. Left before merging: the quickstart brought up once with the new images,
   `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`, the browser call for JsSIP, and the audit

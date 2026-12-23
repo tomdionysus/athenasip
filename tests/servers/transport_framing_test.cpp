@@ -6,14 +6,13 @@
 //
 #include <gtest/gtest.h>
 
-#include <thread>
-
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <thread>
 #include <type_traits>
 
 #include "../helpers/core_fixture_helper.h"
@@ -148,13 +147,14 @@ struct TcpFixture : CoreFixture {
   TcpFixture() {
     seed_realm("example.com");
     server = std::make_shared<servers::TCPServer>(logger, core, "127.0.0.1", 0);
+    core->server_register(server);
     server->start();
   }
 
   ~TcpFixture() {
     on_strand([this]() { core->channel_close_all(); });
     settle();
-    server->stop();
+    core->server_stop_all();
   }
 
   std::uint16_t port() const { return server->port(); }
@@ -167,13 +167,14 @@ struct TlsFixture : CoreFixture {
     seed_realm("example.com");
     server = std::make_shared<servers::TLSServer>(logger, core, "127.0.0.1", 0);
     EXPECT_TRUE(server->set_certificates(kCert, kKey));
+    core->server_register(server);
     server->start();
   }
 
   ~TlsFixture() {
     on_strand([this]() { core->channel_close_all(); });
     settle();
-    server->stop();
+    core->server_stop_all();
   }
 
   std::uint16_t port() const { return server->port(); }

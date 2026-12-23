@@ -4393,3 +4393,20 @@ build because rsync put back the header's older date: after a red build, touch w
 Both branches merged (2026-12-23): `tools/ci.sh release` on the merged `develop`, built from scratch in
 the trixie container on mars: 1727 passed, 0 failed, 5 skipped. The e2e harness was not run again on the
 merged tree. Pushed to `develop`; no tag, no release.
+
+## Shutdown, presence scripts and react-router (2026-12-23)
+
+- A flow accepted while a node stops is closed before its listener is freed. Shutdown closed the flows,
+  then stopped and freed the listeners; a connection accepted between the two was filed with nothing
+  left to close it, and its socket and timers outlived the listener's io_context. Hosted `asan` found it
+  on `5842b0a` (run 51393520073), in `ClusterTlsTest.ANodeOpensTlsToAPeerAndKnowsWhoItIs`; it was older
+  than that push, and in the node as much as the fixture, for the TCP, TLS, WebSocket and peer listeners.
+  `Core::server_stop_all` closes the flows again once the listeners have stopped, and the stream fixtures
+  stop as the node does. `CoreTest.AFlowAcceptedAsTheNodeStopsIsClosedBeforeItsListenerGoes` failed on
+  the old `core.cpp` and passes on the new.
+- The presence scripts declare every key they touch: two bodies became one compare-and-set, tried again
+  at most ten times (`docs/redis-scripts.md`). Its four tests failed on the old code and pass on the new.
+- react-router 7.18.8, for its security advisories: 258 console tests passed of 258 under Node 22. Not
+  deployed.
+- Gate on the three together, `tools/ci.sh release` on mars with a Redis and a broker: 1732 passed, 0
+  failed, 5 skipped, of 1737. `e2e` was not rerun.

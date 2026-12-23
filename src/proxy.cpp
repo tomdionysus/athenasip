@@ -200,6 +200,44 @@ void apply_edits(const std::shared_ptr<SIPMessage>& copy, const std::vector<poli
   }
 }
 
+bool from_peer(const std::shared_ptr<SIPMessage>& request) {
+  const auto channel = request->channel.lock();
+  return channel && !channel->peer_node().empty();
+}
+
+// RFC 3841 9.2: how one node names a client to another, by its RFC 5626 instance. Accept-Contact asks for that client
+// and no other; Reject-Contact leaves it out.
+constexpr const char* kClientPrefix = "*;+sip.instance=\"";
+constexpr const char* kAcceptSuffix = "\";require;explicit";
+constexpr const char* kRejectSuffix = "\"";
+
+// The instance a caller preference names, when it is exactly what a node writes.
+std::optional<std::string> client_named(const std::string& value, const std::string& suffix) {
+  const std::string prefix = kClientPrefix;
+  if (value.size() <= prefix.size() + suffix.size() || !value.starts_with(prefix) || !value.ends_with(suffix)) return std::nullopt;
+
+  const auto instance = value.substr(prefix.size(), value.size() - prefix.size() - suffix.size());
+  if (instance.find('"') != std::string::npos) return std::nullopt;
+  return instance;
+}
+
+// The clients a peer node named in Accept-Contact or Reject-Contact. Nothing for a request from anywhere else.
+std::set<std::string> clients_named(const std::shared_ptr<SIPMessage>& request, const std::string& field, const std::string& suffix) {
+  std::set<std::string> named;
+  if (!from_peer(request) || !request->header->contains(field)) return named;
+
+  for (const auto& value : request->header->headers_map[field]) {
+    if (auto instance = client_named(value->to_string(), suffix)) named.insert(*instance);
+  }
+  return named;
+}
+
+// Between nodes only: taken off before the request reaches the client.
+void remove_clients_named(const std::shared_ptr<SIPMessage>& copy, const std::string& field, const std::string& suffix) {
+  if (!copy->header->contains(field)) return;
+  copy->header->remove_value(field, [&suffix](std::shared_ptr<headers::Header> value) { return client_named(value->to_string(), suffix).has_value(); });
+}
+
 std::size_t wire_size(const std::shared_ptr<SIPMessage>& message) {
   message->header->clear("Content-Length");
   message->header->add("Content-Length", std::make_shared<UIntHeader>(message->body.size()));
@@ -756,6 +794,11 @@ void Proxy::_determine_targets(const std::shared_ptr<SIPMessage>& request, const
     auto into = std::make_shared<std::vector<Target>>();
     _expand(context, std::move(decision.targets), 0, into, [this, self, context, into]() {
       if (into->empty()) {
+        // RFC 5626 section 11: a peer that named a client is told its flows here have gone, and tries its others.
+        if (!clients_named(context->request, "Accept-Contact", kAcceptSuffix).empty()) {
+          return _send_status(context->server, context->request, 430, "Flow Failed");
+        }
+
         _logger->info("No target for " + context->request->header->request_uri->to_string() + " - 480");
         return _send_status(context->server, context->request, 480, "Temporarily Unavailable");
       }
@@ -776,7 +819,8 @@ void Proxy::_expand(const std::shared_ptr<Context>& context, std::vector<policy:
   auto spec = specs[index];
 
   if (spec.kind == policy::Target::Kind::Uri) {
-    if (spec.uri) {
+    // A peer that named a client wants only that client; anywhere else the call may go is the peer's to try.
+    if (spec.uri && clients_named(context->request, "Accept-Contact", kAcceptSuffix).empty()) {
       Target target;
       target.uri = spec.uri;
       target.next_hop = spec.next_hop ? spec.next_hop : spec.uri;
@@ -1021,6 +1065,13 @@ void Proxy::_forward_target(const std::shared_ptr<Context>& context, const Targe
   // RFC 5626 5.3: a dead outbound flow fails, and the client's next flow takes its place.
   if (target.dead) {
     _logger->info("The outbound flow for " + target.uri->to_string() + " has gone - trying the client's next flow");
+
+    if (!context->best) {
+      context->best = context->request->generate_response();
+      context->best->header->response_code = 430;
+      context->best->header->response_message = "Flow Failed";
+    }
+
     _try_other_flow(context);
     return _forward_next(context);
   }
@@ -1113,6 +1164,9 @@ void Proxy::_unreachable(const std::shared_ptr<Context>& context) {
   unavailable->header->response_message = "Temporarily Unavailable";
 
   if (!context->best) context->best = unavailable;
+
+  // A peer node that cannot be reached is a failed flow for the client it was asked for.
+  if (!context->current.instance.empty()) _try_other_flow(context);
   _forward_next(context);
 }
 
@@ -1130,6 +1184,13 @@ void Proxy::_forward_to(const std::shared_ptr<Context>& context, const Target& t
   if (context->cseq_offset != 0) shift_cseq(copy, static_cast<std::int64_t>(context->cseq_offset));
 
   apply_edits(copy, context->edits);
+
+  if (from_peer(context->request)) {
+    remove_clients_named(copy, "Accept-Contact", kAcceptSuffix);
+    remove_clients_named(copy, "Reject-Contact", kRejectSuffix);
+  }
+  if (!target.only_instance.empty()) copy->header->add("Accept-Contact", kClientPrefix + target.only_instance + kAcceptSuffix);
+  for (const auto& instance : target.without_instances) copy->header->add("Reject-Contact", kClientPrefix + instance + kRejectSuffix);
 
   if (context->rewrite_contact) _rewrite_contact(copy, context->request->channel.lock());
 
@@ -1351,8 +1412,10 @@ void Proxy::_branch_failed(const std::shared_ptr<Context>& context, const std::s
     if (auto core = _core.lock()) core->trunk_response_count(context->current.trunk, static_cast<std::uint16_t>(code));
   }
 
-  // Serial forking: keep the lowest code as the best response and try the next target.
-  if (!context->best || code < context->best->header->response_code) context->best = response;
+  // Serial forking: keep the lowest code as the best response and try the next target. A 430 says only that a flow
+  // failed, so any other answer is better.
+  const int best = context->best ? context->best->header->response_code : 0;
+  if (best == 0 || best == 430 || (code != 430 && code < best)) context->best = response;
 
   // RFC 3263 4.3: a 503 is the server failing, so the target's next DNS hop is tried.
   if (code == 503 && _try_next_hop(context)) return;
@@ -1376,8 +1439,8 @@ void Proxy::_branch_failed(const std::shared_ptr<Context>& context, const std::s
 }
 
 // Builds the target set for an address of record (RFC 3261 16.5). RFC 5626 5.3: an instance's flows form one
-// target, most recently registered first, with the rest held back in other_flows. An ordinary binding is a
-// target of its own.
+// target, most recently registered first, with the rest held back in other_flows, whichever node holds each. An
+// ordinary binding is a target of its own.
 void Proxy::_add_targets(const std::shared_ptr<Context>& context, std::vector<types::Location> bindings, std::vector<Target>& into) const {
   std::stable_sort(bindings.begin(), bindings.end(), [](const types::Location& a, const types::Location& b) {
     return a.registered_at != b.registered_at ? a.registered_at > b.registered_at : a.reg_id > b.reg_id;
@@ -1387,31 +1450,77 @@ void Proxy::_add_targets(const std::shared_ptr<Context>& context, std::vector<ty
 
   // A request from a peer node is only for the flows held here; the peer forks to the rest. Forwarding those
   // as well would ring devices twice or loop.
-  const auto arrived = context->request->channel.lock();
-  const bool from_peer = arrived && !arrived->peer_node().empty();
+  const bool peer_asks = from_peer(context->request);
+
+  // RFC 3841: the peer may ask for one client's flows, or for all but some clients'.
+  if (peer_asks) {
+    const auto only = clients_named(context->request, "Accept-Contact", kAcceptSuffix);
+    const auto without = clients_named(context->request, "Reject-Contact", kRejectSuffix);
+    std::erase_if(bindings, [&only, &without](const types::Location& binding) {
+      const auto instance = binding.reg_id != 0 ? binding.instance : std::string();
+      return (!only.empty() && !only.contains(instance)) || (!instance.empty() && without.contains(instance));
+    });
+  }
+
+  // RFC 8599: any node can push, so a push binding is pushed from here wherever its flow was. A request from a
+  // peer is for the flows held here and is not pushed again.
+  auto pushed = [&core, peer_asks](const types::Location& binding) {
+    if (!core || !binding.push || peer_asks) return false;
+    const auto pn = push::notification_of(*binding.contact);
+    return pn && core->push_service(pn->provider);
+  };
+
+  // Where each client's flows are reached, by node, with this one as the empty name. A client on more than one node is
+  // asked for by name, so that its flows form one target; the rest of a node's bindings share one request.
+  std::map<std::string, std::set<std::string>> nodes_of;
+  if (core && !peer_asks) {
+    for (const auto& binding : bindings) {
+      if (!binding.contact || binding.reg_id == 0 || binding.instance.empty() || pushed(binding)) continue;
+      const bool elsewhere = _held_elsewhere(*core, binding) && _peer_target(*core, binding.node_id, context->request);
+      nodes_of[binding.instance].insert(elsewhere ? binding.node_id : std::string());
+    }
+  }
+  auto named = [&nodes_of](const types::Location& binding) {
+    const auto found = binding.reg_id != 0 ? nodes_of.find(binding.instance) : nodes_of.end();
+    return found != nodes_of.end() && found->second.size() > 1;
+  };
+
+  auto add_flow = [&context, &into](Target target) {
+    const bool first_of_instance = context->other_flows.find(target.instance) == context->other_flows.end();
+    auto& others = context->other_flows[target.instance];
+    (first_of_instance ? into : others).push_back(std::move(target));
+  };
 
   std::set<std::string> forwarded_to;
+  std::set<std::pair<std::string, std::string>> asked_for;
 
   for (const auto& binding : bindings) {
     if (!binding.contact) continue;
 
-    // RFC 8599: any node can push, so a push binding is pushed from here wherever its flow was. A request from a
-    // peer is for the flows held here and is not pushed again.
-    if (core && binding.push && !from_peer) {
-      if (const auto pn = push::notification_of(*binding.contact); pn && core->push_service(pn->provider)) {
-        auto target = _target_for(binding);
-        target.push = binding;
-        into.push_back(std::move(target));
-        continue;
-      }
+    if (pushed(binding)) {
+      auto target = _target_for(binding);
+      target.push = binding;
+      into.push_back(std::move(target));
+      continue;
     }
 
     // Bindings are shared across the cluster; flows are not. A flow held by another node is reached through
-    // that node, once per node.
+    // that node, once per node, and once more for each client named to it.
     if (core && _held_elsewhere(*core, binding)) {
-      if (from_peer) continue;
+      if (peer_asks) continue;
 
       if (auto peer = _peer_target(*core, binding.node_id, context->request)) {
+        if (named(binding)) {
+          if (!asked_for.emplace(binding.node_id, binding.instance).second) continue;
+          peer->instance = binding.instance;
+          peer->only_instance = binding.instance;
+          add_flow(std::move(*peer));
+          continue;
+        }
+
+        for (const auto& [instance, nodes] : nodes_of) {
+          if (nodes.size() > 1 && nodes.contains(binding.node_id)) peer->without_instances.push_back(instance);
+        }
         if (forwarded_to.insert(binding.node_id).second) into.push_back(std::move(*peer));
         continue;
       }
@@ -1425,14 +1534,7 @@ void Proxy::_add_targets(const std::shared_ptr<Context>& context, std::vector<ty
       continue;
     }
 
-    const bool first_of_instance = context->other_flows.find(target.instance) == context->other_flows.end();
-    auto& others = context->other_flows[target.instance];
-
-    if (first_of_instance) {
-      into.push_back(std::move(target));
-    } else {
-      others.push_back(std::move(target));
-    }
+    add_flow(std::move(target));
   }
 }
 
@@ -1594,6 +1696,10 @@ bool Proxy::_try_other_flow(const std::shared_ptr<Context>& context) {
   auto next = std::move(found->second.front());
   found->second.erase(found->second.begin());
 
+  // What _expand said of the client's first flow holds for every one.
+  next.ring_timeout = context->current.ring_timeout;
+  next.subscriber = context->current.subscriber;
+
   context->targets.insert(context->targets.begin() + static_cast<std::ptrdiff_t>(context->next), std::move(next));
   return true;
 }
@@ -1653,8 +1759,8 @@ void Proxy::_send_best(const std::shared_ptr<Context>& context) {
 
   if (!context->best) return _send_status(context->server, context->request, 480, "Temporarily Unavailable");
 
-  // RFC 5626 section 11: 430 Flow Failed is between proxies; the caller gets a 480.
-  if (context->best->header->response_code == 430) {
+  // RFC 5626 section 11: 430 Flow Failed is between proxies, so a peer node is told; the caller gets a 480.
+  if (context->best->header->response_code == 430 && !from_peer(context->request)) {
     context->answered = true;
     return _send_status(context->server, context->request, 480, "Temporarily Unavailable");
   }

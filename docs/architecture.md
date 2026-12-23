@@ -161,6 +161,13 @@ Forwarding rules:
 - A node that reads a binding it does not own forwards the request, unchanged and still
   addressed to the subscriber, to the owning node's inter-node listener: once per node,
   however many flows that node holds.
+- A client with flows on more than one node is the exception, because RFC 5626 5.3 allows one
+  of its flows at a time. A request to a peer for that client names it (RFC 3841):
+  `Accept-Contact: *;+sip.instance="<urn:uuid:...>";require;explicit`. The same peer's
+  ordinary request, for whatever else it holds, leaves the client out with `Reject-Contact:
+  *;+sip.instance="<urn:uuid:...>"`. A node acts on these only from a peer, and removes them
+  before the request reaches the client. A caller's own preferences are passed on untouched
+  and are not acted on.
 - The receiving node delivers to the flows it holds and never forwards a peer's request
   to a third node.
 - A request from a peer is not challenged; the first node already challenged the caller.
@@ -176,7 +183,10 @@ Outbound (RFC 5626):
   `Location.reg_id`), not by its Contact. Registering the same pair from a new flow
   replaces the old one; a second `reg-id` is a second flow from the same client.
 - A call tries the client's flows one at a time, most recently registered first. A 408 or
-  430 moves to the next flow. A lost flow is never replaced by the Contact (5.3).
+  430 moves to the next flow, whichever node holds it, and so does a peer that cannot be
+  reached. A lost flow is never replaced by the Contact (5.3).
+- 430 Flow Failed is said between nodes only: a peer hears it when every flow it asked for
+  here has failed, and a caller hears 480 (section 11). Any other answer is preferred to it.
 - Keep-alives: a double CRLF on TCP and TLS is answered with CRLF, and a STUN Binding
   request on the SIP UDP port with the source address (4.4).
 

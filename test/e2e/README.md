@@ -110,6 +110,7 @@ from `--ca-init` and `--ca-node` (written under `test/e2e/work/cluster/`).
 | `across-media`, `across-media-anchored-once` | Media crosses, through the first node's relay and not the second's |
 | `across-cancel-ringing`, `across-busy`, `across-delayed-offer`, `across-hold-resume`, `across-invite-timeout` | The single-node scenarios, across the two nodes |
 | `one-node-tcp-flow`, `across-tcp-flow`, `one-node-ws-flow`, `across-ws-flow` | A callee reachable only down the TCP or WebSocket connection it registered on (`flow_callee.py`) |
+| `across-two-flows`, `across-two-flows-closed`, `across-two-flows-busy` | One client with a flow to each node (RFC 5626): it is reached down the other node's flow, down this node's when that one has closed, and is rung once when it is busy |
 | `across-call-records` | Both nodes list the same call records, and a call across them names both |
 | `across-blf`, `across-blf-call` | Carol's BLF key for Bob held by node B (the watcher, `E2E_NET`23) lights and goes dark for a call Alice makes through node A: node A's call record and its signal on the bus are what node B notifies from |
 | `failover` | Last, because it kills node A: the callee registered through node A registers again through node B, and a new call reaches it within a minute |

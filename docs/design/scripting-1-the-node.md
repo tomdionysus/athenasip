@@ -89,7 +89,7 @@ these exceptions, which RFC 3261 16.7 leaves to the proxy and a script may own:
 
 Everything else there is fixed by the RFCs: 2xx and 6xx end the search, 503 tries the
 next DNS hop (RFC 3263 4.3), 408 and 430 try the instance's next flow (RFC 5626), the best
-503 goes upstream as 500 (16.7 step 6) and a 430 as 480, timer C cancels a branch that
+503 goes upstream as 500 (16.7 step 6) and a 430 as 480 (as 430 to a peer node), timer C cancels a branch that
 only rang, and the CANCEL path is untouched.
 
 Media (`_anchor_media :1256`) is mechanism with policy inputs: whether to anchor and

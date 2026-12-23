@@ -86,7 +86,9 @@
   <recv response="100" optional="true"/>
   <recv response="180" optional="true"/>
 
-  <recv response="200" rtd="true">
+  <!-- RFC 3261 12.1.2, 12.2.1.1: the 200 gives the dialog its route set and its remote target, which
+       is where the ACK goes and every request after it. -->
+  <recv response="200" rtd="true" rrs="true">
     <action>
       <!-- The answer names the relay too, not the callee. -->
       <ereg regexp="c=IN IP4 [0-9]+\.[0-9]+\.[0-9]+\.(10|30|31)[^0-9]" search_in="body" check_it="true" assign_to="anchored"/>
@@ -96,7 +98,7 @@
   <send>
     <![CDATA[
 
-      ACK sip:[field3]@[field0] SIP/2.0
+      ACK [next_url] SIP/2.0
       Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
       From: <sip:[field1]@[field0]>;tag=uac-[call_number]
       [last_To:]
@@ -121,7 +123,7 @@
   <send retrans="500">
     <![CDATA[
 
-      BYE sip:[field3]@[field0] SIP/2.0
+      BYE [next_url] SIP/2.0
       Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
       From: <sip:[field1]@[field0]>;tag=uac-[call_number]
       [last_To:]

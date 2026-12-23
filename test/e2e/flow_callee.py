@@ -15,13 +15,19 @@ It registers over TCP or a WebSocket, keeps that connection, and answers one cal
 so a call reaches it down the flow or not at all, like a browser or a phone behind NAT.
 sipp cannot do this: it registers in one run and listens in another.
 
+With --instance and --second-host it is one client with a flow to each of two nodes (RFC 5626),
+and the call must arrive once, down the flow --expect-flow names.
+
 Exit status 0 when the whole call was seen, 1 otherwise. Standard library only; the
 transports are test/interop/smoke.py's.
 """
 
 import argparse
 import os
+import queue
 import sys
+import threading
+import time
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interop"))
@@ -87,6 +93,73 @@ def response_to(request, code, reason, contact=None, body=""):
     return CRLF.join(lines)
 
 
+class Flow:
+    """One registration and the connection it was made over."""
+
+    def __init__(self, args, host, reg_id, instance):
+        self.args = argparse.Namespace(**{**vars(args), "host": host})
+        self.reg_id = reg_id
+
+        self.stream = connect(self.args, args.transport)
+        if args.transport == "tcp":
+            self.stream = BodyStream(self.stream._socket, "tcp")
+
+        # A WebSocket client's Contact names nothing reachable, on purpose (RFC 7118 section 5).
+        self.local = self.stream.local() if args.transport == "tcp" else f"{uuid.uuid4().hex[:12]}.invalid"
+        self.contact = f"sip:{args.user}@{self.local};transport={args.transport}"
+
+        # RFC 5626 4.2: the instance and the reg-id make the registration a flow of one client.
+        self.outbound = {}
+        if instance:
+            self.outbound = {"contact_parameters": f';+sip.instance="<{instance}>";reg-id={reg_id}', "supported": "outbound, path"}
+
+    def _register(self, call_id, cseq, authorization=None):
+        branch = f"z9hG4bK{uuid.uuid4().hex[:12]}"
+        self.stream.send(register_message(self.args, self.args.transport, branch, call_id, cseq, self.local, authorization, **self.outbound))
+        return self.stream.receive()
+
+    def register(self):
+        call_id = f"flow-callee-{uuid.uuid4().hex[:12]}"
+
+        challenged = self._register(call_id, 1)
+        if status_of(challenged) != 401:
+            print(f"REGISTER was answered {status_of(challenged)}, not challenged", flush=True)
+            return False
+
+        challenge = parse_challenge(header(challenged, "WWW-Authenticate"))
+        registered = self._register(call_id, 2, authorization_for(self.args, challenge, f"sip:{self.args.realm}"))
+        if status_of(registered) != 200:
+            print(f"REGISTER was refused: {status_of(registered)}", flush=True)
+            return False
+
+        print(f"registered flow {self.reg_id} with {self.args.host} over {self.args.transport} from {self.stream.local()}", flush=True)
+        return True
+
+    def read_into(self, inbox):
+        """Reads the connection on a thread of its own; what ends the reading is put last."""
+
+        def read():
+            try:
+                while True:
+                    inbox.put((self, self.stream.receive()))
+            except Exception as error:  # noqa: BLE001 - handed to the main thread
+                inbox.put((self, error))
+
+        threading.Thread(target=read, daemon=True).start()
+
+    def answer(self, invite, code):
+        if code != 200:
+            self.stream.send(response_to(invite, code, "Busy Here" if code == 486 else "Refused"))
+            return
+
+        # Answer in kind when there was an offer. No media is sent: this tests signalling.
+        host = self.stream.local().rsplit(":", 1)[0]
+        body = ""
+        if "application/sdp" in (header(invite, "Content-Type") or ""):
+            body = CRLF.join(["v=0", f"o=bob 1 1 IN IP4 {host}", "s=-", f"c=IN IP4 {host}", "t=0 0", "m=audio 40000 RTP/AVP 8", "a=rtpmap:8 PCMA/8000", ""])
+        self.stream.send(response_to(invite, 200, "OK", self.contact, body))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True)
@@ -99,64 +172,71 @@ def main():
     parser.add_argument("--ws-port", type=int, default=9500)
     parser.add_argument("--ws-path", default="/")
     parser.add_argument("--timeout", type=float, default=30)
+    parser.add_argument("--instance", help="the client's +sip.instance, a URN; given, it registers for outbound (RFC 5626)")
+    parser.add_argument("--second-host", help="a second node, for a second flow (reg-id 2) registered after the first")
+    parser.add_argument("--close-second", action="store_true", help="close the second flow once registered, without taking its binding away")
+    parser.add_argument("--answer", type=int, default=200, help="the final response to the INVITE")
+    parser.add_argument("--expect-flow", type=int, default=1, help="the reg-id of the flow the call must arrive on")
     args = parser.parse_args()
 
-    stream = connect(args, args.transport)
-    if args.transport == "tcp":
-        stream = BodyStream(stream._socket, "tcp")
+    if args.second_host and not args.instance:
+        parser.error("--second-host needs --instance: two flows are one client only by its instance")
+    if args.close_second and not args.second_host:
+        parser.error("--close-second needs --second-host")
 
-    # A WebSocket client's Contact names nothing reachable, on purpose (RFC 7118 section 5).
-    local = stream.local() if args.transport == "tcp" else f"{uuid.uuid4().hex[:12]}.invalid"
-    contact = f"sip:{args.user}@{local};transport={args.transport}"
-
-    call_id = f"flow-callee-{uuid.uuid4().hex[:12]}"
-    uri = f"sip:{args.realm}"
-
-    stream.send(register_message(args, args.transport, f"z9hG4bK{uuid.uuid4().hex[:12]}", call_id, 1, local))
-    challenged = stream.receive()
-    if status_of(challenged) != 401:
-        print(f"REGISTER was answered {status_of(challenged)}, not challenged", flush=True)
+    flows = [Flow(args, args.host, 1, args.instance)]
+    if not flows[0].register():
         return 1
 
-    authorization = authorization_for(args, parse_challenge(header(challenged, "WWW-Authenticate")), uri)
-    stream.send(register_message(args, args.transport, f"z9hG4bK{uuid.uuid4().hex[:12]}", call_id, 2, local, authorization))
+    if args.second_host:
+        # Bindings are dated to the second, and the latest registered is tried first.
+        time.sleep(2)
+        flows.append(Flow(args, args.second_host, 2, args.instance))
+        if not flows[1].register():
+            return 1
+        if args.close_second:
+            flows.pop().stream.close()
+            print("closed flow 2", flush=True)
 
-    registered = stream.receive()
-    if status_of(registered) != 200:
-        print(f"REGISTER was refused: {status_of(registered)}", flush=True)
-        return 1
-
-    print(f"registered over {args.transport} from {stream.local()}", flush=True)
+    inbox = queue.Queue()
+    for flow in flows:
+        flow.read_into(inbox)
+    print("ready", flush=True)
 
     seen = []
+    wait = args.timeout
     while True:
-        message = stream.receive()
+        try:
+            flow, message = inbox.get(timeout=wait)
+        except queue.Empty:
+            break
+        if isinstance(message, Exception):
+            raise message
+
         method = method_of(message)
         if not method:
             continue
 
-        seen.append(method)
-        print(f"< {message.split(CRLF, 1)[0]}", flush=True)
+        seen.append((flow.reg_id, method))
+        print(f"< flow {flow.reg_id}: {message.split(CRLF, 1)[0]}", flush=True)
 
         if method == "INVITE":
-            # Answer in kind when there was an offer. No media is sent: this tests signalling.
-            host = stream.local().rsplit(":", 1)[0]
-            answer = ""
-            if "application/sdp" in (header(message, "Content-Type") or ""):
-                answer = CRLF.join(
-                    ["v=0", f"o=bob 1 1 IN IP4 {host}", "s=-", f"c=IN IP4 {host}", "t=0 0", "m=audio 40000 RTP/AVP 8", "a=rtpmap:8 PCMA/8000", ""]
-                )
-            stream.send(response_to(message, 200, "OK", contact, answer))
+            flow.answer(message, args.answer)
+        elif method == "ACK" and args.answer != 200:
+            # Refused. A second INVITE, on either flow, would come at once.
+            wait = 5
         elif method == "BYE":
-            stream.send(response_to(message, 200, "OK"))
+            flow.stream.send(response_to(message, 200, "OK"))
             break
         elif method not in ("ACK", "CANCEL"):
-            stream.send(response_to(message, 200, "OK"))
+            flow.stream.send(response_to(message, 200, "OK"))
 
-    stream.close()
+    for flow in flows:
+        flow.stream.close()
 
-    if seen[:1] == ["INVITE"] and "ACK" in seen and seen[-1] == "BYE":
-        print("the call arrived down the flow: INVITE, ACK, BYE", flush=True)
+    expected = ["INVITE", "ACK"] + (["BYE"] if args.answer == 200 else [])
+    if seen == [(args.expect_flow, method) for method in expected]:
+        print(f"the call arrived down flow {args.expect_flow}, once: {', '.join(expected)}", flush=True)
         return 0
 
     print(f"not the call that was expected: {seen}", flush=True)

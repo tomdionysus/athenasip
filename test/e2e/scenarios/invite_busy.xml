@@ -85,11 +85,12 @@
   <recv response="100" optional="true"/>
   <recv response="486" rtd="true"/>
 
+  <!-- RFC 3261 17.1.1.3: the ACK of a refusal carries the INVITE's own Via, branch included. -->
   <send>
     <![CDATA[
 
       ACK sip:[field3]@[field0] SIP/2.0
-      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      [last_Via:]
       From: <sip:[field1]@[field0]>;tag=uac-[call_number]
       [last_To:]
       Call-ID: [call_id]

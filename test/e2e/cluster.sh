@@ -298,6 +298,74 @@ run_flow() {
   fi
 }
 
+# One client with a flow to each node (RFC 5626): reg-id 1 to node A, the caller's node, and
+# then reg-id 2 to node B, which is tried first as the latest registered.
+run_two_flows() {
+  name="$1"
+  uac_scenario="$2"
+  expect_flow="$3"
+  shift 3
+
+  case "${name}" in
+    *${FILTER}*) ;;
+    *) return 0 ;;
+  esac
+
+  echo "  ${name}"
+
+  allocate_port
+  uac_port="${next_port}"
+  allocate_port
+  dereg_port="${next_port}"
+  callee_log="${RESULTS}/cluster-${name}-callee.log"
+
+  sipp "${UAS}" \
+    -sf /e2e/scenarios/deregister.xml -inf /e2e/bob.csv -au bob -ap bob-secret \
+    -p "${dereg_port}" -cid_str "${name}-uas-dereg-%u-%p@%s" \
+    -m 1 -r 1 -timeout 20s -timeout_error \
+    -nostdin "${NODE_A}:5060" >"${RESULTS}/cluster-${name}-uas-deregister.log" 2>&1 || true
+
+  service_start "cluster-${name}-callee" python3 test/e2e/flow_callee.py \
+    --host "${NODE_A}" --second-host "${NODE_B}" --bind "${CALLEE}" --transport tcp --user bob --password bob-secret \
+    --instance "urn:uuid:$(cat /proc/sys/kernel/random/uuid)" --expect-flow "${expect_flow}" "$@"
+
+  # Both bindings must be in the store when the call is made, a closed flow's too: without it
+  # the call would go to the other flow for want of any choice.
+  attempt=0
+  until grep -q '^ready$' "${callee_log}" 2>/dev/null &&
+    [ "$(api "http://${NODE_A}:8080/api/v1/registrations" 2>/dev/null | grep -o "\"flow_id\":\"tcp://${CALLEE}" | wc -l | tr -d ' ')" = "2" ]; do
+    attempt=$((attempt + 1))
+    if [ "${attempt}" -ge 15 ]; then
+      failed=$((failed + 1))
+      failures="${failures} ${name}"
+      echo "    failed - the callee's two flows were never both registered - see ${callee_log}"
+      node_stop "cluster-${name}-callee"
+      return 0
+    fi
+    sleep 1
+  done
+
+  caller_ok=0
+  register_caller alice.csv alice "${uac_port}" "${NODE_A}" "${RESULTS}/cluster-${name}-uac-register.log" || caller_ok=1
+  sipp "${UAC}" \
+    -sf "/e2e/scenarios/${uac_scenario}" -inf /e2e/alice.csv -au alice -ap alice-secret \
+    -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
+    -m 1 -r 1 -timeout 30s -timeout_error \
+    -trace_err -error_file "/results/cluster-${name}.err" \
+    -nostdin "${NODE_A}:5060" >"${RESULTS}/cluster-${name}.log" 2>&1 || caller_ok=1
+
+  callee_status=0
+  service_wait "cluster-${name}-callee" || callee_status=1
+
+  if [ "${caller_ok}" -eq 0 ] && [ "${callee_status}" = "0" ]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    failures="${failures} ${name}"
+    echo "    failed - see ${RESULTS}/cluster-${name}.log and cluster-${name}-callee.log"
+  fi
+}
+
 relayed_total() {
   api "http://$1:8080/metrics" 2>/dev/null | awk '/^athenasip_media_packets_relayed_total /{print $2}'
 }
@@ -350,6 +418,12 @@ run_flow one-node-tcp-flow  tcp "${NODE_A}" "${NODE_A}"
 run_flow across-tcp-flow    tcp "${NODE_B}" "${NODE_A}"
 run_flow one-node-ws-flow   ws  "${NODE_A}" "${NODE_A}"
 run_flow across-ws-flow     ws  "${NODE_B}" "${NODE_A}"
+
+# One client with a flow to each node: reached down the other node's flow, reached down this
+# node's when that one has closed, and rung once when it is busy.
+run_two_flows across-two-flows        invite_bye.xml  2
+run_two_flows across-two-flows-closed invite_bye.xml  1 --close-second
+run_two_flows across-two-flows-busy   invite_busy.xml 2 --answer 486
 
 # Call records: one per call, written by the caller's node to the shared store, so both
 # nodes list the same records and a call that crossed names both nodes.

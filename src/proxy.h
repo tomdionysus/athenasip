@@ -93,6 +93,11 @@ class Proxy : public TransactionUser {
     std::string instance;
     bool dead = false;
 
+    // RFC 3841, on a request to a peer node: the one client it is for, or the clients there it is not for because
+    // each is a target of its own.
+    std::string only_instance;
+    std::vector<std::string> without_instances;
+
     // RFC 8599: a binding this node pushes to before forwarding. The pn-* parameters are on its contact.
     std::optional<types::Location> push;
 

@@ -139,7 +139,8 @@ the lists because a session that has lost its context needs to see them first.
    tested from outside; PROXY protocol v2 (Next, Found setting up node-b); and the
    certificate's renewal, by hand with a TXT record or automated with Route 53 credentials. It
    expires 2027-01-30.
-   **The live domain does not resolve** (2026-12-23, seen again 22:56Z): the registry delegates it to
+   **The live domain is parked: the maintainer, 2026-12-24, "leave [it] for now".** Change nothing and do
+   not ask again until they raise it. What was found: it does not resolve (2026-12-23, 22:56Z); the registry delegates it to
    two AWS name servers that refuse it, so the console, SIP by name and TURN by name fail for every
    client. node-b itself is up. The hosted zone those servers belonged to no longer exists (the DNS
    session read it, 2026-12-24). The maintainer says the zone is still in AWS and carries mail; if so it

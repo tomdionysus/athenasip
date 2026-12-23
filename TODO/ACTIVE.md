@@ -27,10 +27,13 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   `package-lock.json` (`tir-admin-ui` 0.1.7 is new, for the contract's types only); run
   `src/plugin/mount.test.tsx` and `src/api/challenge.test.ts` at `b0532f1` to see them fail; then
   `tools/ci.sh console` on the implementation, and look at what the plugin build emits (one module,
-  no `process`, the manifest naming it); commit. Then the server: CORS from configured origins, none
-  by default (`src/config_schema.cpp`, the docs generated from it), on the API, its errors and the files,
-  tests first. The manifest and the module need no server code: the build emits both and the
-  static files already serve them. `docs/console-plugin.md` is written on the branch, without CORS.
+  no `process`, the manifest naming it); commit. The server's CORS is
+  written too, unrun: `http.allowed_origins` (none by default), `src/api/cors_middleware.h` first in the
+  chain, tests `CorsMiddlewareTest.*` and two in `ConfigTest`. To run, 2 cores: build with
+  `CorsMiddleware::add` stubbed to `next(true)` and see its tests fail; put it back; regenerate the two
+  generated docs (`athenasip --print-schema`, and `=markdown`; `TheDocumentedReferenceIsCurrent` fails
+  until then); `clang-format`; `tools/ci.sh release` once. The manifest and the module need no server
+  code: the build emits both and the static files serve them. `docs/console-plugin.md` is written.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.

@@ -4427,5 +4427,7 @@ merged tree. Pushed to `develop`; no tag, no release.
   relayed, 5 passed each, the phone's test skipped (no phone). Its first run failed the console's
   Phone test because the console had been built without `VITE_ATHENASIP_LIVE=true`; the script's hint
   left that out and now names it.
+- Hosted CI passed in full on `03d4efe`, the push before this one (run 51406381327); `asan` there is the
+  check on the shutdown fix above.
 - Not covered: the images ran the node that `tools/ci.sh release` had built, so the Dockerfile's compile
   stage was not run; and all of it was arm64.

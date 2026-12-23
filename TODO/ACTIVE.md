@@ -9,14 +9,18 @@ update them as files move.
 **Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` is pushed with the shutdown fix, the presence scripts and react-router 7.18.8
-  (1732 passed, 0 failed, 5 skipped; `TODO/COMPLETED.md`, 2026-12-23). Hosted CI on it is still to be
-  read, `asan` above all: its use-after-free on `5842b0a` is what the shutdown fix is for. Deploying
-  the router fix to node-b waits on the maintainer.
-- `feature/dependencies` is merged into `develop` (`TODO/COMPLETED.md`, 2026-12-23), to be pushed once
-  hosted CI has ended on `03d4efe` (run 51406381327), so its `asan` is not cut short. Then the
-  coordinating session gets the final report. Left of it: Boost.MQTT5 and the two items under
-  Dependencies. The image checks are in `build/flows/images/` and on mars in `/root/athenasip-images`.
+- State: `develop` is pushed with the shutdown fix, the presence scripts, react-router 7.18.8 and the
+  dependency updates (`TODO/COMPLETED.md`, 2026-12-23). Hosted CI passed in full on `03d4efe` (run
+  51406381327), `asan` included; its run on `25d4721`, with the dependency updates, is to be read when
+  it has ended, never watched.
+- In progress: `feature/mqtt5` (worktree `build/mqtt5`), Boost.MQTT5 1.93.0 vendored, uncommitted.
+  The headers match the release tarball, whose checksum matches the published one. Its first `release`
+  run was lost when mars restarted (about 19:52Z), so nothing is known yet of whether it builds. Run it
+  again on any free machine (2 cores), then commit, merge, push, record. The changes were read against
+  `src/events/mqtt_event_system.cpp` and ask nothing of it.
+- Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
+  after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
+- Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
@@ -581,8 +585,12 @@ console, CI and the images are done (`TODO/COMPLETED.md`, 2026-12-23); the audit
         to the first five packets, and that strict source, with learning off, or the new `recrypt`
         flag closes it for SRTP. AthenaSIP sends none of these flags; strict source breaks
         clients behind NAT.
-- [ ] The vendored Boost.MQTT5 is 1.89.0, unchanged; 1.93.0 is the latest. Whether that still builds
-      on Debian's Boost 1.83 is to be tried, or it waits for the stack's Boost.
+- [ ] Boost.MQTT5 1.89.0 to 1.93.0 (`feature/mqtt5`, under Resume here).
+      - It ends a fault: a broker's reply too short to hold its packet id threw, and ended our MQTT
+        thread. The client now also refuses what is asked of it before `async_run`; the driver runs it
+        first, so only a publish from another thread in the instant `connect()` starts can fail so.
+- [ ] An IPv6 broker (`mqtt://[::1]:1883`): our URL parser takes it, Boost.MQTT5's broker list does not,
+      in 1.89.0 or 1.93.0. Found by reading, 2026-12-23; prove it with a test first.
 - Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.
 
 ### The quickstart's datastore becomes Mimir (2026-12-23)

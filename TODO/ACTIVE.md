@@ -753,6 +753,27 @@ Unblocked since the console moved into this repository (2026-11-20):
       its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
       starts: AthenaSIP pins releases, not commits (integration plan, part C).
 
+- [ ] The console as a Tir Admin plugin (the maintainer's order of 2026-12-11 to every project, as the
+      coordinating session relayed it; added to this plan 2026-12-23). The contract is
+      `../tir-admin/docs/plugins.md`, `admin-api.md` and `components.md`, with `tir-admin-ui`
+      0.1.7. One route table, two entries: the standalone page, which stays, and the plugin.
+      - Suited already: React 19, React Router 7 and Vite; a bearer token and no cookie; `/api/v1`;
+        an OpenAPI document; roles on every route.
+      - To do in the API, tests first: the manifest, `/ready` and `/health` outside `/api/v1`;
+        `whoami`, `cluster` and `node`; `ETag` with `If-Match` on changes; paged, sorted and
+        filtered lists; the error shape and codes; CORS; scopes `athenasip:read`,
+        `athenasip:<area>.write` and `athenasip:admin`, where part C plans `athenasip:<role>`; the
+        listener's TLS as the contract has it.
+      - To do in the console: the plugin entry, styles that hold in a shadow root, the shared
+        components, and the calls following the API.
+      - Order: the common parts come with Dannan's HTTP kit (0.16.0), so the API waits for the repin
+        at a minor release, and sign-in through the console for part C. The plugin entry and the
+        styles wait for neither.
+      - For the maintainer when it starts: the contract changes `/api/v1` for whatever calls it now,
+        so change it in one minor release or serve both for one; the scope names; and whether the
+        softphone and the subscriber's own pages stay on the standalone page only (recommended: they
+        sign in with the subscriber's Digest, not as an administrator).
+
 ### Smaller, unblocked
 
 - [ ] A sipp scenario for push (RFC 8599) with a fake provider, so the harness proves

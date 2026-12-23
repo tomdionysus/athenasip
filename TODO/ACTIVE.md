@@ -22,7 +22,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   written and committed there, never built. Red first: the branch's tests over `develop`'s
   `src/datastores/redis_datastore.*`; then green with the branch's own, and `release`; then merge
   and tell Mimir its replayed bodies changed.
-- Needing no cores: the rtpengine image (Dependencies to their latest), in `build/dependencies`.
+- And `feature/dependencies` (worktree `build/dependencies`), committed there by topic, nothing in
+  it run yet: the console's tests under Node 26, and the quickstart brought up once.
 - Then, in order: push `develop` if it passes (Decisions, 2026-12-23); `tools/ci.sh console` on
   `feature/react-router` under Node 26 or 22.22.2 (the container has no Node), commit, merge; the
   rest of Dependencies to their latest, reporting the audit before and after to the coordinating
@@ -597,12 +598,10 @@ their latest versions, at a low priority. The stack's own libraries stay at thei
 - [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis 7
       floating to `7.4.12`, in `docs/testing.md` too, until Mimir replaces it (next section).
 - [ ] `drachtio/rtpengine:latest`, in the quickstart, the interop stack and `test/e2e/run.sh`, was
-      last built in 2021-03 (amd64 only) and faces the network. Not changed yet. The shape: move
-      `test/interop/rtpengine/Dockerfile` to `docker/rtpengine/` and have Compose build it in both
-      stacks (a `build:` beside the image name), so nothing is published and amd64 and arm64 both
-      work; `docker/up.sh` builds it on the path that pulls the node's image too; `run.sh` builds
-      it in its `image` mode; `--config-file=none --table=-1` as `run.sh` has for Debian's package;
-      then both READMEs. To check: the engine starts and is healthy on a build machine.
+      last built in 2021-03 (amd64 only) and faces the network. Replaced on `feature/dependencies`
+      by an image built from Debian's package, in `docker/rtpengine/`, shared by all three; nothing
+      is published. To check: the engine starts and is healthy, in the quickstart and in
+      `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`.
       - It also fixes CVE-2025-53399 (DSA-6683-1: a remote sender can inject or intercept media),
         present in anything before Debian's `12.5.1.31-1+deb13u1`, so the image must take
         `trixie-security`. node-b has the fixed version (read 2026-12-23); node-c did not answer.

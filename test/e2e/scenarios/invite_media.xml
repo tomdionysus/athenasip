@@ -110,14 +110,13 @@
     ]]>
   </send>
 
-  <!-- Two seconds of G.711 from sipp's bundled capture. -->
-  <nop>
+  <!-- Two seconds of G.711 from sipp's bundled capture. Played from the pause, not a nop: a
+       nop stores its own result over a failed check_it, and the call would pass. -->
+  <pause milliseconds="3000">
     <action>
       <exec play_pcap_audio="/usr/share/sip-tester/g711a.pcap"/>
     </action>
-  </nop>
-
-  <pause milliseconds="3000"/>
+  </pause>
 
   <send retrans="500">
     <![CDATA[

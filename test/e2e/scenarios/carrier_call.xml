@@ -30,7 +30,8 @@
 
   <recv request="ACK"/>
 
-  <recv request="INVITE">
+  <!-- The branch is on the recv, not a nop after it: a nop would clear a failed check_it. -->
+  <recv request="INVITE" test="verified" next="answer">
     <action>
       <verifyauth assign_to="verified" username="4420" password="carrier-secret"/>
       <ereg regexp="sip:\+442071234567@" search_in="hdr" header="From:" check_it="true" assign_to="caller_id"/>
@@ -38,7 +39,7 @@
     </action>
   </recv>
 
-  <nop hide="true" test="verified" next="answer"/>
+  <!-- Credentials that do not verify: wait for nothing, and the run fails. -->
   <recv request="NOTHING" timeout="100"/>
 
   <label id="answer"/>

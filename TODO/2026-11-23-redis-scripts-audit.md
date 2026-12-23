@@ -16,7 +16,10 @@ Every record is a JSON string under one key; every list is a set of member names
 keys (`athena:index:*`), read with `SMEMBERS` and then `MGET`. An index that names a record that has
 gone is mended by the reader (`SREM`), so an index may trail its records but never leads them.
 
-## The five scripts
+## The five scripts, as they were on 2026-11-23
+
+Since 2026-12-23 the last two are one, `_presence_change`, which declares every key it touches: see
+"What was done" at the end.
 
 | Script | Keys declared | Keys touched | Conforms |
 |---|---|---|---|
@@ -71,3 +74,11 @@ written); `presence_delete` matches when there is no record; `presence_put` is r
 new record, because its `SADD` names an undeclared key. The rewrite above clears the undeclared-key
 refusal; what remains is multi-key, waiting on Dannan's atomic commit. Mimir updates its case when
 `docs/redis-scripts.md` changes.
+
+## What was done (2026-12-23)
+
+One script, `kChange`, replaces both presence scripts. It follows the recommendation with two
+differences. There is no separate read: a refusal answers with what the record holds, and the driver
+tries again with that. There is no backoff: a refusal means another write went through. It gives up
+after ten tries and reports a failure. `docs/redis-scripts.md` has the body. It is still multi-key,
+which waits on Mimir 0.3.0.

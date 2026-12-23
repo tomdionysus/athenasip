@@ -78,58 +78,30 @@ As text:
     return #KEYS
 ```
 
-## `presence_put`
+## `presence_put` and `presence_delete`
 
-`RedisDatastore::presence_put`, `kPut`. Write a presence record and move it between indexes. Touches index keys built from ARGV[6], ARGV[7] and the old record: not KEYS-conforming.
+`RedisDatastore::_presence_change`, `kChange`. Write or delete a presence record and move it between its indexes, if
+the record still holds what the driver expects. KEYS[1] is the record; each further key is an index. ARGV[1] is the
+value expected (empty for no record), ARGV[2] the new value (empty deletes), ARGV[3] the lifetime in seconds, then for
+each index key its command, `SADD` or `SREM`, and the member. Returns 1 when done. Otherwise it changes nothing and
+returns what the record holds (empty for none), and the driver tries again with that, at most ten times in all.
 
-- KEYS: 1
-- Example KEYS: `athena:presence:subscription:sub-1`
-- Example ARGV: `{"kind":"subscription","id":"sub-1","aor":"sip:alice@example.com","node_id":"node-a","content_type":"","body":"","expires_at":1795000000}`, `3600`, `sub-1`, `sip:alice@example.com`, `node-a`, `athena:index:presence:subscription:`, `athena:index:presence-node:`, `subscription:sub-1`
+- KEYS: 1 to 5
+- Example KEYS: `athena:presence:subscription:sub-1`, `athena:index:presence:subscription:sip:alice@example.com`, `athena:index:presence-node:node-a`
+- Example ARGV: an empty string, `{"kind":"subscription","id":"sub-1","aor":"sip:alice@example.com","node_id":"node-a","content_type":"","body":"","expires_at":1795000000}`, `3600`, `SADD`, `sub-1`, `SADD`, `subscription:sub-1`
 
 Body, exactly:
 
 ```json
-"\n    local old = redis.call('GET', KEYS[1])\n    if old then\n      local was = cjson.decode(old)\n      if was.aor ~= ARGV[4] then redis.call('SREM', ARGV[6] .. was.aor, ARGV[3]) end\n      if was.node_id ~= '' and was.node_id ~= ARGV[5] then redis.call('SREM', ARGV[7] .. was.node_id, ARGV[8]) end\n    end\n    redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])\n    redis.call('SADD', ARGV[6] .. ARGV[4], ARGV[3])\n    if ARGV[5] ~= '' then redis.call('SADD', ARGV[7] .. ARGV[5], ARGV[8]) end\n    return 1\n  "
+"\n    local held = redis.call('GET', KEYS[1]) or ''\n    if held ~= ARGV[1] then return held end\n    if ARGV[2] == '' then redis.call('DEL', KEYS[1]) else redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end\n    for i = 2, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end\n    return 1\n  "
 ```
 
 As text:
 
 ```lua
-    local old = redis.call('GET', KEYS[1])
-    if old then
-      local was = cjson.decode(old)
-      if was.aor ~= ARGV[4] then redis.call('SREM', ARGV[6] .. was.aor, ARGV[3]) end
-      if was.node_id ~= '' and was.node_id ~= ARGV[5] then redis.call('SREM', ARGV[7] .. was.node_id, ARGV[8]) end
-    end
-    redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
-    redis.call('SADD', ARGV[6] .. ARGV[4], ARGV[3])
-    if ARGV[5] ~= '' then redis.call('SADD', ARGV[7] .. ARGV[5], ARGV[8]) end
-    return 1
-```
-
-## `presence_delete`
-
-`RedisDatastore::presence_delete`, `kDelete`. Delete a presence record and take it out of its indexes. Touches index keys built from ARGV[1], ARGV[2] and the old record: not KEYS-conforming.
-
-- KEYS: 1
-- Example KEYS: `athena:presence:subscription:sub-1`
-- Example ARGV: `athena:index:presence:subscription:`, `athena:index:presence-node:`, `sub-1`, `subscription:sub-1`
-
-Body, exactly:
-
-```json
-"\n    local old = redis.call('GET', KEYS[1])\n    if old then\n      local was = cjson.decode(old)\n      redis.call('SREM', ARGV[1] .. was.aor, ARGV[3])\n      if was.node_id ~= '' then redis.call('SREM', ARGV[2] .. was.node_id, ARGV[4]) end\n      redis.call('DEL', KEYS[1])\n    end\n    return 1\n  "
-```
-
-As text:
-
-```lua
-    local old = redis.call('GET', KEYS[1])
-    if old then
-      local was = cjson.decode(old)
-      redis.call('SREM', ARGV[1] .. was.aor, ARGV[3])
-      if was.node_id ~= '' then redis.call('SREM', ARGV[2] .. was.node_id, ARGV[4]) end
-      redis.call('DEL', KEYS[1])
-    end
+    local held = redis.call('GET', KEYS[1]) or ''
+    if held ~= ARGV[1] then return held end
+    if ARGV[2] == '' then redis.call('DEL', KEYS[1]) else redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end
+    for i = 2, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end
     return 1
 ```

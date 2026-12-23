@@ -219,6 +219,7 @@ else
     export ATHENA_IMAGE="athenasip:local"
     compose up -d --build --wait
   else
+    compose build rtpengine
     compose up -d --wait
   fi
 fi

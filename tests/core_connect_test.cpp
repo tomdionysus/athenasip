@@ -242,6 +242,29 @@ TEST(CoreConnectTest, AUdpFlowLeavesByTheListenersOwnSocket) {
   EXPECT_EQ(received->second.port(), fixture.listener->local_endpoint().port());
 }
 
+// Work queued on the listener's strand and not run when it stops is run by stop() itself, with the socket closed. It
+// ends quietly, and whoever asked for a flow is told there is none. The listener is never started, so its thread
+// cannot run the request first.
+TEST(CoreConnectTest, AUdpFlowAskedForBeforeTheListenerStopsIsRefused) {
+  DatagramFixture fixture;
+
+  const auto stopped = std::make_shared<servers::UDPServer>(fixture.logger, fixture.core, "127.0.0.1", 0);
+
+  int answers = 0;
+  std::shared_ptr<servers::Connection> given;
+  ASSERT_TRUE(
+      stopped->open_datagram_flow(udp::endpoint(net::ip::make_address("127.0.0.1"), fixture.peer_port()), [&](std::shared_ptr<servers::Connection> connection) {
+        ++answers;
+        given = connection;
+      }));
+
+  EXPECT_NO_THROW(stopped->stop());
+
+  // The answer was posted to the core's strand, ahead of this.
+  EXPECT_EQ(fixture.on_strand([&]() { return answers; }), 1);
+  EXPECT_EQ(given, nullptr);
+}
+
 // sip.allow_unencrypted: false: no UDP flow is dialled, even with a UDP socket to send from.
 TEST(CoreConnectTest, RefusingUnencryptedSipDialsNoUdpFlow) {
   DatagramFixture fixture;

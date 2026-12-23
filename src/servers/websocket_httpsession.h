@@ -60,11 +60,13 @@ class WebsocketHTTPSessionFor : public std::enable_shared_from_this<WebsocketHTT
 
     // A browser names the page that opened the socket in Origin (RFC 6455 4.1). With sip.websocket_allowed_origins
     // set, a page from anywhere else is refused, so another site cannot have a visitor's browser open flows here
-    // (review finding 37). No Origin, as a phone sends, is not a browser and is let through.
+    // (review finding 37). No Origin, as a phone sends, is not a browser and is let through; the node's own origin,
+    // which some clients send for want of a page, is never another site.
     if (const auto origin = _request.find(http::field::origin); origin != _request.end() && _core && _core->config) {
       const auto& allowed = _core->config->sip_websocket_allowed_origins;
       const std::string given(origin->value());
-      if (!allowed.empty() && std::find(allowed.begin(), allowed.end(), given) == allowed.end()) {
+      const auto own = _core->config->own_origins();
+      if (!allowed.empty() && std::find(allowed.begin(), allowed.end(), given) == allowed.end() && std::find(own.begin(), own.end(), given) == own.end()) {
         _logger->info("WebSocket upgrade from origin " + given + ", not one allowed - 403");
         auto refused = std::make_shared<http::response<http::string_body>>(http::status::forbidden, _request.version());
         refused->set(http::field::content_type, "text/plain");

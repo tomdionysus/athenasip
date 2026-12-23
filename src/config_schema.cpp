@@ -43,7 +43,8 @@ Settings build() {
                    "and port; everyone else the public ones."));
   s.push_back(list("sip.websocket_allowed_origins",
                    "The web origins whose pages may open a SIP WebSocket here, such as https://console.example.com. Empty allows any; a "
-                   "request with no Origin, as a phone sends, is always allowed."));
+                   "request with no Origin, as a phone sends, is always allowed, and so is this node's own origin: https:// and "
+                   "sip.public_address, bare or with the WebSocket port."));
   s.push_back(boolean("sip.allow_unencrypted", "true", "False refuses to start with a udp, tcp or plain websocket listener."));
   s.push_back(choice("sip.forward_register", "subscribers", {"subscribers", "never"},
                      "A REGISTER for a domain this node does not serve (RFC 3261 10.3): subscribers forwards one from this node's own "

@@ -1041,6 +1041,23 @@ std::vector<Config::AdvertisedTransport> Config::advertised_transports() const {
   return out;
 }
 
+std::vector<std::string> Config::own_origins() const {
+  auto host = Util::to_lower(public_address());
+  if (host.empty() || !websocket_enable) return {};
+  if (host.find(':') != std::string::npos && host.front() != '[') host = "[" + host + "]";
+
+  std::vector<std::string> out{"https://" + host};
+  for (const auto& transport : advertised_transports()) {
+    if (transport.transport != "ws" && transport.transport != "wss") continue;
+
+    // An origin leaves out its scheme's default port (RFC 6454 6.2).
+    const std::string origin = (transport.secure ? "https://" : "http://") + host;
+    const bool is_default = transport.port == (transport.secure ? 443 : 80);
+    out.push_back(is_default ? origin : origin + ":" + std::to_string(transport.port));
+  }
+  return out;
+}
+
 std::optional<Config::AdvertisedTransport> Config::advertised_peers() const {
   if (!peers_enable) return std::nullopt;
 

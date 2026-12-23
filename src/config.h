@@ -62,7 +62,8 @@ class Config {
   bool in_localnet(const boost::asio::ip::address& address) const;
 
   // sip.websocket_allowed_origins: the web origins (https://console.example.com) whose pages may open a SIP WebSocket
-  // here. Empty allows any, as before; a request with no Origin, a phone's, is always allowed (review finding 37).
+  // here. Empty allows any, as before; a request with no Origin, a phone's, is always allowed (review finding 37), and
+  // so are own_origins().
   std::vector<std::string> sip_websocket_allowed_origins;
 
   // The public port for udp, tcp, tls, ws or wss, or zero.
@@ -79,6 +80,10 @@ class Config {
     std::string uri() const;
   };
   std::vector<AdvertisedTransport> advertised_transports() const;
+
+  // The web origins (RFC 6454 6.2) that are this node's own WebSocket listeners, and its public name over https. Empty
+  // without a public address: a bind address, a wildcard above all, names nobody in particular.
+  std::vector<std::string> own_origins() const;
 
   // Where a peer reaches the inter-node listener, or nullopt outside a cluster:
   // cluster.advertise, else the bind address, else sip.public_address on a wildcard bind.

@@ -64,7 +64,7 @@ export ATHENA_INTEROP_ADMIN_DIR="${ATHENA_INTEROP_ADMIN_DIR:-$ADMIN_REPO/build}"
 
 # Check everything needed from the other repository before any container starts.
 missing=()
-[[ -f "$ATHENA_INTEROP_ADMIN_DIR/softphone.html" ]] || missing+=("the softphone page is not built - (cd ${ADMIN_REPO} && npm run build)")
+[[ -f "$ATHENA_INTEROP_ADMIN_DIR/softphone.html" ]] || missing+=("the softphone page is not built - (cd ${ADMIN_REPO} && VITE_ATHENASIP_LIVE=true npm run build)")
 [[ -d "$ADMIN_REPO/node_modules/@playwright/test" ]] || missing+=("Playwright is not installed - (cd ${ADMIN_REPO} && npm install)")
 
 # Playwright keeps its browser in a cache outside both repositories.

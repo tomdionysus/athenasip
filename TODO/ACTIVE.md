@@ -13,18 +13,20 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   nodes rings once; a node's own WebSocket origin; a UDP listener's abort on stopping): 1727 passed,
   0 failed, 5 skipped on the merged tree. **Hosted CI on it failed, in `asan` alone** (run
   51393520073; the other seven jobs passed), so nothing more is pushed until that is understood:
-  heap-use-after-free in `ClusterTlsTest.ANodeOpensTlsToAPeerAndKnowsWhoItIs`. The fixture's
-  `~PeerServer` (`src/servers/peer_server.cpp:22`) freed its listener's io_context on the test's
-  thread; then `Core::channel_close_all`, on the global one, dropped a channel's last hold on a
-  `StreamConnection` whose Dannan `Stream` has a timer on that context. To settle: whether the
-  node itself can stop in that order, or only the fixture. The log is `build/flows/ci-failed.log`.
+  heap-use-after-free in `ClusterTlsTest.ANodeOpensTlsToAPeerAndKnowsWhoItIs`. Found by reading:
+  shutdown closes the flows, then stops and frees the listeners, so a connection accepted between
+  the two is filed with nothing left to close it, and its socket and timers outlive the listener's
+  io_context. The node (`Core::server_stop_all`) has it as the fixtures do, for TCP, TLS, WebSocket
+  and peer listeners, and had it before these merges. `feature/late-accept` closes the flows again
+  once the listeners have stopped and before they are freed, and has the stream fixtures stop as the
+  node does; its test, `CoreTest.AFlowAcceptedAsTheNodeStopsIsClosedBeforeItsListenerGoes`, is to be
+  seen red on the old `core.cpp`, then `tools/ci.sh release` (`build/flows/late.sh`), then merged
+  and pushed, with hosted `asan` the check on it.
 - Local `develop` also has `feature/react-router` (7.18.8) merged, not pushed: 258 console tests
   passed of 258 under Node 22. Deploying it to node-b waits on the maintainer.
-- `feature/presence-keys` (worktree `build/presence-keys`): `tools/ci.sh release` 1731 passed, 0
-  failed, 5 skipped on mars. Three of its four tests were seen red on the old code; the fourth,
-  `EveryKeyAPresenceScriptTouchesIsDeclared`, needs a Redis, which that run lacked, so it was
-  skipped: being rerun with one (`build/flows/red2.out`). Red there, it merges; then tell Mimir that
-  its replayed bodies changed.
+- `feature/presence-keys` is merged into local `develop`: its four tests failed on the old code (with a
+  Redis) and pass on the new, `tools/ci.sh release` 1731 passed, 0 failed, 5 skipped on mars. To do
+  once pushed: tell Mimir that its replayed bodies changed (`docs/redis-scripts.md`).
 - `feature/dependencies` (worktree `build/dependencies`): 258 console tests passed of 258 under Node
   26. Left before merging: the quickstart brought up once with the new images,
   `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`, the browser call for JsSIP, and the audit

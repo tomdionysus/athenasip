@@ -13,24 +13,18 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (1732 passed, 0 failed, 5 skipped; `TODO/COMPLETED.md`, 2026-12-23). Hosted CI on it is still to be
   read, `asan` above all: its use-after-free on `5842b0a` is what the shutdown fix is for. Deploying
   the router fix to node-b waits on the maintainer.
-- In progress: `feature/dependencies` (worktree `build/dependencies`), with `develop` merged in. The
-  console gate is being run once more on the merged tree (mars, `build/flows/console-deps.out`; claim
-  `console-deps`). Then `build/flows/images/run.sh`, already on mars in `/root/athenasip-images`: in one
-  container, with Compose in it and nothing installed on the host, it brings the quickstart up twice
-  (the second keeps its data), runs `run.sh --rtpengine` with the engine's image, and the browser call,
-  direct and relayed. It takes 2 cores and uses the node `release` built, so the Dockerfile's compile
-  stage is not covered. If all pass: record, merge, push, and send the coordinating session the audit
-  (10 before, 0 after) and that node-b already has rtpengine's CVE fix (node-c did not answer).
-- The router branch's tests fail under Node 26 (10 of 258): its `localStorage`, undefined without a
-  file, hides jsdom's under Vitest 3. `feature/dependencies` (Vitest 5) has no such fault.
+- `feature/dependencies` is merged into `develop` (`TODO/COMPLETED.md`, 2026-12-23), to be pushed once
+  hosted CI has ended on `03d4efe` (run 51406381327), so its `asan` is not cut short. Then the
+  coordinating session gets the final report. Left of it: Boost.MQTT5 and the two items under
+  Dependencies. The image checks are in `build/flows/images/` and on mars in `/root/athenasip-images`.
 - The board keeps one wait a session; a second replaces the first.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
   `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
   on jupiter on 2026-12-23. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
-  run `e2e` yet (the maintainer, 2026-12-02). How it was launched there: `/root/athenasip-native-e2e`
-  (`e2e.sh`, `release-e2e.sh`), `docker run --rm --userns host -v $PWD/src:/src -v
-  $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh /e2e.sh`; but take whichever machine is free
+  run `e2e` yet (the maintainer, 2026-12-02). It was launched by a script
+  run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
+  /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
 - Next, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
@@ -576,29 +570,13 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 ### Dependencies to their latest (2026-12-23, low priority)
 
 The maintainer, relayed by the coordinating session: update common packages and dependencies to
-their latest versions, at a low priority. The stack's own libraries stay at their planned pins. On
-`feature/dependencies` (worktree `build/dependencies`); the audits are in `build/deps-audit/`. What
-is left of it is under Resume here.
+their latest versions, at a low priority. The stack's own libraries stay at their planned pins. The
+console, CI and the images are done (`TODO/COMPLETED.md`, 2026-12-23); the audits are in
+`build/deps-audit/`.
 
 - [ ] Deploy react-router-dom 7.18.8 to node-b (merged 2026-12-23): waits on the maintainer.
-- [ ] The console's lockfile: `npm audit` 10 (3 critical, 5 high, 2 moderate) before, 0 after. Vite
-      7 to 8, Vitest 3 to 5, TypeScript 5 to 7, jsdom 27 to 31, plugin-react 5 to 6, JsSIP 3.13.8 to
-      3.15.1, react-router-dom 7.18.4 to 7.18.8. Only react-router was shipped, and its two
-      advisories are in server rendering and the turbo-stream deserialiser; the console uses
-      `BrowserRouter` alone, so neither looks reachable in what is deployed. Node to build is now
-      22.22.2 or newer. To do: `tools/ci.sh console` on a build machine under Node 26, and the
-      browser call, for JsSIP.
-- [ ] CI: CodeQL's action v3 to v4, Node 22 to 26. The others are at their latest major.
-- [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis 7
-      floating to `7.4.12`, in `docs/testing.md` too, until Mimir replaces it (next section).
-- [ ] `drachtio/rtpengine:latest`, in the quickstart, the interop stack and `test/e2e/run.sh`, was
-      last built in 2021-03 (amd64 only) and faces the network. Replaced on `feature/dependencies`
-      by an image built from Debian's package, in `docker/rtpengine/`, shared by all three; nothing
-      is published. To check: the engine starts and is healthy, in the quickstart and in
-      `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`.
-      - It also fixes CVE-2025-53399 (DSA-6683-1: a remote sender can inject or intercept media),
-        present in anything before Debian's `12.5.1.31-1+deb13u1`, so the image must take
-        `trixie-security`. node-b has the fixed version (read 2026-12-23); node-c did not answer.
+- [ ] node-c's rtpengine, for CVE-2025-53399: it did not answer on 2026-12-23. node-b has the fixed
+      `12.5.1.31-1+deb13u1`.
       - Open, for a design question later: upstream says the fix only narrows the default learning
         to the first five packets, and that strict source, with learning off, or the new `recrypt`
         flag closes it for SRTP. AthenaSIP sends none of these flags; strict source breaks

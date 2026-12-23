@@ -4410,3 +4410,22 @@ merged tree. Pushed to `develop`; no tag, no release.
   deployed.
 - Gate on the three together, `tools/ci.sh release` on mars with a Redis and a broker: 1732 passed, 0
   failed, 5 skipped, of 1737. `e2e` was not rerun.
+
+### Dependencies and images to their latest (2026-12-23)
+
+- The console's packages: `npm audit` 10 (3 critical, 5 high, 2 moderate) before, 0 after. Vite 7 to 8,
+  Vitest 3 to 5, TypeScript 5 to 7, jsdom 27 to 31, plugin-react 5 to 6, JsSIP 3.13.8 to 3.15.1. Only
+  react-router was shipped; its two advisories are in server rendering and the turbo-stream
+  deserialiser, which by reading alone the console does not use. Building needs Node 22.22.2 or newer.
+- CI: CodeQL's action v3 to v4, Node 22 to 26.
+- Images: coturn 4.18.0 to 4.19.2; Redis pinned at 7.4.12 until Mimir replaces it.
+  `drachtio/rtpengine:latest`, last built in 2021-03, is replaced by an image built here from Debian's
+  package (`docker/rtpengine/`, nothing published), which carries the fix for CVE-2025-53399.
+- Checks on mars, once each: `tools/ci.sh console` under Node 26, 258 passed of 258; the quickstart up,
+  five services healthy, down and up again with its administrator kept, then reset;
+  `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`, 18 passed, 0 failed; the browser call, direct and
+  relayed, 5 passed each, the phone's test skipped (no phone). Its first run failed the console's
+  Phone test because the console had been built without `VITE_ATHENASIP_LIVE=true`; the script's hint
+  left that out and now names it.
+- Not covered: the images ran the node that `tools/ci.sh release` had built, so the Dockerfile's compile
+  stage was not run; and all of it was arm64.

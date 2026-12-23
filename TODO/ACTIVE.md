@@ -9,22 +9,16 @@ update them as files move.
 **Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: local `develop` carries the merges of 2026-12-23 (a client registered through two nodes
-  rings once; a node's own WebSocket origin; a UDP listener's abort on stopping), **not pushed**:
-  the release suite has not run on the merged tree. `origin/develop` is at `eaf00d9`, hosted CI
-  green. Each branch passed its own gate (the record): 1724 and 1714 passed, 5 skipped each.
-- In progress: `tools/ci.sh release` on merged `develop`, about 1727 passed and 5 skipped expected.
-  A first run on jupiter was stopped while compiling: the claim had gone from the board (jupiter
-  had restarted) and others held the cores. Mars answers ping but not ssh. A `claim-board wait`
-  for 2 cores on the other three is queued; its result is in `build/flows/wait.out`. Look at the
-  board before starting, and again if a run outlasts its claim.
+- State: `develop` carries the merges of 2026-12-23 (a client registered through two nodes rings
+  once; a node's own WebSocket origin; a UDP listener's abort on stopping) and is pushed: 1727
+  passed, 0 failed, 5 skipped on the merged tree (the record). Hosted CI's result on it is to read.
 - Also waiting for cores: `feature/presence-keys` (The stack, now; worktree `build/presence-keys`),
   written and committed there, never built. Red first: the branch's tests over `develop`'s
   `src/datastores/redis_datastore.*`; then green with the branch's own, and `release`; then merge
   and tell Mimir its replayed bodies changed.
 - And `feature/dependencies` (worktree `build/dependencies`), committed there by topic, nothing in
   it run yet: the console's tests under Node 26, and the quickstart brought up once.
-- Then, in order: push `develop` if it passes (Decisions, 2026-12-23); `tools/ci.sh console` on
+- Then, in order: `tools/ci.sh console` on
   `feature/react-router` under Node 26 or 22.22.2 (the container has no Node), commit, merge; the
   rest of Dependencies to their latest, reporting the audit before and after to the coordinating
   session; then the list below. Deploying the router fix to node-b waits on the maintainer.

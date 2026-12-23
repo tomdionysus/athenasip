@@ -588,16 +588,35 @@ their latest versions, at a low priority. The stack's own libraries stay at thei
       22.22.2 or newer. To do: `tools/ci.sh console` on a build machine under Node 26, and the
       browser call, for JsSIP.
 - [ ] CI: CodeQL's action v3 to v4, Node 22 to 26. The others are at their latest major.
-- [ ] Images: coturn 4.18.0 to 4.19.2, Redis 7 to 8. To do: bring the quickstart up on them once.
-      The Redis image is not test-only: it is the quickstart's datastore, pulled by whoever runs it,
-      not shipped by us. Redis is the canonical datastore, so Valkey there would be the maintainer's
-      decision.
+- [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis stays at 7
+      until Mimir replaces it (next section).
 - [ ] `drachtio/rtpengine:latest`, in the quickstart and the interop stack, was last built in
       2021-03 (amd64 only) and faces the network. Replace it with Debian's rtpengine, as
       `test/interop/rtpengine/Dockerfile` builds it.
 - [ ] The vendored Boost.MQTT5 is 1.89.0, unchanged; 1.93.0 is the latest. Whether that still builds
       on Debian's Boost 1.83 is to be tried, or it waits for the stack's Boost.
 - Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.
+
+### The quickstart's datastore becomes Mimir (2026-12-23)
+
+The maintainer, relayed by the coordinating session: "It should be Mimir", not Redis 8 or Valkey.
+Its own branch, after react-router and rtpengine. The unit tests' server in `docs/testing.md` moves
+too, and with it `tools/ci.sh` (`suite`, `e2e`), `test/e2e/cluster.sh` and `test/suite/run.sh`. The
+`redis://` driver stays and is what speaks to it. No switch until the gaps are closed; they are
+Mimir's to close. From Mimir's documents at 0.2.x and `docs/redis-scripts.md`, nothing run:
+
+- Works: `PING`, `AUTH`, `SELECT`, `GET`, `SET` (`EX`), `DEL` (always one key), `EXISTS`, `MGET`,
+  `SADD`, `SREM`, `SMEMBERS`, and `EVAL` of `lease` and `counter_add`.
+- Gaps that stop the switch: (1) nothing persists, and the quickstart keeps accounts and realms
+  across a restart (Redis's append-only file); (2) `EVAL` over several keys is refused: the call
+  subscriber index; (3) `presence_put` and `presence_delete` write index keys they do not declare:
+  refused. Mimir plans all three for its 0.3.0.
+- To settle: (4) about 8 writes a second to one key, sustained: our counters and index sets are
+  shared keys; (5) records over 64 KiB trail on other nodes, which a large index set would reach;
+  (6) a plain read may miss another node's write (`CLIENT STRICT ON` confirms it); (7) `AUTH` needs
+  TLS or `auth.plaintext`; (8) no container image was found, and the quickstart is Compose.
+- [ ] Ours: whether the presence scripts can declare their keys (The stack, now).
+- [ ] When the gaps are closed: the suite against a Mimir, then the harnesses, then the switch.
 
 ### rtpengine's DTLS key (2026-11-30)
 

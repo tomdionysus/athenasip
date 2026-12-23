@@ -19,9 +19,18 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   2 cores on any machine; then touch the vendored headers after the rsync (it keeps old dates), run
   `release` once, commit, merge, push, record. Read against `src/events/mqtt_event_system.cpp`: it
   asks nothing of it.
-- Next after it, ahead of everything below: **the Tir Admin plugin** (The console). The maintainer,
-  2026-12-23, through the coordinating session: "Your Tir Admin plugin should be higher priority."
-  It displaces nothing others wait on.
+- In progress beside it, ahead of everything below: **the Tir Admin plugin** (The console), on
+  `feature/admin-plugin` (worktree `build/admin-plugin`). The maintainer, 2026-12-23, through the
+  coordinating session: "Your Tir Admin plugin should be higher priority." Its tests are committed
+  first (`b0532f1`); the implementation is written there, uncommitted, and nothing of it has been run.
+  To do, in order, with 1 core on any machine: `npm install` in `console/` there and bring back
+  `package-lock.json` (`tir-admin-ui` 0.1.7 is new, for the contract's types only); run
+  `src/plugin/mount.test.tsx` and `src/api/challenge.test.ts` at `b0532f1` to see them fail; then
+  `tools/ci.sh console` on the implementation, and look at what the plugin build emits (one module,
+  no `process`, the manifest naming it); commit. Then the server: CORS from configured origins, none
+  by default (`src/config_schema.cpp`, the docs generated from it), on the API, its errors and the files,
+  tests first. The manifest and the module need no server code: the build emits both and the
+  static files already serve them. `docs/console-plugin.md` is written on the branch, without CORS.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.

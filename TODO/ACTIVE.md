@@ -125,10 +125,12 @@ the lists because a session that has lost its context needs to see them first.
    expires 2027-01-30.
    **The live domain does not resolve** (2026-12-23, seen again 22:56Z): the registry delegates it to
    two AWS name servers that refuse it, so the console, SIP by name and TURN by name fail for every
-   client. node-b itself is up. The zone is still in AWS and carries the domain's mail (the
-   maintainer, 2026-12-23), so the likely cause, unproved, is that the registrar's name servers are
-   not the ones that zone was given; the maintainer compares the two. The maintainer's own name
-   servers hold a thin copy with no mail records: do not delegate to them.
+   client. node-b itself is up. The hosted zone those servers belonged to no longer exists (the DNS
+   session read it, 2026-12-24). The maintainer says the zone is still in AWS and carries mail; if so it
+   is another hosted zone, not yet found, with name servers of its own. Either the registrar is
+   pointed at that zone's name servers, or the domain moves to the maintainer's own, which serve the
+   apex, node-c's address and the `_sips._tcp` SRV, once any mail records are added there. Both are
+   the maintainer's.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
 5. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a

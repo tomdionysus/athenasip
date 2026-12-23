@@ -2,7 +2,7 @@
 
 ## Requirements
 
-Node 20 or newer, to build. Nothing at run time: the result is static files.
+Node 22.22.2 or newer, to build. Nothing at run time: the result is static files.
 
 An [AthenaSIP](https://github.com/tomdionysus/athenasip) node at 0.9.0 or later to serve
 it. The phone reads its connection from `/api/v1/subscriber/{realm}/config`, which earlier

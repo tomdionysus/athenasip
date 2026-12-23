@@ -18,7 +18,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   had restarted) and others held the cores. Mars answers ping but not ssh. A `claim-board wait`
   for 2 cores on the other three is queued; its result is in `build/flows/wait.out`. Look at the
   board before starting, and again if a run outlasts its claim.
-- Also in hand, needing no cores yet: `feature/presence-keys` (The stack, now), red test first.
+- Also waiting for cores: `feature/presence-keys` (The stack, now; worktree `build/presence-keys`),
+  written and committed there, never built. Red first: the branch's tests over `develop`'s
+  `src/datastores/redis_datastore.*`; then green with the branch's own, and `release`; then merge
+  and tell Mimir its replayed bodies changed.
+- Needing no cores: the rtpengine image (Dependencies to their latest), in `build/dependencies`.
 - Then, in order: push `develop` if it passes (Decisions, 2026-12-23); `tools/ci.sh console` on
   `feature/react-router` under Node 26 or 22.22.2 (the container has no Node), commit, merge; the
   rest of Dependencies to their latest, reporting the audit before and after to the coordinating
@@ -592,9 +596,20 @@ their latest versions, at a low priority. The stack's own libraries stay at thei
 - [ ] CI: CodeQL's action v3 to v4, Node 22 to 26. The others are at their latest major.
 - [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis 7
       floating to `7.4.12`, in `docs/testing.md` too, until Mimir replaces it (next section).
-- [ ] `drachtio/rtpengine:latest`, in the quickstart and the interop stack, was last built in
-      2021-03 (amd64 only) and faces the network. Replace it with Debian's rtpengine, as
-      `test/interop/rtpengine/Dockerfile` builds it.
+- [ ] `drachtio/rtpengine:latest`, in the quickstart, the interop stack and `test/e2e/run.sh`, was
+      last built in 2021-03 (amd64 only) and faces the network. Not changed yet. The shape: move
+      `test/interop/rtpengine/Dockerfile` to `docker/rtpengine/` and have Compose build it in both
+      stacks (a `build:` beside the image name), so nothing is published and amd64 and arm64 both
+      work; `docker/up.sh` builds it on the path that pulls the node's image too; `run.sh` builds
+      it in its `image` mode; `--config-file=none --table=-1` as `run.sh` has for Debian's package;
+      then both READMEs. To check: the engine starts and is healthy on a build machine.
+      - It also fixes CVE-2025-53399 (DSA-6683-1: a remote sender can inject or intercept media),
+        present in anything before Debian's `12.5.1.31-1+deb13u1`, so the image must take
+        `trixie-security`. node-b has the fixed version (read 2026-12-23); node-c did not answer.
+      - Open, for a design question later: upstream says the fix only narrows the default learning
+        to the first five packets, and that strict source, with learning off, or the new `recrypt`
+        flag closes it for SRTP. AthenaSIP sends none of these flags; strict source breaks
+        clients behind NAT.
 - [ ] The vendored Boost.MQTT5 is 1.89.0, unchanged; 1.93.0 is the latest. Whether that still builds
       on Debian's Boost 1.83 is to be tried, or it waits for the stack's Boost.
 - Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.

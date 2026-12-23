@@ -13,10 +13,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (1732 passed, 0 failed, 5 skipped; `TODO/COMPLETED.md`, 2026-12-23). Hosted CI on it is still to be
   read, `asan` above all: its use-after-free on `5842b0a` is what the shutdown fix is for. Deploying
   the router fix to node-b waits on the maintainer.
-- `feature/dependencies` (worktree `build/dependencies`): 258 console tests passed of 258 under Node
-  26. Left before merging: the quickstart brought up once with the new images,
-  `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`, the browser call for JsSIP, and the audit
-  before and after to the coordinating session.
+- In progress: `feature/dependencies` (worktree `build/dependencies`), with `develop` merged in. The
+  console gate is being run once more on the merged tree (mars, `build/flows/console-deps.out`; claim
+  `console-deps`). Then `build/flows/images/run.sh`, already on mars in `/root/athenasip-images`: in one
+  container, with Compose in it and nothing installed on the host, it brings the quickstart up twice
+  (the second keeps its data), runs `run.sh --rtpengine` with the engine's image, and the browser call,
+  direct and relayed. It takes 2 cores and uses the node `release` built, so the Dockerfile's compile
+  stage is not covered. If all pass: record, merge, push, and send the coordinating session the audit
+  (10 before, 0 after) and that node-b already has rtpengine's CVE fix (node-c did not answer).
 - The router branch's tests fail under Node 26 (10 of 258): its `localStorage`, undefined without a
   file, hides jsdom's under Vitest 3. `feature/dependencies` (Vitest 5) has no such fault.
 - The board keeps one wait a session; a second replaces the first.
@@ -573,12 +577,10 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 
 The maintainer, relayed by the coordinating session: update common packages and dependencies to
 their latest versions, at a low priority. The stack's own libraries stay at their planned pins. On
-`feature/dependencies` (worktree `build/dependencies`), nothing tested yet; the audits are in
-`build/deps-audit/`.
+`feature/dependencies` (worktree `build/dependencies`); the audits are in `build/deps-audit/`. What
+is left of it is under Resume here.
 
-- [ ] First, alone, on `feature/react-router` (worktree `build/react-router`): react-router-dom
-      7.18.4 to 7.18.8, past both advisories, the only shipped package with any. `npm audit` 10 to
-      8. To do: `tools/ci.sh console`, commit, merge; deploying it waits on the maintainer.
+- [ ] Deploy react-router-dom 7.18.8 to node-b (merged 2026-12-23): waits on the maintainer.
 - [ ] The console's lockfile: `npm audit` 10 (3 critical, 5 high, 2 moderate) before, 0 after. Vite
       7 to 8, Vitest 3 to 5, TypeScript 5 to 7, jsdom 27 to 31, plugin-react 5 to 6, JsSIP 3.13.8 to
       3.15.1, react-router-dom 7.18.4 to 7.18.8. Only react-router was shipped, and its two
@@ -617,9 +619,9 @@ Mimir's to close. From Mimir's documents at 0.2.x and `docs/redis-scripts.md`, n
   `SADD`, `SREM`, `SMEMBERS`, and `EVAL` of `lease` and `counter_add`.
 - **Waits on Mimir 0.3.0** (its session, 2026-12-23), which closes what stops the switch:
   (1) persistence, as the quickstart keeps accounts and realms across a restart; (2) `EVAL` over
-  several keys, all or none: the call subscriber index; (3) scripts that write undeclared keys, the
-  presence scripts (a gap of Mimir's by the maintainer's ruling of 2026-12-13, not our fault; ours
-  declare them anyway, below). It will say when each lands and when a build is ready for our suite.
+  several keys, all or none, up to five of ours: its blocker for us now. Presence no longer waits on
+  it (every key is declared since 2026-12-23, and Mimir's gate replays the new body). It will say
+  when each lands and when a build is ready for our suite.
 - Settled by its answers: the limit of about 8 writes a second to one key goes in 0.3.0 (it
   measured 8,242 a second on one node there, 6,520 from three); records over 64 KiB, large sets
   included, trail on other nodes until 0.3.0 (`CLIENT STRICT ON` until then); on a private Compose
@@ -667,25 +669,6 @@ told before either machine is touched.
 
 From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and nobody else.
 
-- [ ] `presence_put` and `presence_delete` declare every key, on `feature/presence-keys` (worktree
-      `build/presence-keys`; written and committed there, never built: build the
-      tests against `develop`'s `src/datastores/redis_datastore.*` first and see them fail). Not a blocker for Mimir; it works on every server
-      and avoids contention there. The design, simpler than the audit's: one script for both,
-      `kChange`, a compare-and-set. KEYS: the record, then each index key. ARGV: the value expected
-      (empty for none), the new value (empty deletes), the lifetime, then `SADD` or `SREM` and the
-      member for each index key. If the record holds something else the script changes nothing and
-      returns what it holds, which the driver parses for the old indexes and tries again with, at
-      most ten times, then fails; so no separate read and no backoff (a refusal means another write
-      succeeded). The first try expects none. An unreadable old record is overwritten; readers mend
-      its index. Multi-key stays.
-      - Tests first, in `tests/datastores/redis_presence_scripts_test.cpp`: against the real Redis,
-        a `MONITOR` connection shows every key a script touches (`[0 lua]` lines) is among its
-        `EVAL`'s KEYS, through put, a move of holder, refresh and delete; against a scripted server
-        (`ScriptedServer`, moved from `resp_connection_test.cpp` to a helper), a record changed
-        between tries is retried with the old holder's indexes declared, and one that never stops
-        changing is a failure, not a loop.
-      - With it: `docs/redis-scripts.md` (a test holds it to the code), the audit's table,
-        `docs/design/presence.md`; tell Mimir, whose gate replays the bodies.
 - [ ] **The stack's Boost 1.92.0** (decided 2026-11-24, at AthenaSIP's proposal): Dannan builds
       and ships the headers, MQTT5 included, as the stack's own package beside Debian's 1.83 in the
       apt repository, in Dannan 0.14.0 (mid-December), with Dagda following. Boost types are in

@@ -124,7 +124,10 @@ the lists because a session that has lost its context needs to see them first.
    client. node-b itself is up and answers when the name is pointed at it by hand. The zone is
    served, with the right address, by the maintainer's own three name servers, which the registry
    does not name yet: changing the delegation at the registrar to those three is what is left, and
-   is the maintainer's. The certificate's renewal by TXT needs it too.
+   is the maintainer's. That zone holds only the apex and node-c's address (the DNS session,
+   2026-12-23): enough for AthenaSIP, whose clients fall back from SRV to the address and the
+   default ports, but with no mail records (MX, SPF, DKIM, DMARC, MTA-STS), which are to be added
+   first if the domain takes mail. The certificate's renewal by TXT needs the delegation too.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
 5. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a

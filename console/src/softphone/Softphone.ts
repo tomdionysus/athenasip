@@ -356,7 +356,7 @@ export class Softphone {
     session.on('peerconnection', (event: PeerConnectionEvent) => this.observe(event.peerconnection));
     session.on('sdp', (event: SDPEvent) => {
       // The tracks are on the connection once the local description is set.
-      if (event.originator === 'local') this.local = senderStream(this.peer ?? session.connection);
+      if (event.originator === 'local') this.local = senderStream(this.peer ?? session.connection ?? undefined);
       this.update(event.originator === 'local' ? { localSdp: event.sdp } : { remoteSdp: event.sdp });
     });
     session.on('progress', () => {

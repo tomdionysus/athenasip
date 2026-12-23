@@ -11,8 +11,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: `develop` is pushed with the shutdown fix, the presence scripts, react-router 7.18.8 and the
   dependency updates (`TODO/COMPLETED.md`, 2026-12-23). Hosted CI passed in full on `03d4efe` (run
-  51406381327), `asan` included; its run on `25d4721`, with the dependency updates, is to be read when
-  it has ended, never watched.
+  51406381327), `asan` included; and again on `25d4721`, with the dependency updates (run
+  51433248181, eight jobs).
 - In progress: `feature/mqtt5` (worktree `build/mqtt5`), Boost.MQTT5 1.93.0 vendored, uncommitted.
   The headers match the release tarball. No result yet: the first `release` run was lost when mars
   restarted, the second stopped at 49% of the build, no test run, to yield its cores. In the queue for
@@ -34,6 +34,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   generated docs (`athenasip --print-schema`, and `=markdown`; `TheDocumentedReferenceIsCurrent` fails
   until then); `clang-format`; `tools/ci.sh release` once. The manifest and the module need no server
   code: the build emits both and the static files serve them. `docs/console-plugin.md` is written.
+  Both runs are scripted in the main tree: `build/flows/plugin-console.sh` (node:26-trixie, 1 core, the
+  tree at `/src`, `b0532f1` at `/red`) and `plugin-server.sh` (debian:trixie, `JOBS`, deps at `/deps`);
+  bring back the lock, the two generated docs and what `clang-format` changed. The plugin goes before
+  Boost.MQTT5 on whatever cores the queued wait brings.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.

@@ -24,7 +24,7 @@ services:
   redis:
     networks:
       - athenasip
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     container_name: athenasip-redis
 
     # appendonly keeps registrations, realms, accounts and users across a restart.
@@ -54,7 +54,10 @@ services:
       start_period: 2s
 
   rtpengine:
-    image: drachtio/rtpengine:latest
+    # Debian's package, built here.
+    build:
+      context: docker/rtpengine
+    image: athenasip-rtpengine:local
     container_name: athenasip-rtpengine
 
     # --interface is `internal!external`: the engine binds its compose-network address,
@@ -67,6 +70,8 @@ services:
     # direct clients cannot reach that address.
     command:
       - rtpengine
+      - --config-file=none
+      - --table=-1
       - --interface=${ATHENA_RTPENGINE_ADDRESS:-172.33.0.30}!${ATHENA_RTPENGINE_ADVERTISE:-${ATHENA_PUBLIC_ADDRESS:-127.0.0.1}}
       - --listen-ng=0.0.0.0:22222
       - --port-min=${ATHENA_RTP_MIN:-25000}
@@ -91,7 +96,7 @@ services:
 
   coturn:
     # Pinned so the quickstart is reproducible.
-    image: coturn/coturn:${ATHENA_COTURN_TAG:-4.18.0}
+    image: coturn/coturn:${ATHENA_COTURN_TAG:-4.19.2}
     container_name: athenasip-coturn
     volumes:
       - ./docker/generated/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro

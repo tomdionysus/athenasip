@@ -24,7 +24,7 @@
 
 services:
   coturn:
-    image: coturn/coturn:${ATHENA_INTEROP_COTURN_TAG:-4.18.0}
+    image: coturn/coturn:${ATHENA_INTEROP_COTURN_TAG:-4.19.2}
     container_name: ${ATHENA_INTEROP_NAME:-athenasip-interop}-coturn
     volumes:
       - ./generated/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
@@ -44,11 +44,15 @@ services:
       start_period: 2s
 
   rtpengine:
-    # amd64 only; on an arm64 host build test/interop/rtpengine (Debian's package) and name it here.
-    image: ${ATHENA_INTEROP_RTPENGINE_IMAGE:-drachtio/rtpengine:latest}
+    # Debian's package, built here.
+    build:
+      context: ../../docker/rtpengine
+    image: ${ATHENA_INTEROP_RTPENGINE_IMAGE:-athenasip-rtpengine:local}
     container_name: ${ATHENA_INTEROP_NAME:-athenasip-interop}-rtpengine
     command:
       - rtpengine
+      - --config-file=none
+      - --table=-1
       - --interface=${ATHENA_INTEROP_RTPENGINE_ADDRESS:-172.32.0.30}!${ATHENA_INTEROP_RTPENGINE_ADVERTISE:-${ATHENA_INTEROP_PUBLIC_ADDRESS:-127.0.0.1}}
       - --listen-ng=${ATHENA_INTEROP_RTPENGINE_ADDRESS:-172.32.0.30}:22222
       - --port-min=${ATHENA_INTEROP_RTP_MIN:-22000}

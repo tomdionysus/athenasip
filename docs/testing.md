@@ -90,7 +90,7 @@ unless told otherwise, hence the two-line configuration):
 
 ```bash
 printf 'listener 1883 0.0.0.0\nallow_anonymous true\n' > /tmp/mosquitto.conf
-docker run -d --rm --name athena-test-redis -p 127.0.0.1:6399:6379 redis:7-alpine redis-server --save ''
+docker run -d --rm --name athena-test-redis -p 127.0.0.1:6399:6379 redis:7.4.12-alpine redis-server --save ''
 docker run -d --rm --name athena-test-mqtt -p 127.0.0.1:1883:1883 \
   -v /tmp/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro eclipse-mosquitto:2
 # ... the run above, then

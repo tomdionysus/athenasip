@@ -77,6 +77,7 @@ allocate_port() { next_port=$((next_port + 2)); }
 
 # rtpengine as a process where it is installed (the rtpengine-daemon package), and
 # otherwise from its image, as sipp is (host.sh).
+RTPENGINE_IMAGE="athenasip-rtpengine:local"
 if [ -z "${E2E_RTPENGINE:-}" ]; then
   if command -v rtpengine >/dev/null 2>&1; then E2E_RTPENGINE=native; else E2E_RTPENGINE=image; fi
 fi
@@ -108,7 +109,7 @@ rtpengine_start() {
       --foreground --log-stderr --log-level=7 --delete-delay=0
     return 0
   fi
-  e2e_container -d --name "$1" drachtio/rtpengine:latest rtpengine \
+  e2e_container -d --name "$1" "${RTPENGINE_IMAGE}" rtpengine --config-file=none --table=-1 \
     --interface="$2" --listen-ng="$2:22222" --port-min="$3" --port-max="$4" \
     --foreground --log-stderr --log-level=7 --delete-delay=0 >/dev/null
 }
@@ -136,6 +137,7 @@ rtpengine_restart_a() {
 
 if [ "${ENGINE}" = "rtpengine" ]; then
   echo "Starting rtpengine (${E2E_RTPENGINE})..."
+  [ "${E2E_RTPENGINE}" = "native" ] || docker build -q -t "${RTPENGINE_IMAGE}" docker/rtpengine >/dev/null
   rtpengine_start_a
   rtpengine_start_b
   sleep 2

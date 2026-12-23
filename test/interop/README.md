@@ -86,10 +86,9 @@ test/interop/up.sh --rtpengine
 
 With `--rtpengine`:
 
-- The `drachtio/rtpengine` image is amd64 only. On an arm64 host (a Raspberry Pi), build
-  rtpengine from Debian's package and point the fixture at it:
-  `docker build -t athenasip-rtpengine test/interop/rtpengine` once, then
-  `ATHENA_INTEROP_RTPENGINE_IMAGE=athenasip-rtpengine test/interop/up.sh --rtpengine`.
+- rtpengine is Debian's package, built into an image from `docker/rtpengine` on amd64 or
+  arm64. To take Debian's later security updates, build it again without the cache:
+  `docker build --no-cache --pull -t athenasip-rtpengine:local docker/rtpengine`.
 
 - The fixture moves off loopback. `up.sh` detects this host's LAN address, advertises
   it, names the realm after it, publishes every port on `0.0.0.0`, and signs a TLS

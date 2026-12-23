@@ -6,7 +6,7 @@
   "description": "React administration client for AthenaSIP.",
   "license": "GPL-3.0-or-later",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.22.2"
   },
   "scripts": {
     "dev": "vite",
@@ -19,22 +19,22 @@
     "test:athenasip": "node scripts/test-athenasip.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/roboto": "^5.3.0",
-    "jssip": "^3.10.1",
-    "react": "^19.1.1",
-    "react-dom": "^19.1.1",
+    "@fontsource-variable/roboto": "^5.3.1",
+    "jssip": "^3.15.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
-    "@testing-library/react": "^16.3.0",
-    "@types/node": "^26.6.1",
-    "@types/react": "^19.1.10",
-    "@types/react-dom": "^19.1.7",
-    "@vitejs/plugin-react": "^5.0.0",
-    "jsdom": "^27.0.0",
-    "typescript": "^5.9.2",
-    "vite": "^7.1.2",
-    "vitest": "^3.2.4"
+    "@playwright/test": "^1.66.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }

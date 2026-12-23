@@ -36,7 +36,7 @@ sipp runs natively when it is on the path (Debian's `sip-tester`), and otherwise
 `image` chooses. Either way `sipp-entry.sh` gives each run the `-auth_uri` its scenario's
 challenges need. `--rtpengine` runs a pool of two rtpengines the same way: as processes
 when `rtpengine` is on the path (Debian's `rtpengine-daemon`, userspace only, no
-configuration file), from the `drachtio/rtpengine` image otherwise; `E2E_RTPENGINE`
+configuration file), from the image `docker/rtpengine` builds otherwise; `E2E_RTPENGINE`
 chooses. It must come before a name filter.
 
 The configurations keep the addresses they were written with, 172.31.0.x, and are

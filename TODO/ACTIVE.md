@@ -18,6 +18,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   had restarted) and others held the cores. Mars answers ping but not ssh. A `claim-board wait`
   for 2 cores on the other three is queued; its result is in `build/flows/wait.out`. Look at the
   board before starting, and again if a run outlasts its claim.
+- Also in hand, needing no cores yet: `feature/presence-keys` (The stack, now), red test first.
 - Then, in order: push `develop` if it passes (Decisions, 2026-12-23); `tools/ci.sh console` on
   `feature/react-router` under Node 26 or 22.22.2 (the container has no Node), commit, merge; the
   rest of Dependencies to their latest, reporting the audit before and after to the coordinating
@@ -35,7 +36,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
   `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
   `src/config_schema.cpp`; (3) the rest of Next.
-- Owed: nothing to AthenaPhone (its retest passed).
+- Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
+  datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside
   TLS and WSS, forwarded from outside to node-b only; its WebSocket origins include the socket's
   own (`https://<public name>:8089`). Rollback copies sit beside its config.
@@ -588,8 +590,8 @@ their latest versions, at a low priority. The stack's own libraries stay at thei
       22.22.2 or newer. To do: `tools/ci.sh console` on a build machine under Node 26, and the
       browser call, for JsSIP.
 - [ ] CI: CodeQL's action v3 to v4, Node 22 to 26. The others are at their latest major.
-- [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis stays at 7
-      until Mimir replaces it (next section).
+- [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis 7
+      floating to `7.4.12`, in `docs/testing.md` too, until Mimir replaces it (next section).
 - [ ] `drachtio/rtpengine:latest`, in the quickstart and the interop stack, was last built in
       2021-03 (amd64 only) and faces the network. Replace it with Debian's rtpengine, as
       `test/interop/rtpengine/Dockerfile` builds it.
@@ -607,15 +609,18 @@ Mimir's to close. From Mimir's documents at 0.2.x and `docs/redis-scripts.md`, n
 
 - Works: `PING`, `AUTH`, `SELECT`, `GET`, `SET` (`EX`), `DEL` (always one key), `EXISTS`, `MGET`,
   `SADD`, `SREM`, `SMEMBERS`, and `EVAL` of `lease` and `counter_add`.
-- Gaps that stop the switch: (1) nothing persists, and the quickstart keeps accounts and realms
-  across a restart (Redis's append-only file); (2) `EVAL` over several keys is refused: the call
-  subscriber index; (3) `presence_put` and `presence_delete` write index keys they do not declare:
-  refused. Mimir plans all three for its 0.3.0.
-- To settle: (4) about 8 writes a second to one key, sustained: our counters and index sets are
-  shared keys; (5) records over 64 KiB trail on other nodes, which a large index set would reach;
-  (6) a plain read may miss another node's write (`CLIENT STRICT ON` confirms it); (7) `AUTH` needs
-  TLS or `auth.plaintext`; (8) no container image was found, and the quickstart is Compose.
-- [ ] Ours: whether the presence scripts can declare their keys (The stack, now).
+- **Waits on Mimir 0.3.0** (its session, 2026-12-23), which closes what stops the switch:
+  (1) persistence, as the quickstart keeps accounts and realms across a restart; (2) `EVAL` over
+  several keys, all or none: the call subscriber index; (3) scripts that write undeclared keys, the
+  presence scripts (a gap of Mimir's by the maintainer's ruling of 2026-12-13, not our fault; ours
+  declare them anyway, below). It will say when each lands and when a build is ready for our suite.
+- Settled by its answers: the limit of about 8 writes a second to one key goes in 0.3.0 (it
+  measured 8,242 a second on one node there, 6,520 from three); records over 64 KiB, large sets
+  included, trail on other nodes until 0.3.0 (`CLIENT STRICT ON` until then); on a private Compose
+  network a password with `auth.plaintext: true` is fine, TLS anywhere else.
+- Open: no container image exists or is planned; Mimir raises it with the coordinating session, and
+  publishing one is the maintainer's decision. The quickstart is Compose, so it needs one.
+- Until then Redis is pinned at its latest 7.x, `redis:7.4.12-alpine` (on `feature/dependencies`).
 - [ ] When the gaps are closed: the suite against a Mimir, then the harnesses, then the switch.
 
 ### rtpengine's DTLS key (2026-11-30)
@@ -656,9 +661,24 @@ told before either machine is touched.
 
 From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and nobody else.
 
-- [ ] `presence_put` and `presence_delete` declare every key: read the old record first, pass all
-      keys in `KEYS` and the old value in `ARGV`, write only if it still holds, retry with a bound
-      and a backoff (the audit's recommendation). Multi-key stays, for Mimir and Dagda to answer.
+- [ ] `presence_put` and `presence_delete` declare every key, on `feature/presence-keys` (worktree
+      `build/presence-keys`, nothing written yet). Not a blocker for Mimir; it works on every server
+      and avoids contention there. The design, simpler than the audit's: one script for both,
+      `kChange`, a compare-and-set. KEYS: the record, then each index key. ARGV: the value expected
+      (empty for none), the new value (empty deletes), the lifetime, then `SADD` or `SREM` and the
+      member for each index key. If the record holds something else the script changes nothing and
+      returns what it holds, which the driver parses for the old indexes and tries again with, at
+      most ten times, then fails; so no separate read and no backoff (a refusal means another write
+      succeeded). The first try expects none. An unreadable old record is overwritten; readers mend
+      its index. Multi-key stays.
+      - Tests first, in `tests/datastores/redis_presence_scripts_test.cpp`: against the real Redis,
+        a `MONITOR` connection shows every key a script touches (`[0 lua]` lines) is among its
+        `EVAL`'s KEYS, through put, a move of holder, refresh and delete; against a scripted server
+        (`ScriptedServer`, moved from `resp_connection_test.cpp` to a helper), a record changed
+        between tries is retried with the old holder's indexes declared, and one that never stops
+        changing is a failure, not a loop.
+      - With it: `docs/redis-scripts.md` (a test holds it to the code), the audit's table,
+        `docs/design/presence.md`; tell Mimir, whose gate replays the bodies.
 - [ ] **The stack's Boost 1.92.0** (decided 2026-11-24, at AthenaSIP's proposal): Dannan builds
       and ships the headers, MQTT5 included, as the stack's own package beside Debian's 1.83 in the
       apt repository, in Dannan 0.14.0 (mid-December), with Dagda following. Boost types are in

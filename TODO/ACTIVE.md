@@ -18,8 +18,15 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   and tell Mimir its replayed bodies changed.
 - And `feature/dependencies` (worktree `build/dependencies`), committed there by topic, nothing in
   it run yet: the console's tests under Node 26, and the quickstart brought up once.
+- Console runs under Node 26, 2026-12-23, both red; neither merged. `feature/react-router`: 248
+  passed, 10 failed, all in `PhoneHost.test.tsx`: Node 26 has a `localStorage` of its own, undefined
+  without a file, and Vitest 3 lets it hide jsdom's. The test setup, not the router: rerun it under
+  Node 22, which CI uses on `develop`. `feature/dependencies`: stopped at the type check (TypeScript 7
+  no longer finds Node's types unnamed; JsSIP's connection may be null); mended there, not rerun, and
+  whether Vitest 5 still hides jsdom's `localStorage` under Node 26 is to be seen. The board keeps
+  one wait a session: the queued 2 cores serve these two first, then `feature/presence-keys`.
 - Then, in order: `tools/ci.sh console` on
-  `feature/react-router` under Node 26 or 22.22.2 (the container has no Node), commit, merge; the
+  `feature/react-router` under Node 22.22.2 or later 22 (the `node:22-trixie` image), commit, merge; the
   rest of Dependencies to their latest, reporting the audit before and after to the coordinating
   session; then the list below. Deploying the router fix to node-b waits on the maintainer.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after

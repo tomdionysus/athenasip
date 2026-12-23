@@ -340,7 +340,9 @@ call_list_for_subscriber(on, aor, Handler<std::vector<std::shared_ptr<Call>>>)  
 `memory://` and `redis://` both implement them. In Redis a presence record is a key with
 a TTL, and each presentity and kind, and each holder, has an index set, pruned of lapsed
 members as it is read. A record and its indexes are written and deleted by one script, so
-a subscription moving holder leaves the old holder's index in the same step. The call
+a subscription moving holder leaves the old holder's index in the same step. The script
+declares every key it touches, so it writes only over the record the driver last saw,
+and the driver tries again when another node got there first. The call
 index is a set per subscriber of the calls not yet closed, kept by `call_create` and
 `call_update`, because a closed call's record is kept for a month and reading a
 subscriber's history to find its open calls would grow without bound.

@@ -662,7 +662,8 @@ told before either machine is touched.
 From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and nobody else.
 
 - [ ] `presence_put` and `presence_delete` declare every key, on `feature/presence-keys` (worktree
-      `build/presence-keys`, nothing written yet). Not a blocker for Mimir; it works on every server
+      `build/presence-keys`; written and committed there, never built: build the
+      tests against `develop`'s `src/datastores/redis_datastore.*` first and see them fail). Not a blocker for Mimir; it works on every server
       and avoids contention there. The design, simpler than the audit's: one script for both,
       `kChange`, a compare-and-set. KEYS: the record, then each index key. ARGV: the value expected
       (empty for none), the new value (empty deletes), the lifetime, then `SADD` or `SREM` and the

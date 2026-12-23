@@ -14,10 +14,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   51406381327), `asan` included; its run on `25d4721`, with the dependency updates, is to be read when
   it has ended, never watched.
 - In progress: `feature/mqtt5` (worktree `build/mqtt5`), Boost.MQTT5 1.93.0 vendored, uncommitted.
-  The headers match the release tarball, whose checksum matches the published one. Its first `release`
-  run was lost when mars restarted (about 19:52Z), so nothing is known yet of whether it builds. Run it
-  again on any free machine (2 cores), then commit, merge, push, record. The changes were read against
-  `src/events/mqtt_event_system.cpp` and ask nothing of it.
+  The headers match the release tarball. No result yet: the first `release` run was lost when mars
+  restarted, the second stopped at 49% of the build, no test run, to yield its cores. In the queue for
+  2 cores on any machine; then touch the vendored headers after the rsync (it keeps old dates), run
+  `release` once, commit, merge, push, record. Read against `src/events/mqtt_event_system.cpp`: it
+  asks nothing of it.
+- Next after it, ahead of everything below: **the Tir Admin plugin** (The console). The maintainer,
+  2026-12-23, through the coordinating session: "Your Tir Admin plugin should be higher priority."
+  It displaces nothing others wait on.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.
@@ -119,15 +123,12 @@ the lists because a session that has lost its context needs to see them first.
    tested from outside; PROXY protocol v2 (Next, Found setting up node-b); and the
    certificate's renewal, by hand with a TXT record or automated with Route 53 credentials. It
    expires 2027-01-30.
-   **The live domain does not resolve** (found 2026-12-23): the name servers the registry
-   delegates it to refuse it, so the console, SIP by name and TURN by name fail for every
-   client. node-b itself is up and answers when the name is pointed at it by hand. The zone is
-   served, with the right address, by the maintainer's own three name servers, which the registry
-   does not name yet: changing the delegation at the registrar to those three is what is left, and
-   is the maintainer's. That zone holds only the apex and node-c's address (the DNS session,
-   2026-12-23): enough for AthenaSIP, whose clients fall back from SRV to the address and the
-   default ports, but with no mail records (MX, SPF, DKIM, DMARC, MTA-STS), which are to be added
-   first if the domain takes mail. The certificate's renewal by TXT needs the delegation too.
+   **The live domain does not resolve** (2026-12-23, seen again 22:56Z): the registry delegates it to
+   two AWS name servers that refuse it, so the console, SIP by name and TURN by name fail for every
+   client. node-b itself is up. The zone is still in AWS and carries the domain's mail (the
+   maintainer, 2026-12-23), so the likely cause, unproved, is that the registrar's name servers are
+   not the ones that zone was given; the maintainer compares the two. The maintainer's own name
+   servers hold a thin copy with no mail records: do not delegate to them.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
 5. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a
@@ -775,9 +776,13 @@ Unblocked since the console moved into this repository (2026-11-20):
         listener's TLS as the contract has it.
       - To do in the console: the plugin entry, styles that hold in a shadow root, the shared
         components, and the calls following the API.
-      - Order: the common parts come with Dannan's HTTP kit (0.16.0), so the API waits for the repin
-        at a minor release, and sign-in through the console for part C. The plugin entry and the
-        styles wait for neither.
+      - First step, waiting on nobody (`feature/admin-plugin`): the plugin entry beside `main.tsx`
+        in a library build, with the router under `host.basePath`, styles that hold in a shadow root
+        and overlays kept inside it; its own sign-in with an AthenaSIP user, as the standalone page,
+        until the API takes Lugh's tokens; and in the server the manifest, the module's serving and
+        CORS from configured origins, none by default. Nothing in `/api/v1` changes shape.
+      - Second: the common API parts from Dannan's HTTP kit, which is planned for its 0.16.0 (0.15.0 is
+        the latest tag), at our next minor. Third: the console's own sign-on, with part C (Lugh).
       - The softphone and the subscriber's own pages: Tir Admin's rule is that a plugin can do all
         its standalone page does, so no limit of its console is a reason to leave them out
         (2026-12-23). A plugin may hold the subscriber's Digest credential itself, and the

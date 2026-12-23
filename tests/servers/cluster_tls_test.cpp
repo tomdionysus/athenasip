@@ -73,13 +73,14 @@ struct ClusterFixture : CoreFixture {
     EXPECT_TRUE(server->open(certificates.file(certificates.cluster, "ca.crt"), certificates.file(dir, server_node + ".crt"),
                              certificates.file(dir, server_node + ".key")))
         << logger->text();
+    core->server_register(server);
     server->start();
   }
 
   ~ClusterFixture() {
     on_strand([this]() { core->channel_close_all(); });
     settle();
-    server->stop();
+    core->server_stop_all();
   }
 
   // A client handshake from outside the node: with which certificate, if any.
@@ -334,13 +335,14 @@ struct CarrierFixture : CoreFixture {
   CarrierFixture() {
     server = std::make_shared<servers::TLSServer>(logger, core, "127.0.0.1", 0);
     EXPECT_TRUE(server->set_certificates(certificates.file(certificates.outsider, "node-x.crt"), certificates.file(certificates.outsider, "node-x.key")));
+    core->server_register(server);
     server->start();
   }
 
   ~CarrierFixture() {
     on_strand([this]() { core->channel_close_all(); });
     settle();
-    server->stop();
+    core->server_stop_all();
   }
 
   plugins::Result<std::shared_ptr<Channel>> connect(std::optional<std::string> trunk_ca) {

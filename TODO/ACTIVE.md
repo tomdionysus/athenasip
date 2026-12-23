@@ -6,33 +6,35 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-22).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` carries the `feature/peers`, `feature/harness-native`,
-  `feature/rtpengine-native` and `feature/sipp-check-it` merges, and was pushed on 2026-12-22 at
-  the maintainer's word: read hosted CI's result when it has ended. The release
-  suite on this tree is 1716, 1711 passed, 5 skipped.
+- State: `develop` is pushed with the shutdown fix, the presence scripts and react-router 7.18.8
+  (1732 passed, 0 failed, 5 skipped; `TODO/COMPLETED.md`, 2026-12-23). Hosted CI on it is still to be
+  read, `asan` above all: its use-after-free on `5842b0a` is what the shutdown fix is for. Deploying
+  the router fix to node-b waits on the maintainer.
+- `feature/dependencies` (worktree `build/dependencies`): 258 console tests passed of 258 under Node
+  26. Left before merging: the quickstart brought up once with the new images,
+  `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`, the browser call for JsSIP, and the audit
+  before and after to the coordinating session.
+- The router branch's tests fail under Node 26 (10 of 258): its `localStorage`, undefined without a
+  file, hides jsdom's under Vitest 3. `feature/dependencies` (Vitest 5) has no such fault.
+- The board keeps one wait a session; a second replaces the first.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
-  `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (19) and `cluster.sh --lua` (19), all passing
-  on neptune on 2026-12-02. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
+  `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
+  on jupiter on 2026-12-23. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
   run `e2e` yet (the maintainer, 2026-12-02). How it was launched there: `/root/athenasip-native-e2e`
   (`e2e.sh`, `release-e2e.sh`), `docker run --rm --userns host -v $PWD/src:/src -v
   $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh /e2e.sh`; but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- In progress: the harness items' first case, two flows on two nodes, which found a defect (The
-  harnesses, below). Its unit tests are red (the
-  item has the result) and go with the fix on `feature/instance-across-nodes`, to the design the
-  maintainer chose on 2026-12-22 (Decisions). mars has the build tree, `/root/athenasip-flows`;
-  `build/flows/red.sh` (gitignored) rebuilds it and runs a filter.
-- Next, in order: (1) that defect; (2) a node's own WebSocket origin allowed by default
-  (Found setting up node-b); (3) the other harness items; (4) `dannan::config` with the repin to
+- Next, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
   `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
-  `src/config_schema.cpp`; (5) the rest of Next.
-- Owed: nothing to AthenaPhone (its retest passed).
+  `src/config_schema.cpp`; (3) the rest of Next.
+- Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
+  datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside
   TLS and WSS, forwarded from outside to node-b only; its WebSocket origins include the socket's
   own (`https://<public name>:8089`). Rollback copies sit beside its config.
@@ -205,6 +207,10 @@ Dated, and not reopened without asking.
   peer's ordinary request carries `Reject-Contact` for it. The Request-URI stays the address of
   record, so the peer's policy still applies, and an older peer ignores the headers. Not taken: a
   Path with a flow token, which skips the peer's policy.
+- (2026-12-23) **Commits and pushes are made as the work needs them** (the maintainer: "commit and
+  push when you need to"), without asking each time: finished, gated work on a feature branch, its
+  merge into `develop`, and `develop`'s push. Tags, releases, `main` and deploys still wait for his
+  word each time.
 - (2026-12-22) **A node's own WebSocket origin is allowed without being listed** (the maintainer):
   it is never cross-site, and a client that sends it was refused with a 403.
 - (2026-11-30) **SIP between nodes runs over Dannan's listener and connector, under `peers:`** (the
@@ -556,41 +562,72 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 
 ### The harnesses (free since 2026-12-02)
 
-- [ ] **Two RFC 5626 flows on two nodes are two targets** (found 2026-12-22 by reading, and
-      shown by tests the same day). The console phone registers reg-id 1 and 2 with one +sip.instance, each
-      flow preferring a different node. `Proxy::_add_targets` (`src/proxy.cpp:1381`) groups an
-      instance's flows, but a flow held by another node becomes a peer target first (1411-1416),
-      with no instance. So after one flow answers 486 the call goes on to the other flow and the
-      same client is rung again; RFC 5626 5.3 allows one flow per instance in the target set, and
-      moves on only for a 408 or a 430. Beside it, `_send_best` (1657) turns a 430 into a 480 for a
-      peer too, where section 11 has 430 between proxies, so the first node could not tell a
-      failed flow from the client's own 480. The move to the other flow works today only because
-      every failure moves on.
-      - Tests, in `tests/proxy_cluster_forwarding_test.cpp`, run once on mars with the
-        cluster and outbound suites: 17, 15 passed, 2 failed as expected,
-        `OneClientWithAFlowOnEachNodeIsRungOnce` (the busy client is rung on its second flow) and
-        `APeerIsToldThatAFlowFailed` (the peer is sent 480, not 430).
-        `AFailedFlowIsReplacedByTheClientsFlowOnTheOtherNode` passes, and must go on passing.
-      - The difficulty: a peer is sent one request for all the flows it holds
-        (`ANodeHoldingTwoFlowsIsSentOneRequest`), so it may stand for several clients.
-        **Decided** (the maintainer, 2026-12-22): name the client with RFC 3841 caller preferences. An
-        instance with flows on more than one node gets one target, and the request to a peer for it
-        carries `Accept-Contact: *;+sip.instance="<urn>";require;explicit`; the node's ordinary
-        request carries `Reject-Contact` for that instance. Everything else stays one request per
-        node. The Request-URI stays the address of record, so the peer's policy still applies, and
-        an older peer ignores the headers and behaves as today. The peer honours them only from
-        another node, removes them before the client, and answers 430 when the instance's flows
-        there have all failed. The other way, a Path with a flow token (RFC 3327, RFC 5626 5.1),
-        skips the peer's policy, and only the node that sealed a token can open it.
-      - Then `cluster.sh`: `flow_callee.py` gains an instance, a reg-id, a second node and an
-        answer code; cases for a call reaching the other node's flow, a closed flow there moving
-        to the flow here, and a busy client rung once.
 - [ ] `across-cancel-ringing` failed once in five runs at `5986eaa`, not reproduced since
       (2026-10-06: 15 runs on its own, three of the full harness). Keep the next failure's logs
       (`cluster-across-cancel-ringing*.log` and both nodes') and read them before naming a cause.
 - [ ] DTMF's sipp scenarios (DTMF, every flavour, below) and the push scenario (Smaller,
       unblocked) now have a harness to run in.
 - [ ] Hosted CI running `tools/ci.sh e2e`, when the maintainer says (not yet, 2026-12-02).
+
+### Dependencies to their latest (2026-12-23, low priority)
+
+The maintainer, relayed by the coordinating session: update common packages and dependencies to
+their latest versions, at a low priority. The stack's own libraries stay at their planned pins. On
+`feature/dependencies` (worktree `build/dependencies`), nothing tested yet; the audits are in
+`build/deps-audit/`.
+
+- [ ] First, alone, on `feature/react-router` (worktree `build/react-router`): react-router-dom
+      7.18.4 to 7.18.8, past both advisories, the only shipped package with any. `npm audit` 10 to
+      8. To do: `tools/ci.sh console`, commit, merge; deploying it waits on the maintainer.
+- [ ] The console's lockfile: `npm audit` 10 (3 critical, 5 high, 2 moderate) before, 0 after. Vite
+      7 to 8, Vitest 3 to 5, TypeScript 5 to 7, jsdom 27 to 31, plugin-react 5 to 6, JsSIP 3.13.8 to
+      3.15.1, react-router-dom 7.18.4 to 7.18.8. Only react-router was shipped, and its two
+      advisories are in server rendering and the turbo-stream deserialiser; the console uses
+      `BrowserRouter` alone, so neither looks reachable in what is deployed. Node to build is now
+      22.22.2 or newer. To do: `tools/ci.sh console` on a build machine under Node 26, and the
+      browser call, for JsSIP.
+- [ ] CI: CodeQL's action v3 to v4, Node 22 to 26. The others are at their latest major.
+- [ ] Images: coturn 4.18.0 to 4.19.2. To do: bring the quickstart up on it once. Redis 7
+      floating to `7.4.12`, in `docs/testing.md` too, until Mimir replaces it (next section).
+- [ ] `drachtio/rtpengine:latest`, in the quickstart, the interop stack and `test/e2e/run.sh`, was
+      last built in 2021-03 (amd64 only) and faces the network. Replaced on `feature/dependencies`
+      by an image built from Debian's package, in `docker/rtpengine/`, shared by all three; nothing
+      is published. To check: the engine starts and is healthy, in the quickstart and in
+      `E2E_RTPENGINE=image test/e2e/run.sh --rtpengine`.
+      - It also fixes CVE-2025-53399 (DSA-6683-1: a remote sender can inject or intercept media),
+        present in anything before Debian's `12.5.1.31-1+deb13u1`, so the image must take
+        `trixie-security`. node-b has the fixed version (read 2026-12-23); node-c did not answer.
+      - Open, for a design question later: upstream says the fix only narrows the default learning
+        to the first five packets, and that strict source, with learning off, or the new `recrypt`
+        flag closes it for SRTP. AthenaSIP sends none of these flags; strict source breaks
+        clients behind NAT.
+- [ ] The vendored Boost.MQTT5 is 1.89.0, unchanged; 1.93.0 is the latest. Whether that still builds
+      on Debian's Boost 1.83 is to be tried, or it waits for the stack's Boost.
+- Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.
+
+### The quickstart's datastore becomes Mimir (2026-12-23)
+
+The maintainer, relayed by the coordinating session: "It should be Mimir", not Redis 8 or Valkey.
+Its own branch, after react-router and rtpengine. The unit tests' server in `docs/testing.md` moves
+too, and with it `tools/ci.sh` (`suite`, `e2e`), `test/e2e/cluster.sh` and `test/suite/run.sh`. The
+`redis://` driver stays and is what speaks to it. No switch until the gaps are closed; they are
+Mimir's to close. From Mimir's documents at 0.2.x and `docs/redis-scripts.md`, nothing run:
+
+- Works: `PING`, `AUTH`, `SELECT`, `GET`, `SET` (`EX`), `DEL` (always one key), `EXISTS`, `MGET`,
+  `SADD`, `SREM`, `SMEMBERS`, and `EVAL` of `lease` and `counter_add`.
+- **Waits on Mimir 0.3.0** (its session, 2026-12-23), which closes what stops the switch:
+  (1) persistence, as the quickstart keeps accounts and realms across a restart; (2) `EVAL` over
+  several keys, all or none: the call subscriber index; (3) scripts that write undeclared keys, the
+  presence scripts (a gap of Mimir's by the maintainer's ruling of 2026-12-13, not our fault; ours
+  declare them anyway, below). It will say when each lands and when a build is ready for our suite.
+- Settled by its answers: the limit of about 8 writes a second to one key goes in 0.3.0 (it
+  measured 8,242 a second on one node there, 6,520 from three); records over 64 KiB, large sets
+  included, trail on other nodes until 0.3.0 (`CLIENT STRICT ON` until then); on a private Compose
+  network a password with `auth.plaintext: true` is fine, TLS anywhere else.
+- Open: no container image exists or is planned; Mimir raises it with the coordinating session, and
+  publishing one is the maintainer's decision. The quickstart is Compose, so it needs one.
+- Until then Redis is pinned at its latest 7.x, `redis:7.4.12-alpine` (on `feature/dependencies`).
+- [ ] When the gaps are closed: the suite against a Mimir, then the harnesses, then the switch.
 
 ### rtpengine's DTLS key (2026-11-30)
 
@@ -630,9 +667,25 @@ told before either machine is touched.
 
 From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and nobody else.
 
-- [ ] `presence_put` and `presence_delete` declare every key: read the old record first, pass all
-      keys in `KEYS` and the old value in `ARGV`, write only if it still holds, retry with a bound
-      and a backoff (the audit's recommendation). Multi-key stays, for Mimir and Dagda to answer.
+- [ ] `presence_put` and `presence_delete` declare every key, on `feature/presence-keys` (worktree
+      `build/presence-keys`; written and committed there, never built: build the
+      tests against `develop`'s `src/datastores/redis_datastore.*` first and see them fail). Not a blocker for Mimir; it works on every server
+      and avoids contention there. The design, simpler than the audit's: one script for both,
+      `kChange`, a compare-and-set. KEYS: the record, then each index key. ARGV: the value expected
+      (empty for none), the new value (empty deletes), the lifetime, then `SADD` or `SREM` and the
+      member for each index key. If the record holds something else the script changes nothing and
+      returns what it holds, which the driver parses for the old indexes and tries again with, at
+      most ten times, then fails; so no separate read and no backoff (a refusal means another write
+      succeeded). The first try expects none. An unreadable old record is overwritten; readers mend
+      its index. Multi-key stays.
+      - Tests first, in `tests/datastores/redis_presence_scripts_test.cpp`: against the real Redis,
+        a `MONITOR` connection shows every key a script touches (`[0 lua]` lines) is among its
+        `EVAL`'s KEYS, through put, a move of holder, refresh and delete; against a scripted server
+        (`ScriptedServer`, moved from `resp_connection_test.cpp` to a helper), a record changed
+        between tries is retried with the old holder's indexes declared, and one that never stops
+        changing is a failure, not a loop.
+      - With it: `docs/redis-scripts.md` (a test holds it to the code), the audit's table,
+        `docs/design/presence.md`; tell Mimir, whose gate replays the bodies.
 - [ ] **The stack's Boost 1.92.0** (decided 2026-11-24, at AthenaSIP's proposal): Dannan builds
       and ships the headers, MQTT5 included, as the stack's own package beside Debian's 1.83 in the
       apt repository, in Dannan 0.14.0 (mid-December), with Dagda following. Boost types are in
@@ -683,12 +736,6 @@ integration plan has it). Later, each gated in that document: Lugh sign-in; the 
 
 ### Found setting up node-b (2026-11-01)
 
-- [ ] **A node's own origin is allowed by default** (found 2026-12-01; decided 2026-12-22). React Native's WebSocket, as AthenaPhone's JsSIP engine uses it, sends
-      `Origin: https://<public name>:<wss port>`, the socket's own origin, and node-b's
-      `sip.websocket_allowed_origins` listed only the console's `https://<public name>`, so the
-      upgrade got 403. Fixed on node-b by listing it. A socket's own origin is never cross-site,
-      so allowing `https://<public_address>:<port>` and the bare name without being told would be
-      the least astonishing. To do, with a test from RFC 6455 10.2.
 - [ ] **PROXY protocol v2 from a trusted proxy**, on the HTTP and WebSocket listeners
       (asked of the maintainer, not yet answered: Waiting on the maintainer, 3). Behind HAProxy
       every connection comes from HAProxy, so the per-source API limits are shared by everyone,

@@ -4289,3 +4289,124 @@ scenarios passed all the same (`run.sh media` 2 passed, `trunk.sh` 4 passed, wit
 three `.err` files); the new ones fail (`run.sh media` 1 passed, 1 failed; `trunk.sh` 2 passed, 2
 failed). With the real checks, `tools/ci.sh e2e` once: 16, 16, 18, 4, 19 and 19 passed, none failed.
 No C++ source changed, so no build and no unit suite were run for it.
+
+### A client with flows to two nodes rings once (2026-12-23)
+
+RFC 5626 5.3 wants one contact per address of record and instance, and the next flow only on a 408
+or 430. A client registered through two nodes was one instance to each node and two to the
+cluster: the node taking the call rang it down its own flow and forwarded the call to the other,
+which rang it again. Between nodes a client is now named by RFC 3841's `Accept-Contact` and
+`Reject-Contact` (the maintainer, 2026-12-22), and the instance's other node is tried only when the
+first flow is dead. The plan's item, with the design and its tests, is below.
+
+Gate on jupiter, in the trixie container with a Redis and a broker, 2026-12-23. `tools/ci.sh
+release`: 1724 passed, 0 failed, 5 skipped. `tools/ci.sh e2e`: 16, 16, 18, 4, 22 and 22 passed,
+none failed, with the new `across-two-flows`, `-closed` and `-busy`. The first e2e run failed
+`-closed` and `-busy`, for faults in five sipp callers (an ACK of a refusal with its own branch; an
+ACK and BYE sent to the address of record rather than the 200's Contact), corrected. Sanitizers are
+hosted CI's. Merged into `develop` as `caaa443`.
+
+- [x] **Two RFC 5626 flows on two nodes are two targets** (found 2026-12-22 by reading, and
+      shown by tests the same day). The console phone registers reg-id 1 and 2 with one +sip.instance, each
+      flow preferring a different node. `Proxy::_add_targets` (`src/proxy.cpp:1381`) groups an
+      instance's flows, but a flow held by another node becomes a peer target first (1411-1416),
+      with no instance. So after one flow answers 486 the call goes on to the other flow and the
+      same client is rung again; RFC 5626 5.3 allows one flow per instance in the target set, and
+      moves on only for a 408 or a 430. Beside it, `_send_best` (1657) turns a 430 into a 480 for a
+      peer too, where section 11 has 430 between proxies, so the first node could not tell a
+      failed flow from the client's own 480. The move to the other flow works today only because
+      every failure moves on.
+      - Tests, in `tests/proxy_cluster_forwarding_test.cpp`, run once on mars with the
+        cluster and outbound suites: 17, 15 passed, 2 failed as expected,
+        `OneClientWithAFlowOnEachNodeIsRungOnce` (the busy client is rung on its second flow) and
+        `APeerIsToldThatAFlowFailed` (the peer is sent 480, not 430).
+        `AFailedFlowIsReplacedByTheClientsFlowOnTheOtherNode` passes, and must go on passing.
+      - The difficulty: a peer is sent one request for all the flows it holds
+        (`ANodeHoldingTwoFlowsIsSentOneRequest`), so it may stand for several clients.
+        **Decided** (the maintainer, 2026-12-22): name the client with RFC 3841 caller preferences. An
+        instance with flows on more than one node gets one target, and the request to a peer for it
+        carries `Accept-Contact: *;+sip.instance="<urn>";require;explicit`; the node's ordinary
+        request carries `Reject-Contact` for that instance. Everything else stays one request per
+        node. The Request-URI stays the address of record, so the peer's policy still applies, and
+        an older peer ignores the headers and behaves as today. The peer honours them only from
+        another node, removes them before the client, and answers 430 when the instance's flows
+        there have all failed. The other way, a Path with a flow token (RFC 3327, RFC 5626 5.1),
+        skips the peer's policy, and only the node that sealed a token can open it.
+      - How, in `src/proxy.cpp` and `src/proxy.h` (written 2026-12-23):
+        `Target` gains the instance a peer is asked for and the instances it is asked to leave out,
+        and `_forward_to` writes one header field for each after `apply_edits`, or, for a request
+        from a peer, removes the values of exactly that form. `_add_targets` first finds the
+        instances whose usable flows are on more than one node (a peer that is down counts as
+        here); such an instance's flow on a peer becomes a peer target with `instance` set, once per
+        node, grouped in `other_flows` as local flows are; a node's ordinary request goes only when
+        it holds other bindings. From a peer, `_add_targets` filters by the headers, and `_expand`
+        skips Uri targets when a client is named (they are the first node's to try). A dead flow
+        records a 430 when there is no `best`; a 430 never displaces another answer, and any other
+        displaces it; `_send_best`, and `_expand` finding nothing for a named client, answer a peer
+        430. `_unreachable` tries the instance's next flow, and `_try_other_flow` carries over
+        `ring_timeout` and `subscriber`, which only the first flow has today.
+      - Tests written there: what the peer request carries, with the address of record as its
+        Request-URI; a node with a shared client and another is sent both requests, the ordinary
+        one with `Reject-Contact`; an instance wholly on one peer stays one plain request; from a
+        peer, only the named client rings, a rejected one does not, and neither header reaches the
+        client; a caller's own Accept-Contact is neither honoured nor removed; a named client whose
+        flow is dead or gone is a 430; another client's answer is preferred to a 430.
+      - Docs updated with it: `docs/architecture.md` (Outbound, and the peer rules above it) and
+        `docs/design/scripting-1-the-node.md`.
+      - First run on mars, 2026-12-23: 26 in the two suites, 24 passed; the 2 failures were the new
+        tests' own (a UDP flow is never dead; one answered the wrong device), corrected since, and
+        a test for a peer that cannot be connected added. The whole suite
+        on jupiter, 2026-12-23: 1724 passed, 5 skipped.
+      - `cluster.sh` cases written 2026-12-23: `across-two-flows` (reached down the
+        other node's flow), `across-two-flows-closed` (that one closed, its binding still stored:
+        the flow here) and `across-two-flows-busy` (rung once), with `flow_callee.py` taking
+        `--instance`, `--second-host`, `--close-second`, `--answer` and `--expect-flow`. They make
+        `cluster.sh` 22 scenarios, with and without `--lua`.
+      - First run on jupiter, 2026-12-23: `across-two-flows` passed, `-closed` and `-busy` failed,
+        with and without `--lua`; every other scenario passed. The faults were in the sipp callers.
+        `invite_busy.xml` and `invite_timeout.xml` ACKed a refusal with a new Via branch (RFC 3261
+        17.1.1.3 wants the INVITE's), so the node forwarded it and the callee had two ACKs.
+        `invite_bye.xml`, `invite_media.xml` and `invite_hung_up.xml` sent the ACK (and BYE) to the
+        address of record with no Route, not to the 200's Contact down the route set (12.2.1.1),
+        so the node looked the ACK up afresh and spent it on the closed flow. All five corrected.
+      - Second run on jupiter, 2026-12-23, all passed: `run.sh` 16, `--lua` 16, rtpengine 18,
+        `trunk.sh` 4, `cluster.sh` 22 and `--lua` 22.
+      - Known limit, left alone: a client that sends its ACK to the address of record, against
+        12.2.1.1, loses it when the callee's newest flow is closed.
+
+### A node's own WebSocket origin, and a UDP listener that aborted on stopping (2026-12-23)
+
+A WebSocket upgrade whose Origin is the node's own public name, bare or with its listener's port,
+is allowed without being listed (the maintainer, 2026-12-22). The names come from the configured or
+discovered public address, never from the Host header, which would admit DNS rebinding.
+
+Its first suite run found a fault of `develop`'s: `UDPServer::stop` closed the socket and then ran
+what was still queued, which asked the closed socket for its address and threw, ending the process.
+Work queued now ends when the listener is stopping, and a flow asked for is refused.
+
+Gate on mars, in the trixie container with a Redis and a broker: both new tests red on the old code
+and green on the new; `tools/ci.sh release` 1714 passed, 0 failed, 5 skipped. The e2e harness was not
+run on this branch. A run between them failed the origin test on a stale object, left by the red
+build because rsync put back the header's older date: after a red build, touch what was swapped. Merged into
+`develop` the same day.
+
+Both branches merged (2026-12-23): `tools/ci.sh release` on the merged `develop`, built from scratch in
+the trixie container on mars: 1727 passed, 0 failed, 5 skipped. The e2e harness was not run again on the
+merged tree. Pushed to `develop`; no tag, no release.
+
+## Shutdown, presence scripts and react-router (2026-12-23)
+
+- A flow accepted while a node stops is closed before its listener is freed. Shutdown closed the flows,
+  then stopped and freed the listeners; a connection accepted between the two was filed with nothing
+  left to close it, and its socket and timers outlived the listener's io_context. Hosted `asan` found it
+  on `5842b0a` (run 51393520073), in `ClusterTlsTest.ANodeOpensTlsToAPeerAndKnowsWhoItIs`; it was older
+  than that push, and in the node as much as the fixture, for the TCP, TLS, WebSocket and peer listeners.
+  `Core::server_stop_all` closes the flows again once the listeners have stopped, and the stream fixtures
+  stop as the node does. `CoreTest.AFlowAcceptedAsTheNodeStopsIsClosedBeforeItsListenerGoes` failed on
+  the old `core.cpp` and passes on the new.
+- The presence scripts declare every key they touch: two bodies became one compare-and-set, tried again
+  at most ten times (`docs/redis-scripts.md`). Its four tests failed on the old code and pass on the new.
+- react-router 7.18.8, for its security advisories: 258 console tests passed of 258 under Node 22. Not
+  deployed.
+- Gate on the three together, `tools/ci.sh release` on mars with a Redis and a broker: 1732 passed, 0
+  failed, 5 skipped, of 1737. `e2e` was not rerun.

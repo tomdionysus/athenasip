@@ -116,7 +116,6 @@ class RedisDatastore : public Datastore {
                              plugins::StatusHandler handler) override;
   void location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) override;
 
-
   void call_create(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;
   void call_update(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;
   void call_get(plugins::Executor on, std::string id, plugins::Handler<std::shared_ptr<Call>> handler) override;
@@ -200,6 +199,19 @@ class RedisDatastore : public Datastore {
   static std::string _presence_aor_index_prefix(types::PresenceRecord::Kind kind);
   static std::string _presence_node_index_prefix();
   static std::string _serialise_presence(const types::PresenceRecord& record);
+
+  // A presence record to write, or to delete when there is no value, and what it was last seen to hold.
+  struct PresenceChange {
+    types::PresenceRecord::Kind kind;
+    std::string id;
+    std::string value;
+    std::string aor;
+    std::string node_id;
+    std::uint32_t seconds = 0;
+    std::string expected;
+    int tries = 0;
+  };
+  void _presence_change(PresenceChange change, plugins::Executor on, plugins::StatusHandler handler);
   static std::optional<types::PresenceRecord> _parse_presence(const std::string& value);
 
   // Brings each subscriber's call index into line with the call: listed while it is open, removed once it is closed.

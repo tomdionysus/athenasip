@@ -4275,3 +4275,17 @@ Finished items that were still in `ACTIVE.md`, as they stood there.
       binding away when they finish, and a WebSocket end keeps one Contact, so back-to-back runs no
       longer fill the address of record's limit (403 Too Many Bindings). Two runs in a row from a
       build machine: 9 of 9 each. node-c joins the file when it serves.
+
+### A failed sipp check fails the call (2026-12-22)
+
+sipp counted a call as successful after a `check_it` regexp had failed. Its source (`src/call.cpp`,
+3.7.3) says why: a `nop` always stores its own result, success included, over the failed result
+of the `recv` before it. `invite_media.xml`, `carrier_call.xml` and `carrier_register.xml` each had
+a `nop` after a check; none has now, and `test/e2e/README.md` and `docs/testing.md` say why none
+may. `tools/ci.sh e2e` still fails a pass on "Failed regexp" in any `.err` file, as a safety net.
+
+Proved on neptune, in the trixie container, with every check made unable to match: the old
+scenarios passed all the same (`run.sh media` 2 passed, `trunk.sh` 4 passed, with "Failed regexp" in
+three `.err` files); the new ones fail (`run.sh media` 1 passed, 1 failed; `trunk.sh` 2 passed, 2
+failed). With the real checks, `tools/ci.sh e2e` once: 16, 16, 18, 4, 19 and 19 passed, none failed.
+No C++ source changed, so no build and no unit suite were run for it.

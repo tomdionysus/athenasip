@@ -122,8 +122,8 @@ e2e() {
       cluster) test/e2e/cluster.sh || status=1 ;;
       cluster-lua) test/e2e/cluster.sh --lua || status=1 ;;
     esac
-    # sipp can count a call successful with a failed check_it regexp in its .err (found 2026-12-02); until that is
-    # understood, such a line fails the pass.
+    # sipp counts a call successful when a nop follows a failed check_it, since the nop's own result replaces it. No
+    # scenario has one after a check; this catches the next that does.
     if grep -l 'Failed regexp' test/e2e/results/*.err 2>/dev/null; then
       echo "ci.sh: a failed regexp in the $pass pass's .err files above" >&2
       status=1

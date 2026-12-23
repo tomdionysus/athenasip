@@ -25,15 +25,14 @@
     ]]>
   </send>
 
-  <recv request="REGISTER">
+  <!-- The branch is on the recv, not a nop after it: a nop would clear a failed check_it. -->
+  <recv request="REGISTER" test="verified" next="granted">
     <action>
       <verifyauth assign_to="verified" username="4420" password="carrier-secret"/>
       <!-- The Contact is the trunk's username, where the carrier will send calls. -->
       <ereg regexp="sip:4420@" search_in="hdr" header="Contact:" check_it="true" assign_to="contact"/>
     </action>
   </recv>
-
-  <nop hide="true" test="verified" next="granted"/>
 
   <!-- Credentials that do not verify: wait for nothing, and the run fails. -->
   <recv request="NOTHING" timeout="100"/>

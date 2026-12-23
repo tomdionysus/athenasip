@@ -6,12 +6,12 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-02).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-22).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` is at the `feature/rtpengine-native` merge (`a739858`). Pushed: `develop` up
-  to the probe commit only. Local, to push when the maintainer says: the `feature/peers`,
-  `feature/harness-native` and `feature/rtpengine-native` merges and their handoffs. The release
+- State: `develop` carries the `feature/peers`, `feature/harness-native`,
+  `feature/rtpengine-native` and `feature/sipp-check-it` merges, and was pushed on 2026-12-22 at
+  the maintainer's word: read hosted CI's result when it has ended. The release
   suite on this tree is 1716, 1711 passed, 5 skipped.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
@@ -21,15 +21,18 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (`e2e.sh`, `release-e2e.sh`), `docker run --rm --userns host -v $PWD/src:/src -v
   $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh /e2e.sh`; but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- Next, in order: (1) why sipp counts a call successful with a failed `check_it` regexp (Next,
-  The harnesses); (2) the harness items that were waiting on the cluster and are free now (the
-  same section); (3) `dannan::config`, which waits for Dannan 0.13.0 (in its gate): its
-  `Setting::Kind::node` and `Settings::document()` (Dannan `ffa2c95`) carry the plugin sections
-  and `http.api.ice_servers` that 0.12.3's reader cannot, and the repin comes anyway with the DNS
-  client (B2); the setting list can be generated from `src/config_schema.cpp`; (4) the rest of
-  Next.
-- Owed: nothing to AthenaPhone (its retest passed). A design question for the maintainer: a
-  node allowing its own WebSocket origin by default (Next, Found setting up node-b).
+- In progress: the harness items' first case, two flows on two nodes, which found a defect (The
+  harnesses, below). Its unit tests are red (the
+  item has the result) and go with the fix on `feature/instance-across-nodes`, to the design the
+  maintainer chose on 2026-12-22 (Decisions). mars has the build tree, `/root/athenasip-flows`;
+  `build/flows/red.sh` (gitignored) rebuilds it and runs a filter.
+- Next, in order: (1) that defect; (2) a node's own WebSocket origin allowed by default
+  (Found setting up node-b); (3) the other harness items; (4) `dannan::config` with the repin to
+  Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
+  `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
+  `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
+  `src/config_schema.cpp`; (5) the rest of Next.
+- Owed: nothing to AthenaPhone (its retest passed).
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside
   TLS and WSS, forwarded from outside to node-b only; its WebSocket origins include the socket's
   own (`https://<public name>:8089`). Rollback copies sit beside its config.
@@ -39,7 +42,9 @@ The stack: AthenaSIP is one of the Cluster Stack's projects (Decisions, 2026-11-
 Mimir and Lugh. Dannan is pinned at `0.12.3` (no RSA anywhere, as AthenaSIP); SIP between nodes
 runs over its listener under `peers:`. In the stack AthenaSIP uses Dagda and Dannan in-process
 for storage and messaging, every existing backend staying (Decisions, 2026-11-23); those drivers
-wait on Dagda 0.5.0 and its log (D9), and node-c waits, stopped, for them. Pins move only at a
+wait on a Dagda built on the Dannan we pin (its changelog puts 0.8.0 on Dannan 0.14.x; its move to
+0.15.0 is under way, 2026-12-22) and on its log (D9), which its changelog does not show as
+shipped. node-c waits, stopped, for them. Pins move only at a
 minor release or for a fix (`CLAUDE.md`, Tests).
 
 **Do not prefer nodes** (the maintainer, 2026-11-23, through the coordinating session): a job that
@@ -194,6 +199,14 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-22) **Nodes name a client to each other with RFC 3841 caller preferences** (the
+  maintainer, choosing between two): an RFC 5626 instance with flows on more than one node is one
+  target, and the request to a peer for it carries `Accept-Contact` with its `+sip.instance`; the
+  peer's ordinary request carries `Reject-Contact` for it. The Request-URI stays the address of
+  record, so the peer's policy still applies, and an older peer ignores the headers. Not taken: a
+  Path with a flow token, which skips the peer's policy.
+- (2026-12-22) **A node's own WebSocket origin is allowed without being listed** (the maintainer):
+  it is never cross-site, and a client that sends it was refused with a 403.
 - (2026-11-30) **SIP between nodes runs over Dannan's listener and connector, under `peers:`** (the
   maintainer, choosing among three): mutual TLS through `dannan::listen` (its limits, deadlines and
   refusal of RSA), with no Dannan node in-process, so a Redis and MQTT cluster keeps working; the
@@ -543,18 +556,35 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 
 ### The harnesses (free since 2026-12-02)
 
-- [ ] **sipp counts a call successful with a failed `check_it` regexp** (found 2026-12-02): in
-      `media` (and, under rtpengine, `engine-failover`) the failure went to `.err` and the call
-      passed, where the same check failed `delayed-offer` and `hold-resume`. Read sipp's `ereg`
-      handling for a check in a `recv` that is the last before `pause` or `nop`, against the two
-      that do fail, and make a failed check fail the call. `tools/ci.sh e2e` fails a pass on
-      "Failed regexp" in any `.err` file meanwhile.
-- [ ] Two RFC 5626 flows on two nodes: the console phone registers reg-id 1 and 2 with one
-      +sip.instance, each flow preferring a different node. Unit tests prove both bindings side
-      by side and one flow at a time per instance on one node
-      (`RegistrarTest.ASecondRegIdIsASecondFlow`, `ProxyOutboundTest`); `cluster.sh` gains a case
-      with two nodes proving a call reaches the flow held by the other node, and that a 430 or a
-      closed flow there moves to the flow here.
+- [ ] **Two RFC 5626 flows on two nodes are two targets** (found 2026-12-22 by reading, and
+      shown by tests the same day). The console phone registers reg-id 1 and 2 with one +sip.instance, each
+      flow preferring a different node. `Proxy::_add_targets` (`src/proxy.cpp:1381`) groups an
+      instance's flows, but a flow held by another node becomes a peer target first (1411-1416),
+      with no instance. So after one flow answers 486 the call goes on to the other flow and the
+      same client is rung again; RFC 5626 5.3 allows one flow per instance in the target set, and
+      moves on only for a 408 or a 430. Beside it, `_send_best` (1657) turns a 430 into a 480 for a
+      peer too, where section 11 has 430 between proxies, so the first node could not tell a
+      failed flow from the client's own 480. The move to the other flow works today only because
+      every failure moves on.
+      - Tests, in `tests/proxy_cluster_forwarding_test.cpp`, run once on mars with the
+        cluster and outbound suites: 17, 15 passed, 2 failed as expected,
+        `OneClientWithAFlowOnEachNodeIsRungOnce` (the busy client is rung on its second flow) and
+        `APeerIsToldThatAFlowFailed` (the peer is sent 480, not 430).
+        `AFailedFlowIsReplacedByTheClientsFlowOnTheOtherNode` passes, and must go on passing.
+      - The difficulty: a peer is sent one request for all the flows it holds
+        (`ANodeHoldingTwoFlowsIsSentOneRequest`), so it may stand for several clients.
+        **Decided** (the maintainer, 2026-12-22): name the client with RFC 3841 caller preferences. An
+        instance with flows on more than one node gets one target, and the request to a peer for it
+        carries `Accept-Contact: *;+sip.instance="<urn>";require;explicit`; the node's ordinary
+        request carries `Reject-Contact` for that instance. Everything else stays one request per
+        node. The Request-URI stays the address of record, so the peer's policy still applies, and
+        an older peer ignores the headers and behaves as today. The peer honours them only from
+        another node, removes them before the client, and answers 430 when the instance's flows
+        there have all failed. The other way, a Path with a flow token (RFC 3327, RFC 5626 5.1),
+        skips the peer's policy, and only the node that sealed a token can open it.
+      - Then `cluster.sh`: `flow_callee.py` gains an instance, a reg-id, a second node and an
+        answer code; cases for a call reaching the other node's flow, a closed flow there moving
+        to the flow here, and a busy client rung once.
 - [ ] `across-cancel-ringing` failed once in five runs at `5986eaa`, not reproduced since
       (2026-10-06: 15 runs on its own, three of the full harness). Keep the next failure's logs
       (`cluster-across-cancel-ringing*.log` and both nodes') and read them before naming a cause.
@@ -628,20 +658,37 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       with the broker stopped, and read the MQTT driver's failed-connect path for a thread or
       timer left running.
 
-Then the rest of part B: `dannan::config` with the stack's naming (Resume here, 3; the
+- [ ] **The repin to Dannan 0.15.0** (release notes read 2026-12-22; from 0.12.3, at the next minor):
+      - The API breaks where a root now passes ports and a crypto suite: `StreamListener`,
+        `StreamConnector`, and `dns::ResolverOptions` (`time`, `entropy` and `files` required).
+        Ours are in `src/core.cpp`, `src/cli_check.cpp` and `src/servers/peer_server.cpp`.
+      - OpenSSL 3.5 or later (Debian 13 has it), and Boost 1.92.0 from the item above.
+      - Decoders are lenient by default since 0.13.0: any of Dannan's that reads what a client sends
+        asks for `Strictness::canonical` or `MalformedEscape::refuse`.
+      - The suite refuses classical cryptography unless a connection asks: the `peers:` listener's
+        certificates and its peers' are ours, so see what they are before choosing.
+      - The wire change and the restart of a whole cluster together concern Dannan nodes; AthenaSIP
+        runs none yet, only the listener and the connector.
+      - Listeners take PROXY protocol v2 since 0.13.0 (`ListenerConfig::proxies`): look at it before
+        writing our own (Found setting up node-b).
+      - 0.16.0 is in progress; `../dannan/docs/upgrading.md` lists what it changes.
+- [ ] For the in-process drivers' design (Dagda's notes): a majority commit and a lease need a majority
+      of the active nodes, so a cluster of two needs both up. node-b and node-c alone would stop
+      taking leases when either is down.
+
+Then the rest of part B: `dannan::config` with the stack's naming (Resume here, 4; the
 integration plan has it). Later, each gated in that document: Lugh sign-in; the in-process
 `dagda://` datastore and `dannan://` event system on one Dannan instance per process (Decisions,
 2026-11-23); `mqtt://` proved against Lir and the `redis://` tests against Mimir.
 
 ### Found setting up node-b (2026-11-01)
 
-- [ ] **A node's own origin is allowed by default** (found 2026-12-01; a design question for the
-      maintainer). React Native's WebSocket, as AthenaPhone's JsSIP engine uses it, sends
+- [ ] **A node's own origin is allowed by default** (found 2026-12-01; decided 2026-12-22). React Native's WebSocket, as AthenaPhone's JsSIP engine uses it, sends
       `Origin: https://<public name>:<wss port>`, the socket's own origin, and node-b's
       `sip.websocket_allowed_origins` listed only the console's `https://<public name>`, so the
       upgrade got 403. Fixed on node-b by listing it. A socket's own origin is never cross-site,
       so allowing `https://<public_address>:<port>` and the bare name without being told would be
-      the least astonishing; recommend it, with a test from RFC 6455 10.2.
+      the least astonishing. To do, with a test from RFC 6455 10.2.
 - [ ] **PROXY protocol v2 from a trusted proxy**, on the HTTP and WebSocket listeners
       (asked of the maintainer, not yet answered: Waiting on the maintainer, 3). Behind HAProxy
       every connection comes from HAProxy, so the per-source API limits are shared by everyone,

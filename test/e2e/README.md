@@ -143,7 +143,10 @@ Each end reads its realm, user, password and the user it dials from a CSV in thi
 directory. A new subscriber needs a CSV and a line in `run.sh`'s provisioning.
 
 Assert on what the RFC requires, not on what the node currently does. An `ereg` with
-`check_it="true"` fails the scenario when the pattern is missing.
+`check_it="true"` fails the scenario when the pattern is missing, unless a `<nop>` comes
+after it: sipp judges a call by the last action result it stored, and a `<nop>` always stores
+its own, so the failure is lost. `tools/ci.sh e2e` catches that by failing a pass on "Failed
+regexp" in any `.err` file; a run of `run.sh` by hand does not.
 
 Give every sipp run its own source port (`allocate_port`). sipp derives its branch from
 the call number, so two runs from one port look like a retransmission of one transaction

@@ -68,6 +68,12 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   - `http.api.ice_servers` (maps) and `plugins.path` (a list or one value) are node settings: file only. The old
     `cluster.*` keys get no flag and no variable. Secrets get a variable and no flag.
   - `cli::parse` must know the setting flags, so the built-in drivers register before the command line is parsed.
+  - State (2026-12-24, uncommitted in the worktree `build/dtmf`, never compiled): `src/config_layers.*`,
+    `tests/config_layers_test.cpp`, `Setting::secret`, `Config::load`, `cli::parse` with setting flags, `log.level: all`.
+    Left: `main.cpp` wired to them; `docs/configuration.md` ("Where a setting comes from"); the build and the suite once
+    on a claimed machine; the two generated docs taken from that binary's `--print-schema`; then commit and merge.
+  - For the migration note: a module built against the old `plugins/setting.h` must be rebuilt (`Setting` grew a member);
+    a `peers.*` override makes a `peers` section, so a file still using `cluster:` stops being read for it.
   - Found: the reader takes `true`, `yes`, `on` and `1` in lower case only, where yaml-cpp also takes `True` and `y`, so a
     file with `enable: True` would be refused at start. YAML 1.2's core schema allows `True` and `TRUE`: ask Dannan, and
     otherwise a line in the migration note.

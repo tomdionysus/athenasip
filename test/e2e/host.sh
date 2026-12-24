@@ -57,11 +57,20 @@ e2e_begin() {
   docker build -q -t "${SIPP_IMAGE}" -f test/e2e/Dockerfile.sipp test/e2e >/dev/null
 }
 
-# Every node and container this run started.
+# Every node and container this run started. It waits for the nodes to exit, up to ten seconds each: a run started
+# straight after this one binds the same ports.
 e2e_end() {
   for _e2e_pidfile in "${E2E_WORK}"/*/pid; do
     [ -f "${_e2e_pidfile}" ] || continue
     kill "$(cat "${_e2e_pidfile}")" 2>/dev/null || true
+  done
+  for _e2e_pidfile in "${E2E_WORK}"/*/pid; do
+    [ -f "${_e2e_pidfile}" ] || continue
+    for _ in $(seq 1 20); do
+      kill -0 "$(cat "${_e2e_pidfile}")" 2>/dev/null || break
+      sleep 0.5
+    done
+    rm -f "${_e2e_pidfile}"
   done
   for _e2e_pidfile in "${E2E_WORK}"/sipp-*.pid; do
     [ -f "${_e2e_pidfile}" ] || continue

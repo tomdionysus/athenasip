@@ -4517,3 +4517,16 @@ then the suite, 1744 passed, 5 skipped. Scenarios, with the callee counted: DTMF
 rtpengine; two controls (a digit not sent; no `dtmf_events`) failed as they must; full passes 18 of 18 builtin,
 18 of 18 `--lua`, 26 of 26 `--rtpengine`. After the change to `uas_media.xml` the full pass was repeated with
 rtpengine only, and `media` alone with the other two.
+
+## The cluster scenarios count the callee (2026-12-24)
+
+`cluster.sh` had a `run_pair` of its own that ignored the callee's exit status. It counts it now, as `run.sh`
+does, and the call after a node is killed needs its callee's success too; `uas_silent.xml`, which never finishes
+by design, is the one exception. No hidden failure turned up.
+
+`e2e_end` killed the nodes without waiting for them, so a run started straight after another found the admin port
+held. It waits now, up to ten seconds a node. That gap showed two faults of the server itself, fixed separately.
+
+Gate on jupiter, one core, trixie container: the control, a callee that fails after its caller is done, failed the
+pair (0 of 1), and the plain pass straight after it was 22 of 22; `cluster.sh --lua` 22 of 22, before the change
+to `e2e_end`.

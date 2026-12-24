@@ -222,14 +222,24 @@ run_pair() {
     -m 1 -r 1 -timeout "${timeout}" -timeout_error \
     -trace_err -error_file "/results/cluster-${name}.err" \
     -nostdin "${uac_node}:5060" >"${RESULTS}/cluster-${name}.log" 2>&1; then
-    passed=$((passed + 1))
+    # The pair passes only if the callee finished its scenario too. uas_silent.xml never answers: there is
+    # nothing for it to finish.
+    if [ "${uas_scenario}" = "uas_silent.xml" ]; then
+      sipp_stop "cluster-uas-${name}" "${RESULTS}/cluster-${name}-uas.log"
+      passed=$((passed + 1))
+    elif sipp_wait "cluster-uas-${name}" "${RESULTS}/cluster-${name}-uas.log"; then
+      passed=$((passed + 1))
+    else
+      failed=$((failed + 1))
+      failures="${failures} ${name}"
+      echo "    failed at the callee - see ${RESULTS}/cluster-${name}-uas.log"
+    fi
   else
+    sipp_stop "cluster-uas-${name}" "${RESULTS}/cluster-${name}-uas.log"
     failed=$((failed + 1))
     failures="${failures} ${name}"
     echo "    failed - see ${RESULTS}/cluster-${name}.log"
   fi
-
-  sipp_stop "cluster-uas-${name}" "${RESULTS}/cluster-${name}-uas.log"
 }
 
 # The callee holds a connection to one node and is reachable only down it; the caller
@@ -555,12 +565,18 @@ case "failover" in
     called=$?
     elapsed=$(($(date +%s) - killed_at))
 
-    sipp_stop cluster-uas-failover "${RESULTS}/cluster-failover-uas.log"
+    # Its whole call, unless the caller failed and there may be none to finish.
+    answered=1
+    if [ "${called}" -eq 0 ]; then
+      sipp_wait cluster-uas-failover "${RESULTS}/cluster-failover-uas.log" && answered=0
+    else
+      sipp_stop cluster-uas-failover "${RESULTS}/cluster-failover-uas.log"
+    fi
 
     echo "    node A killed; Bob registered through node B and was called ${elapsed}s later"
 
     # register.xml asks for 3600 seconds; a minute is the bound that means something.
-    if [ "${registered}" -eq 0 ] && [ "${called}" -eq 0 ] && [ "${elapsed}" -lt 60 ]; then
+    if [ "${registered}" -eq 0 ] && [ "${called}" -eq 0 ] && [ "${answered}" -eq 0 ] && [ "${elapsed}" -lt 60 ]; then
       passed=$((passed + 1))
     else
       failed=$((failed + 1))

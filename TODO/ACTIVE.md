@@ -9,9 +9,8 @@ update them as files move.
 **Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `483d384` (run 51514367613). The run on `286eff1` was cancelled by
-  the next push with nothing failed; the run on `e1f85f1` (51526804985), which holds Boost.MQTT5 and the
-  stand-in node, is to be read when it ends.
+- State: hosted CI passed in full on `e1f85f1` (run 51526804985), which holds Boost.MQTT5 and the stand-in
+  node. The run on `c66b6da`, the DTMF merge, is to be read once when it ends.
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`
@@ -27,17 +26,24 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
-  `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
-  `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
-  on jupiter on 2026-12-23. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
+  `tools/ci.sh release`, in the trixie container, runs `run.sh` (18), `--lua` (18),
+  `--rtpengine` (26), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
+  on jupiter (`trunk.sh` on 2026-12-23, the rest on 2026-12-24). A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
   run `e2e` yet (the maintainer, 2026-12-02). It was launched by a script
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
 - Done: the DTMF scenarios and the conversions they found wrong, merged into `develop` (`TODO/COMPLETED.md`,
   2026-12-24).
-- Next: `cluster.sh` has a `run_pair` of its own that ignores the callee, as `run.sh`'s did until 2026-12-24.
-  Count it; it may find something. A built tree is on jupiter, `/root/athenasip-silence`, to remove after.
+- Done: `cluster.sh` counts the callee (`TODO/COMPLETED.md`, 2026-12-24).
+- In progress, on `feature/listener-errors` (worktree `build/listeners`; tests `f81c4cb`, then the fix), not
+  merged: two faults of the server the cluster run showed. (a) A node whose admin port was taken said "Listening"
+  and retried for ever, 175 MB of log in a minute; now it logs why and exits 1, as for `http.tls`. (b) Every
+  accept loop (admin, TCP, TLS, WebSocket) retried at once after an error; now it waits 100 ms
+  (`src/servers/accept_pause.h`). `PeerServer` uses Dannan's listener, not looked at. Running on jupiter:
+  `build/flows/listener-build.sh`, the tests without the fix, then with it, the suite, and two nodes on one admin
+  port; output `build/flows/listener-build.out`. Then record, merge, push, release jupiter, and remove
+  `/root/athenasip-silence` there, `build/flows/listener-red` here and both worktrees' branches.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and

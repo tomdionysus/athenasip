@@ -7,9 +7,10 @@
 #
 # The media half of the DTMF scenarios, which sipp has no way to assert on.
 #
-#   dtmf.py capture <file> [digit]                  writes a capture for sipp's play_pcap_audio: three seconds of
-#                                                   PCMA silence, with one RFC 4733 event after the first when a
-#                                                   digit is given
+#   dtmf.py capture <file> [digit [tones|<payload type>]]
+#                                                   writes a capture for sipp's play_pcap_audio: three seconds of
+#                                                   PCMA silence, with one key press after the first when a digit is
+#                                                   given: an RFC 4733 event, 101 unless told, or its tones
 #   dtmf.py listen <address> <port> <events|tones> [digits]
 #                                                   takes RTP until SIGTERM, then exits 0 if audio came and exactly
 #                                                   those digits (none when not given) were heard that way, and none
@@ -29,7 +30,7 @@ ROWS, COLUMNS = (697, 770, 852, 941), (1209, 1336, 1477, 1633)  # ITU-T Q.23, in
 KEYS = "123A456B789C*0#D"
 
 
-def rtp_stream(digit):
+def rtp_stream(digit, sent_as):
     """(seconds, RTP packet) in the order they are sent."""
     sequence = 0
 
@@ -40,23 +41,27 @@ def rtp_stream(digit):
 
     frame = 0
     while frame < 150:
+        if digit and sent_as == "tones" and 50 <= frame < 58:
+            yield frame * 0.02, packet(PCMA, 0, frame * FRAME, key_tones(digit, (frame - 50) * FRAME))
+            frame += 1
+            continue
         if digit and frame == 50:
             # RFC 4733 2.5.1: one timestamp for the event, a growing duration, and the end sent three times.
             code, start = DIGITS.index(digit), frame * FRAME
             for i in range(1, 6):
-                yield (frame + i) * 0.02, packet(EVENT, i == 1, start, struct.pack("!BBH", code, 10, i * FRAME))
+                yield (frame + i) * 0.02, packet(int(sent_as), i == 1, start, struct.pack("!BBH", code, 10, i * FRAME))
             for _ in range(3):
-                yield (frame + 6) * 0.02, packet(EVENT, 0, start, struct.pack("!BBH", code, 0x80 | 10, 6 * FRAME))
+                yield (frame + 6) * 0.02, packet(int(sent_as), 0, start, struct.pack("!BBH", code, 0x80 | 10, 6 * FRAME))
             frame += 7
             continue
         yield frame * 0.02, packet(PCMA, frame == 0, frame * FRAME, b"\xd5" * FRAME)
         frame += 1
 
 
-def capture(path, digit=""):
+def capture(path, digit="", sent_as=EVENT):
     with open(path, "wb") as out:
         out.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
-        for at, rtp in rtp_stream(digit):
+        for at, rtp in rtp_stream(digit, sent_as):
             udp = struct.pack("!HHHH", 6000, 6000, 8 + len(rtp), 0) + rtp
             ip = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(udp), 0, 0, 64, 17, 0, b"\x7f\0\0\1", b"\x7f\0\0\1")
             frame = b"\0" * 12 + b"\x08\x00" + ip + udp
@@ -70,6 +75,17 @@ def linear(byte):
     value, segment = (byte & 0x0F) << 4, (byte & 0x70) >> 4
     value = value + 8 if segment == 0 else (value + 0x108) << (segment - 1)
     return value if byte & 0x80 else -value
+
+
+A_LAW = {byte: linear(byte) for byte in range(256)}
+
+
+def key_tones(digit, start):
+    """One frame of a key's two tones, each at -9 dBm0 or so, from this sample of them on."""
+    row, column = divmod(KEYS.index(digit), 4)
+    turns = [2 * math.pi * hz / 8000 for hz in (ROWS[row], COLUMNS[column])]
+    samples = [sum(8000 * math.sin(turn * i) for turn in turns) for i in range(start, start + FRAME)]
+    return bytes(min(A_LAW, key=lambda byte: abs(A_LAW[byte] - sample)) for sample in samples)
 
 
 def tone(payload):

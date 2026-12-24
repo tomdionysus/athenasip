@@ -6,7 +6,9 @@
 //
 #include "mqtt_event_system.h"
 
+#include <algorithm>
 #include <boost/asio/dispatch.hpp>
+#include <boost/asio/ip/address.hpp>
 #include <boost/asio/post.hpp>
 #include <chrono>
 #include <cstddef>
@@ -33,8 +35,30 @@ struct tls_handshake_type<boost::asio::ssl::stream<boost::asio::ip::tcp::socket>
 
 template <>
 void assign_tls_sni(const authority_path& ap, boost::asio::ssl::context& /*ctx*/, boost::asio::ssl::stream<boost::asio::ip::tcp::socket>& stream) {
-  SSL_set_tlsext_host_name(stream.native_handle(), ap.host.c_str());
+  // RFC 6066 section 3: a server name is a DNS name, never an address.
+  boost::system::error_code not_an_address;
+  boost::asio::ip::make_address(ap.host, not_an_address);
+  if (not_an_address) SSL_set_tlsext_host_name(stream.native_handle(), ap.host.c_str());
   stream.set_verify_callback(athenasip::servers::tls::refusing_rsa(boost::asio::ssl::host_name_verification(ap.host)));
+}
+
+// host:port pairs separated by commas, an IPv6 host in brackets; the port may be left out.
+template <>
+void detail::endpoints<noop_logger>::brokers(std::string hosts, uint16_t default_port) {
+  _servers.clear();
+
+  for (std::size_t start = 0; start < hosts.size();) {
+    const auto end = std::min(hosts.find(',', start), hosts.size());
+    const auto entry = hosts.substr(start, end - start);
+    start = end + 1;
+
+    const auto bracket = entry.starts_with('[') ? entry.find(']') : std::string::npos;
+    const auto colon = entry.find(':', bracket == std::string::npos ? 0 : bracket);
+
+    auto host = bracket == std::string::npos ? entry.substr(0, colon) : entry.substr(1, bracket - 1);
+    auto port = colon == std::string::npos ? std::to_string(default_port) : entry.substr(colon + 1);
+    if (!host.empty()) _servers.push_back({std::move(host), std::move(port), {}});
+  }
 }
 
 }  // namespace boost::mqtt5
@@ -149,7 +173,8 @@ plugins::Settings MQTTEventSystem::settings() {
       text("mqtt.username", "", "The broker username, if not in the URL."),
       text("mqtt.password", "", "The broker password, if not in the URL."),
       text("mqtt.prefix", "athenasip/", "Put before every topic, so clusters can share a broker."),
-      text("mqtt.ca_file", "", "For mqtts://: more CA certificates to trust for the broker, beside the system's. The broker's name is checked against its certificate."),
+      text("mqtt.ca_file", "",
+           "For mqtts://: more CA certificates to trust for the broker, beside the system's. The broker's name is checked against its certificate."),
   };
 }
 

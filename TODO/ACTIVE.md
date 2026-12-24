@@ -6,34 +6,22 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: `develop` is pushed with the shutdown fix, the presence scripts, react-router 7.18.8 and the
   dependency updates (`TODO/COMPLETED.md`, 2026-12-23). Hosted CI passed in full on `03d4efe` (run
   51406381327), `asan` included; and again on `25d4721`, with the dependency updates (run
   51433248181, eight jobs).
+- Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
+  second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - In progress: `feature/mqtt5` (worktree `build/mqtt5`), Boost.MQTT5 1.93.0 vendored, uncommitted.
-  The headers match the release tarball. No result yet: the first `release` run was lost when mars
-  restarted, the second stopped at 49% of the build, no test run, to yield its cores. After the
-  plugin, queue for 2 cores on any machine for 3 hours (a cold build at -j2 takes over 90 minutes); then touch the vendored headers after the rsync (it keeps old dates), run
-  `release` once, commit, merge, push, record. Read against `src/events/mqtt_event_system.cpp`: it
-  asks nothing of it.
-- In progress, ahead of everything below: **the Tir Admin plugin** (The console), on
-  `feature/admin-plugin` (worktree `build/admin-plugin`). The maintainer, 2026-12-23, through the
-  coordinating session: "Your Tir Admin plugin should be higher priority."
-  - The console half is committed (`153d705`): its tests seen failing first, then the console gate, 275
-    of 275, `npm audit` 0; one module and its manifest, every `process` in it guarded.
-  - The server half is written, uncommitted: `http.allowed_origins` (none by default),
-    `src/api/cors_middleware.h` first in the chain, `Util::is_web_origin`, tests `CorsMiddlewareTest.*`
-    and two in `ConfigTest`, docs. Its run is `build/flows/plugin-server.sh` on jupiter in
-    `/root/athenasip-plugin` (container `athenasip-plugin-server`, log `server.log`): stubs, the red run,
-    the real code, the generated docs, the suite once. **Paused at 91% of the build** (2026-12-24,
-    03:20Z), the claim having run out with a priority session next in line; a wait for 2 cores on
-    jupiter alone is queued (`build/flows/wait-plugin.out`). When it wakes: `docker unpause
-    athenasip-plugin-server`, and extend the claim before it ends.
-  - Then: see `== red` fail and the suite pass in the log; bring back the two generated docs and what
-    `clang-format` changed under `src/` and `tests/`, and read that diff; commit; merge; record; push.
+  The headers match the release tarball; read against `src/events/mqtt_event_system.cpp`, it asks
+  nothing of it. No result yet: the first `release` run was lost when mars restarted, the second
+  stopped at 49% of the build to yield its cores. A wait for 2 cores on any machine for 3 hours is queued
+  (`build/flows/wait-mqtt5.out`; a cold build at -j2 takes over 90 minutes). When it wakes: rsync,
+  touch the vendored headers there (rsync keeps old dates), run `release` once, commit, merge, record,
+  push; extend the claim before it ends.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.
@@ -778,7 +766,7 @@ Unblocked since the console moved into this repository (2026-11-20):
       its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
       starts: AthenaSIP pins releases, not commits (integration plan, part C).
 
-- [ ] The console as a Tir Admin plugin (the maintainer's order of 2026-12-11 to every project, as the
+- [ ] The console as a Tir Admin plugin, second and third steps (the maintainer's order of 2026-12-11 to every project, as the
       coordinating session relayed it; added to this plan 2026-12-23). The contract is
       `../tir-admin/docs/plugins.md`, `admin-api.md` and `components.md`, with `tir-admin-ui`
       0.1.7. One route table, two entries: the standalone page, which stays, and the plugin.
@@ -791,7 +779,7 @@ Unblocked since the console moved into this repository (2026-11-20):
         listener's TLS as the contract has it.
       - To do in the console: the plugin entry, styles that hold in a shadow root, the shared
         components, and the calls following the API.
-      - First step, waiting on nobody (`feature/admin-plugin`): the plugin entry beside `main.tsx`
+      - First step, done 2026-12-24 (`docs/console-plugin.md`): the plugin entry beside `main.tsx`
         in a library build, with the router under `host.basePath`, styles that hold in a shadow root
         and overlays kept inside it; and in the server the manifest, the module's serving and
         CORS from configured origins, none by default. Nothing in `/api/v1` changes shape.

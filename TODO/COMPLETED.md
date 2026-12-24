@@ -4431,3 +4431,26 @@ merged tree. Pushed to `develop`; no tag, no release.
   check on the shutdown fix above.
 - Not covered: the images ran the node that `tools/ci.sh release` had built, so the Dockerfile's compile
   stage was not run; and all of it was arm64.
+
+## The Tir Admin plugin, first step (2026-12-24)
+
+The console builds twice from one route table: the standalone page, unchanged in use, and a plugin for the
+Tir Admin console (`docs/console-plugin.md`). Not live: it goes live with sign-on through Lugh.
+
+- The plugin is one module and its manifest, `.well-known/tir-admin.json`. It routes under the host's base
+  path, keeps its styles and overlays inside its shadow root, and takes its token from the host; it has no
+  sign-in form of its own. The softphone's settings are kept per cluster, since two clusters' plugins can
+  share one console. `tools/ci.sh console` builds both.
+- `http.allowed_origins` (none by default) lists the origins whose pages may call the API and read the files.
+  A listed origin is answered on every response, errors and event streams included; a preflight needs no
+  credential; cookies are never allowed. An entry that no browser would send refuses the start.
+- Nothing in `/api/v1` changed shape.
+- Gate on jupiter, in containers. Console: the new tests failed first, then 275 passed of 275, `npm audit` 0.
+  Server: with the new code stubbed, 7 of the 8 tests run failed; with it, the suite passed once against a Redis and a
+  broker: 1740 passed, 0 failed, 5 skipped, of 1745. The server was built with the `release` step's settings by a script of
+  its own, not by `tools/ci.sh release`.
+- Not covered: the plugin in the live console, where its rem sizes meet the console's root font size; and `e2e`,
+  which was not rerun.
+- Found and left: the build machine's `clang-format` lays out some older lines of `config.cpp`,
+  `config_schema.cpp`, `main.cpp` and `config_test.cpp` differently from the tree. Only the new test file's
+  formatting was taken, so the suite ran on those files as reformatted, `main.cpp`'s include order included.

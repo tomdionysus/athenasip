@@ -62,9 +62,6 @@
 
   <recv request="ACK" rtd="true" crlf="true"/>
 
-  <!-- Echo media back, so the caller's stream returns through the relay. -->
-  <pause milliseconds="3000"/>
-
   <recv request="BYE"/>
 
   <send>

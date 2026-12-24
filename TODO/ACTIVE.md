@@ -16,7 +16,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - In progress: `feature/mqtt5` (worktree `build/mqtt5`): Boost.MQTT5 1.93.0 vendored (committed there,
-  `develop` merged in) and, on top, the IPv6 broker (Next). No test of either has run. A wait for 2 cores on
+  `develop` merged in) and, on top and uncommitted, the IPv6 broker (Next). No test of either has run. A wait for 2 cores on
   any machine for 3 hours is queued (`build/flows/wait-mqtt5.out`). One run serves both, by
   `build/flows/mqtt5.sh`: a cold build without the IPv6 fix, whose suite must fail only the new IPv6 and
   server-name tests (the check on 1.93.0), then the fix, an incremental build and the suite once more. After

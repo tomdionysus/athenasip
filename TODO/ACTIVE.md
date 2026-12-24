@@ -15,29 +15,25 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   51433248181, eight jobs).
 - In progress: `feature/mqtt5` (worktree `build/mqtt5`), Boost.MQTT5 1.93.0 vendored, uncommitted.
   The headers match the release tarball. No result yet: the first `release` run was lost when mars
-  restarted, the second stopped at 49% of the build, no test run, to yield its cores. In the queue for
-  2 cores on any machine; then touch the vendored headers after the rsync (it keeps old dates), run
+  restarted, the second stopped at 49% of the build, no test run, to yield its cores. After the
+  plugin, queue for 2 cores on any machine for 3 hours (a cold build at -j2 takes over 90 minutes); then touch the vendored headers after the rsync (it keeps old dates), run
   `release` once, commit, merge, push, record. Read against `src/events/mqtt_event_system.cpp`: it
   asks nothing of it.
-- In progress beside it, ahead of everything below: **the Tir Admin plugin** (The console), on
+- In progress, ahead of everything below: **the Tir Admin plugin** (The console), on
   `feature/admin-plugin` (worktree `build/admin-plugin`). The maintainer, 2026-12-23, through the
-  coordinating session: "Your Tir Admin plugin should be higher priority." Its tests are committed
-  first (`b0532f1`); the implementation is written there, uncommitted, and nothing of it has been run.
-  To do, in order, with 1 core on any machine: `npm install` in `console/` there and bring back
-  `package-lock.json` (`tir-admin-ui` 0.1.7 is new, for the contract's types only); run
-  `src/plugin/mount.test.tsx` and `src/api/challenge.test.ts` at `b0532f1` to see them fail; then
-  `tools/ci.sh console` on the implementation, and look at what the plugin build emits (one module,
-  no `process`, the manifest naming it); commit. The server's CORS is
-  written too, unrun: `http.allowed_origins` (none by default), `src/api/cors_middleware.h` first in the
-  chain, tests `CorsMiddlewareTest.*` and two in `ConfigTest`. To run, 2 cores: build with
-  `CorsMiddleware::add` stubbed to `next(true)` and see its tests fail; put it back; regenerate the two
-  generated docs (`athenasip --print-schema`, and `=markdown`; `TheDocumentedReferenceIsCurrent` fails
-  until then); `clang-format`; `tools/ci.sh release` once. The manifest and the module need no server
-  code: the build emits both and the static files serve them. `docs/console-plugin.md` is written.
-  Both runs are scripted in the main tree: `build/flows/plugin-console.sh` (node:26-trixie, 1 core, the
-  tree at `/src`, `b0532f1` at `/red`) and `plugin-server.sh` (debian:trixie, `JOBS`, deps at `/deps`);
-  bring back the lock, the two generated docs and what `clang-format` changed. The plugin goes before
-  Boost.MQTT5 on whatever cores the queued wait brings.
+  coordinating session: "Your Tir Admin plugin should be higher priority."
+  - The console half is committed (`153d705`): its tests seen failing first, then the console gate, 275
+    of 275, `npm audit` 0; one module and its manifest, every `process` in it guarded.
+  - The server half is written, uncommitted: `http.allowed_origins` (none by default),
+    `src/api/cors_middleware.h` first in the chain, `Util::is_web_origin`, tests `CorsMiddlewareTest.*`
+    and two in `ConfigTest`, docs. Its run is `build/flows/plugin-server.sh` on jupiter in
+    `/root/athenasip-plugin` (container `athenasip-plugin-server`, log `server.log`): stubs, the red run,
+    the real code, the generated docs, the suite once. **Paused at 91% of the build** (2026-12-24,
+    03:20Z), the claim having run out with a priority session next in line; a wait for 2 cores on
+    jupiter alone is queued (`build/flows/wait-plugin.out`). When it wakes: `docker unpause
+    athenasip-plugin-server`, and extend the claim before it ends.
+  - Then: see `== red` fail and the suite pass in the log; bring back the two generated docs and what
+    `clang-format` changed under `src/` and `tests/`, and read that diff; commit; merge; record; push.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.

@@ -11,32 +11,54 @@
 
 namespace athenasip::detail {
 
-inline boost::asio::io_context& get_global_io_context() {
-  // The process-wide io_context, run by one thread for the life of the process.
-  static boost::asio::io_context io_context;
+// An io_context and the one thread that runs it.
+class IoThread {
+ public:
+  IoThread() : _work(boost::asio::make_work_guard(_io)), _thread([this]() { _io.run(); }) {}
+  ~IoThread() { stop(); }
 
+  IoThread(const IoThread&) = delete;
+  IoThread& operator=(const IoThread&) = delete;
+
+  boost::asio::io_context& context() { return _io; }
+
+  // Returns once the thread has ended: nothing on the context runs after it. Not from a handler of its own.
+  void stop() {
+    _work.reset();
+
+    // Pending timers also keep run() going (a registration expiry may be an hour out), so
+    // stop the context rather than wait for them.
+    _io.stop();
+
+    if (_thread.joinable()) _thread.join();
+  }
+
+ private:
+  boost::asio::io_context _io;
   // Keeps run() from returning when idle.
-  static auto work_guard = boost::asio::make_work_guard(io_context);
+  boost::asio::executor_work_guard<boost::asio::io_context::executor_type> _work;
+  std::thread _thread;
+};
 
-  static struct RunThread {
-    RunThread() {
-      t = std::thread([&]() { io_context.run(); });
-    }
-    ~RunThread() {
-      work_guard.reset();
-
-      // Pending timers also keep run() going (a registration expiry may be an hour out), so
-      // stop the context rather than wait for them.
-      io_context.stop();
-
-      if (t.joinable()) {
-        t.join();
-      }
-    }
-    std::thread t;
-  } runThread;
-
-  return io_context;
+// The process-wide one, run for the life of the process.
+inline IoThread& global_io_thread() {
+  static IoThread thread;
+  return thread;
 }
+
+inline boost::asio::io_context& get_global_io_context() { return global_io_thread().context(); }
+
+// Stops an IoThread at the end of a scope, before what was declared ahead of it, and its handlers use, goes.
+class IoThreadStop {
+ public:
+  explicit IoThreadStop(IoThread& thread) : _io_thread(thread) {}
+  ~IoThreadStop() { _io_thread.stop(); }
+
+  IoThreadStop(const IoThreadStop&) = delete;
+  IoThreadStop& operator=(const IoThreadStop&) = delete;
+
+ private:
+  IoThread& _io_thread;
+};
 
 }  // namespace athenasip::detail

@@ -113,20 +113,21 @@ if(APPLE)
     endif()
 endif()
 
-# Debian 13's Boost, as the rest of the stack builds on (decided 2026-11-23). Boost.MQTT5 is newer than it and is
-# vendored in third_party/boost-mqtt5; redis:// speaks RESP through src/datastores/resp*, not boost::redis.
-find_package(Boost 1.83.0 CONFIG REQUIRED COMPONENTS thread)
+# The stack's Boost, headers only and exactly the one Dannan is built with, since its types are in Dannan's ABI: the
+# package dannan-boost1.92-dev, or -DBoost_ROOT for another copy. It carries Boost.MQTT5; redis:// speaks RESP through
+# src/datastores/resp*, not boost::redis.
+find_package(Boost 1.92.0 EXACT CONFIG REQUIRED COMPONENTS headers HINTS /opt/dannan/boost-1.92.0)
 
 # The stack's network layer (TODO/2026-11-20-stack-integration.md, part B). From 0.6.0 Dannan keeps its ABI within a
-# minor, so this finds 0.12.3 or a later 0.12 patch, never another minor: 0.12 is what Dagda 0.5.0 (the register map and
-# leases the dagda:// datastore needs) is built on, and Dagda's library is tied to its Dannan. 0.12.3 refuses RSA at
-# both ends of its TLS and in a cluster CA, as AthenaSIP does (2026-11-30).
+# minor, so this finds 0.15.0 or a later 0.15 patch, never another minor. From 0.15.0 its cluster TLS takes ML-DSA-65
+# certificates, as AthenaSIP's does.
 # Boost.JSON's compiled part comes from libdannan, which carries it once for the whole stack; linking Boost.JSON's own
 # library as well would put it in the process twice. A sanitizer build needs a Dannan built with the same sanitizer
 # (DANNAN_SANITIZE), which tools/ci.sh builds and checks.
-set(ATHENA_DANNAN_MINIMUM 0.12.3)
+set(ATHENA_DANNAN_MINIMUM 0.15.0)
 find_package(dannan ${ATHENA_DANNAN_MINIMUM} CONFIG REQUIRED)
-find_package(OpenSSL REQUIRED COMPONENTS SSL Crypto)
+# ML-DSA is new in OpenSSL 3.5.
+find_package(OpenSSL 3.5 REQUIRED COMPONENTS SSL Crypto)
 
 find_package(yaml-cpp CONFIG REQUIRED)
 
@@ -184,12 +185,6 @@ target_include_directories(athena_core
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated>"
 )
 
-# Searched before the system's Boost, which may be older than Boost.MQTT5 or carry another copy of it.
-target_include_directories(athena_core SYSTEM BEFORE
-    PUBLIC
-        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/boost-mqtt5/include>"
-)
-
 if(ATHENA_SANITIZE_FLAGS)
     target_compile_options(athena_core PUBLIC ${ATHENA_SANITIZE_FLAGS})
     target_link_options(athena_core PUBLIC ${ATHENA_SANITIZE_FLAGS})
@@ -208,7 +203,7 @@ endif()
 
 target_link_libraries(athena_core
     PUBLIC
-        Boost::thread
+        Boost::headers
         dannan::dannan
         OpenSSL::SSL
         OpenSSL::Crypto

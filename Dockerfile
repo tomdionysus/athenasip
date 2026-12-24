@@ -12,19 +12,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         ca-certificates \
         cmake \
+        curl \
         git \
-        libboost-dev \
-        libboost-thread-dev \
         liblua5.4-dev \
         libnghttp2-dev \
         libssl-dev \
         libyaml-cpp-dev \
         pkg-config \
+        zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Dannan, the stack's network layer, at the release CMakeLists.txt pins: library only.
-ARG DANNAN_TAG=0.12.3
+# Dannan, the stack's network layer, at the release CMakeLists.txt pins: library only, after the stack's Boost.
+ARG DANNAN_TAG=0.15.0
 RUN git clone --quiet --depth 1 --branch "${DANNAN_TAG}" https://github.com/tomdionysus/dannan.git /dannan-src \
+    && /dannan-src/tools/ci.sh boost \
     && cmake -S /dannan-src -B /dannan-build -DCMAKE_BUILD_TYPE=Release -DDANNAN_BUILD_TOOLS=OFF \
     && cmake --build /dannan-build -j"$(nproc)" \
     && cmake --install /dannan-build \
@@ -34,7 +35,6 @@ WORKDIR /src
 COPY CMakeLists.txt ./
 COPY src ./src
 COPY scripts ./scripts
-COPY third_party ./third_party
 
 # CMake needs packaging/, config/ and fuzz/ at configure time, though the image copies the
 # binary out rather than installing.
@@ -55,11 +55,11 @@ FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
-        libboost-thread1.83.0 \
         liblua5.4-0 \
         libnghttp2-14 \
         libssl3 \
         libyaml-cpp0.8 \
+        zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /usr/local/lib/libdannan.so* /usr/local/lib/

@@ -27,6 +27,7 @@
 #include <string>
 
 #include "../mocks/logger_mock.h"
+#include "cluster_ca.h"
 #include "servers/tls_context.h"
 
 using namespace athenasip;
@@ -177,6 +178,23 @@ TEST(TlsPolicyTest, AListenerRefusesAChainSignedWithRsa) {
   EXPECT_TRUE(tls::rsa_in_file(ec_cert(), true).empty());
 }
 
+// A cluster file holds ML-DSA-65 and nothing else (Decisions, 2026-12-24): the first certificate that is not is named,
+// with what it is, and RSA is named as refused. A file that cannot be read is left to whatever loads it.
+TEST(TlsPolicyTest, AClusterFileThatIsNotMlDsa65IsNamed) {
+  const auto root = std::filesystem::temp_directory_path() / ("athenasip-cluster-file-" + std::to_string(::getpid()));
+  ASSERT_TRUE(athenasip::ca::init(root.string()).ok);
+  ASSERT_TRUE(athenasip::ca::issue_node(root.string(), "node-a", {}).ok);
+
+  EXPECT_EQ(tls::not_cluster_grade((root / "ca.crt").string()), "");
+  EXPECT_EQ(tls::not_cluster_grade((root / "node-a.crt").string()), "");
+  EXPECT_NE(tls::not_cluster_grade(ec_cert()).find("EC key"), std::string::npos) << tls::not_cluster_grade(ec_cert());
+  EXPECT_NE(tls::not_cluster_grade(rsa_cert()).find("RSA is refused"), std::string::npos) << tls::not_cluster_grade(rsa_cert());
+  EXPECT_EQ(tls::not_cluster_grade((root / "missing.crt").string()), "");
+
+  std::error_code ignored;
+  std::filesystem::remove_all(root, ignored);
+}
+
 // The cluster's authority is never RSA, so mutual TLS will not trust one.
 TEST(TlsPolicyTest, MutualTlsRefusesAnRsaAuthority) {
   auto logger = std::make_shared<MockLogger>();
@@ -216,16 +234,14 @@ TEST(TlsPolicyTest, AClientRefusesAnRsaServer) {
   ssl::context client(ssl::context::tls_client);
   node_client(client);
 
-  const auto refused = handshake(rsa_server, client, [](auto& stream) {
-    stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost")));
-  });
+  const auto refused =
+      handshake(rsa_server, client, [](auto& stream) { stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost"))); });
   EXPECT_FALSE(refused.ok());
 
   ssl::context ec_server(ssl::context::tls_server);
   plain_server(ec_server, ec_cert(), ec_key());
-  const auto accepted = handshake(ec_server, client, [](auto& stream) {
-    stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost")));
-  });
+  const auto accepted =
+      handshake(ec_server, client, [](auto& stream) { stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost"))); });
   EXPECT_TRUE(accepted.ok()) << accepted.client.message();
 }
 

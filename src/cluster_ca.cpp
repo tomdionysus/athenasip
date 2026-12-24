@@ -40,7 +40,8 @@ Result failure(std::string why) {
   return result;
 }
 
-KeyPtr new_key() { return {EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", "P-256"), EVP_PKEY_free}; }
+// ML-DSA-65 (FIPS 204), and nothing else in the cluster (the maintainer, 2026-12-24).
+KeyPtr new_key() { return {EVP_PKEY_Q_keygen(nullptr, nullptr, "ML-DSA-65"), EVP_PKEY_free}; }
 
 // RFC 5280 4.1.2.2: a positive serial of up to 20 bytes, unique per CA. 159 random bits
 // are unique without the CA keeping state.
@@ -163,7 +164,7 @@ Result init(const std::string& dir) {
     return failure("cannot describe the certificate");
   }
 
-  if (X509_sign(certificate.get(), key.get(), EVP_sha256()) == 0) return failure("cannot sign the certificate");
+  if (X509_sign(certificate.get(), key.get(), nullptr) == 0) return failure("cannot sign the certificate");
 
   if (!write_key(key_file, key.get())) return failure("cannot write " + key_file.string());
   if (!write_certificate(certificate_file, certificate.get())) return failure("cannot write " + certificate_file.string());
@@ -182,6 +183,13 @@ Result issue_node(const std::string& dir, const std::string& node_id, const std:
   auto authority_key = read_key(root / "ca.key");
   auto authority = read_certificate(root / "ca.crt");
   if (!authority_key || !authority) return failure("no cluster CA in " + dir + "; make one with --ca-init first");
+
+  // Before anything is replaced: a certificate from an authority made before 2026-12-24 would be refused by every node.
+  if (EVP_PKEY_is_a(authority_key.get(), "ML-DSA-65") != 1 || EVP_PKEY_is_a(X509_get0_pubkey(authority.get()), "ML-DSA-65") != 1) {
+    return failure("the cluster CA in " + dir +
+                   " is not ML-DSA-65, which is all a cluster accepts; make a new one in another directory with --ca-init --ca-dir, "
+                   "and a certificate for every node from it");
+  }
 
   const auto key_file = root / (node_id + ".key");
   const auto certificate_file = root / (node_id + ".crt");
@@ -213,7 +221,7 @@ Result issue_node(const std::string& dir, const std::string& node_id, const std:
   }
 
   if (!add_extension(certificate.get(), authority.get(), NID_basic_constraints, "critical,CA:FALSE") ||
-      !add_extension(certificate.get(), authority.get(), NID_key_usage, "critical,digitalSignature,keyAgreement") ||
+      !add_extension(certificate.get(), authority.get(), NID_key_usage, "critical,digitalSignature") ||
       !add_extension(certificate.get(), authority.get(), NID_ext_key_usage, "serverAuth,clientAuth") ||
       !add_extension(certificate.get(), authority.get(), NID_subject_key_identifier, "hash") ||
       !add_extension(certificate.get(), authority.get(), NID_authority_key_identifier, "keyid:always") ||
@@ -221,7 +229,7 @@ Result issue_node(const std::string& dir, const std::string& node_id, const std:
     return failure("cannot describe the certificate");
   }
 
-  if (X509_sign(certificate.get(), authority_key.get(), EVP_sha256()) == 0) return failure("cannot sign the certificate");
+  if (X509_sign(certificate.get(), authority_key.get(), nullptr) == 0) return failure("cannot sign the certificate");
 
   if (!write_key(key_file, key.get())) return failure("cannot write " + key_file.string());
   if (!write_certificate(certificate_file, certificate.get())) return failure("cannot write " + certificate_file.string());

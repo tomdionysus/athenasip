@@ -14,9 +14,9 @@
 #include <memory>
 #include <string>
 
+#include "../helpers/ec_authority_helper.h"
 #include "../mocks/logger_mock.h"
 #include "api/admin_api.h"
-#include "cluster_ca.h"
 
 using namespace athenasip;
 
@@ -37,8 +37,8 @@ struct TlsFixture {
     dir = std::filesystem::temp_directory_path() / ("athenasip-admin-tls-" + std::to_string(::getpid()) + "-" + std::to_string(counter()++));
     std::filesystem::create_directories(dir);
 
-    EXPECT_TRUE(ca::init(dir.string()).ok);
-    EXPECT_TRUE(ca::issue_node(dir.string(), "admin", {"127.0.0.1"}).ok);
+    // EC, as a public authority's are: browsers do not take the cluster's ML-DSA-65.
+    EcAuthority(dir).issue("admin", "IP:127.0.0.1");
 
     admin = std::make_shared<api::AdminAPI>(logger, "127.0.0.1", 0);
     admin->middlewares.push_back([this](const http::request<http::string_body>&, const std::string& remote,

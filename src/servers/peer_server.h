@@ -14,20 +14,21 @@
 
 #include "dannan/listen/certificates.h"
 #include "dannan/listen/listener.h"
+#include "peer_transport.h"
 #include "server.h"
 
 namespace athenasip::servers {
 
 // The inter-node listener (peers.listen, Decisions 2026-11-30): Dannan's listener, mutual TLS under the cluster CA.
-// A peer must present a certificate the cluster CA signed, or the handshake ends; RSA is refused at both ends, by
-// Dannan and by AthenaSIP's own checks on the files. Each stream accepted is a flow from a node.
+// A peer must present a certificate the cluster CA signed, or the handshake ends; the certificates are ML-DSA-65
+// and nothing else, held to by Dannan and by AthenaSIP's own checks on the files. Each stream accepted is a flow from a node.
 class PeerServer : public Server {
  public:
-  PeerServer(std::shared_ptr<Logger> logger, std::shared_ptr<Core> core, std::string address, std::uint16_t port);
+  PeerServer(std::shared_ptr<Logger> logger, std::shared_ptr<Core> core, std::string address, std::uint16_t port, PeerTransport transport);
   ~PeerServer();
 
   // Loads the cluster's files and binds. False, with the reason logged, when a file cannot be used (unreadable, or
-  // RSA) or the address cannot be bound.
+  // not ML-DSA-65) or the address cannot be bound.
   bool open(const std::string& ca, const std::string& certificate, const std::string& key);
 
   // Accepts, on a thread of its own.
@@ -45,6 +46,7 @@ class PeerServer : public Server {
 
   std::string _address;
   std::uint16_t _port;
+  PeerTransport _transport;
   boost::asio::io_context _io_context;
   std::shared_ptr<dannan::listen::Certificates> _certificates;
   std::unique_ptr<dannan::listen::StreamListener> _listener;

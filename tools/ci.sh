@@ -7,7 +7,7 @@
 #
 # One step of the checks, the same in GitHub's runner and in a local debian:trixie container:
 #
-#   tools/ci.sh deps       the packages, Debian 13's Boost 1.83 among them
+#   tools/ci.sh deps       the packages, and the stack's Boost as Dannan at DANNAN_TAG installs it (needs root)
 #   tools/ci.sh check      the header block on every source
 #   tools/ci.sh release    g++, warnings as errors, the unit suite
 #   tools/ci.sh clang      clang, the unit suite
@@ -28,7 +28,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 JOBS="${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu)}"
-DANNAN_TAG="${DANNAN_TAG:-0.12.3}"
+DANNAN_TAG="${DANNAN_TAG:-0.15.0}"
 DANNAN_REPOSITORY="${DANNAN_REPOSITORY:-https://github.com/tomdionysus/dannan.git}"
 cd "$ROOT"
 
@@ -36,8 +36,19 @@ deps() {
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends build-essential ca-certificates clang cmake curl git lcov libgtest-dev \
-    libgmock-dev libboost-dev libboost-thread-dev liblua5.4-dev libnghttp2-dev libssl-dev libyaml-cpp-dev mosquitto \
-    openssl pkg-config python3 redis-server rtpengine-daemon sip-tester >/dev/null
+    libgmock-dev liblua5.4-dev libnghttp2-dev libssl-dev libyaml-cpp-dev mosquitto \
+    openssl pkg-config python3 redis-server rtpengine-daemon sip-tester zlib1g-dev >/dev/null
+  dannan_source
+  "$ROOT/build-ci-dannan-src/tools/ci.sh" boost
+}
+
+# Dannan's source in build-ci-dannan-src, cloned once, at the tag.
+dannan_source() {
+  source="$ROOT/build-ci-dannan-src"
+  if [ "$(git -C "$source" describe --tags --exact-match 2>/dev/null || true)" != "$DANNAN_TAG" ]; then
+    rm -rf "$source"
+    git clone --quiet --depth 1 --branch "$DANNAN_TAG" "$DANNAN_REPOSITORY" "$source"
+  fi
 }
 
 check() {
@@ -51,16 +62,12 @@ check() {
   [ "$missing" -eq 0 ]
 }
 
-# Builds Dannan for step <name> into build-ci-dannan-<name>, with the given CMake arguments; the source is cloned once,
-# at the tag. With a sanitizer, the library must carry its symbols.
+# Builds Dannan for step <name> into build-ci-dannan-<name>, with the given CMake arguments. With a sanitizer, the
+# library must carry its symbols.
 dannan() {
   name="$1"
   shift
-  source="$ROOT/build-ci-dannan-src"
-  if [ "$(git -C "$source" describe --tags --exact-match 2>/dev/null || true)" != "$DANNAN_TAG" ]; then
-    rm -rf "$source"
-    git clone --quiet --depth 1 --branch "$DANNAN_TAG" "$DANNAN_REPOSITORY" "$source"
-  fi
+  dannan_source
   prefix="$ROOT/build-ci-dannan-$name"
   rm -rf "$prefix" "$prefix-build"
   cmake -S "$source" -B "$prefix-build" -DDANNAN_BUILD_TESTING=OFF -DDANNAN_BUILD_TOOLS=OFF -DCMAKE_INSTALL_PREFIX="$prefix" "$@" >/dev/null

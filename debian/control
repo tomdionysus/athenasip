@@ -3,14 +3,13 @@ Section: net
 Priority: optional
 Maintainer: tomdionysus <tomdionysus@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13),
-               cmake (>= 3.23),
-               libboost-dev (>= 1.83),
-               libboost-thread-dev (>= 1.83),
-               libdannan-dev (>= 0.12.3),
-               libdannan-dev (<< 0.13~),
+               cmake (>= 3.24),
+               dannan-boost1.92-dev (>= 1.92.0-1),
+               libdannan-dev (>= 0.15.0),
+               libdannan-dev (<< 0.16~),
                liblua5.4-dev,
                libnghttp2-dev,
-               libssl-dev,
+               libssl-dev (>= 3.5),
                libyaml-cpp-dev,
                pkgconf
 Standards-Version: 4.7.2

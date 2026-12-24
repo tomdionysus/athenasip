@@ -8,7 +8,7 @@
 
 #include <exception>
 #include <system_error>
-#include <tuple>
+#include <utility>
 
 #include "../channel.h"
 #include "stream_connection.h"
@@ -16,8 +16,8 @@
 
 namespace athenasip::servers {
 
-PeerServer::PeerServer(std::shared_ptr<Logger> logger, std::shared_ptr<Core> core, std::string address, std::uint16_t port)
-    : Server(std::make_unique<LoggerScoped>("peer_server", logger), core), _address(std::move(address)), _port(port) {}
+PeerServer::PeerServer(std::shared_ptr<Logger> logger, std::shared_ptr<Core> core, std::string address, std::uint16_t port, PeerTransport transport)
+    : Server(std::make_unique<LoggerScoped>("peer_server", logger), core), _address(std::move(address)), _port(port), _transport(std::move(transport)) {}
 
 PeerServer::~PeerServer() { stop(); }
 
@@ -28,9 +28,9 @@ bool PeerServer::open(const std::string& ca, const std::string& certificate, con
   }
 
   // Said by name before Dannan refuses them, so the operator is told which file and why.
-  for (const auto& [what, path, signatures] : {std::tuple{"peers.tls.ca", ca, false}, std::tuple{"peers.tls.certificate", certificate, true}}) {
-    if (const auto rsa = tls::rsa_in_file(path, signatures); !rsa.empty()) {
-      _logger->error(std::string(what) + " " + path + ": " + rsa + ". RSA is refused: make the cluster's certificates with athenasip --ca-init");
+  for (const auto& [what, path] : {std::pair{"peers.tls.ca", ca}, std::pair{"peers.tls.certificate", certificate}}) {
+    if (const auto fault = tls::not_cluster_grade(path); !fault.empty()) {
+      _logger->error(std::string(what) + " " + path + ": " + fault + "; " + tls::kClusterGradeAdvice);
       return false;
     }
   }
@@ -45,9 +45,11 @@ bool PeerServer::open(const std::string& ca, const std::string& certificate, con
     config.certificates = _certificates;
     config.tls.client_certificates = dannan::listen::ClientCertificates::required;
     config.tls.minimum = dannan::listen::TlsVersion::tls13;
+    config.tls.tuning.groups = _transport.algorithms.groups;
+    config.tls.tuning.signature_algorithms = _transport.algorithms.signature_algorithms;
     config.handshake_timeout = std::chrono::duration_cast<std::chrono::milliseconds>(kHandshakeDeadline);
 
-    _listener = std::make_unique<dannan::listen::StreamListener>(_io_context, std::move(config));
+    _listener = std::make_unique<dannan::listen::StreamListener>(_io_context, std::move(config), _transport.time);
     _listener->start(_io_context.get_executor(), [this](std::shared_ptr<dannan::listen::Stream> stream) { _accepted(std::move(stream)); });
   } catch (const std::exception& e) {
     _logger->error("Cannot listen for peers on " + _address + ":" + std::to_string(_port) + " - " + e.what());

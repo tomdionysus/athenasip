@@ -29,7 +29,7 @@ Redis and broker), in the background with one wake-up when each ends, with `ci.y
 GitHub as well:
 
 ```bash
-tools/ci.sh deps        # once per machine: the packages, and Boost into $ATHENA_DEPS
+tools/ci.sh deps        # once per machine, as root: the packages, the stack's Boost among them
 tools/ci.sh check
 tools/ci.sh release     # the unit suite, warnings as errors
 tools/ci.sh asan        # with UBSan and LeakSanitizer
@@ -170,7 +170,7 @@ kind with a sample of each on 2026-10-26, and none read was a mistake. Pass `-Ws
 `CMAKE_CXX_FLAGS` for that audit again.
 
 `tools/ci.sh` holds each check as a step, the same on GitHub and in a local `debian:trixie`
-container: `deps` (the packages, and Boost built once into `/opt/athenasip-deps`), `check`
+container: `deps` (the packages, and the stack's Boost in `/opt/dannan/boost-1.92.0`), `check`
 (the header block on every source), `release` (g++, warnings as errors, the unit suite with a
 Redis and a broker of its own), `clang`, `asan`, `tsan`, `coverage` (lcov over `src/`),
 `fuzz`, `console` and `e2e` (the sipp harnesses against the `release` step's node). `.github/workflows/ci.yml` runs them on a push to `develop` or `main` and

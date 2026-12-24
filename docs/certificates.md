@@ -13,8 +13,9 @@ RSA is refused, of any key length, as possibly broken. A listener does not start
 certificate or key, or on a chain holding an RSA certificate or one signed with RSA (a
 cross-certificate from an RSA root: leave it out of the chain file). The cluster's
 authority and certificates, and what Redis, an MQTT broker and the other nodes present,
-are refused the same way. Use EC keys: P-256 is what AthenaSIP makes, and what certbot
-makes by default.
+are refused the same way. For clients use an EC key: P-256 is what certbot makes by default.
+The cluster's own certificates are ML-DSA-65 and nothing else
+([Certificates for a cluster](#certificates-for-a-cluster)).
 
 TLS 1.2 is offered only with ECDHE and AES-GCM or ChaCha20-Poly1305, so a session's key
 never rests on a certificate's key, and TLS 1.3 is preferred.
@@ -106,6 +107,11 @@ Each node holds a certificate signed by the cluster's own certificate authority 
 trusts only what that authority signed. AthenaSIP makes both; no `openssl` commands are
 needed. [Running a cluster](clustering.md) is the whole setup.
 
+The authority and the certificates are ML-DSA-65 (FIPS 204), a post-quantum signature, and
+nodes agree their session keys with a post-quantum hybrid. A node refuses any other kind of
+certificate here, and says which file holds it. A cluster made by an earlier release has P-256
+ones: see [Moving a cluster from P-256](#moving-a-cluster-from-p-256).
+
 ### Make the authority, once
 
 ```sh
@@ -162,11 +168,29 @@ node's certificate carries (`--san`). It defaults to `listen.address`, or to
 
 `athenasip --check` verifies the certificates and tries the other nodes.
 
+### Moving a cluster from P-256
+
+Releases up to 0.14 made the cluster's authority and certificates with P-256 keys, which later ones
+refuse: a node with `peers.enable` set does not start on them, and `athenasip --check` names the
+file. The old authority cannot be converted, so make a new one beside it, with the new release, and
+a certificate for every node:
+
+```sh
+athenasip --ca-dir ~/.athenasip/ca-mldsa --ca-init
+athenasip --ca-dir ~/.athenasip/ca-mldsa --ca-node node-a --san 10.101.1.20 --san node-a.example.com
+athenasip --ca-dir ~/.athenasip/ca-mldsa --ca-node node-b --san 10.101.1.21 --san node-b.example.com
+```
+
+Give each node the same `--san` names as before. Nodes under the two authorities cannot reach each
+other, so do the whole cluster in one maintenance window: copy the new `ca.crt`, certificate and key
+to every node, upgrade each, run `athenasip --check`, and restart it. Phones, browsers and trunks
+use other certificates and are not affected. Once every node is moved, delete the old `ca.key`.
+
 ### What is made
 
 | | Authority | Node |
 |---|---|---|
-| Key | EC P-256 | EC P-256 |
+| Key | ML-DSA-65 | ML-DSA-65 |
 | Lifetime | ten years | two years |
 | Basic constraints | `CA:TRUE`, path length 0 | `CA:FALSE` |
-| Usage | certificate and CRL signing | digital signature, key agreement; server and client authentication |
+| Usage | certificate and CRL signing | digital signature; server and client authentication |

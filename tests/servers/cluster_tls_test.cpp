@@ -15,6 +15,8 @@
 #include <string>
 
 #include "../helpers/core_fixture_helper.h"
+#include "../helpers/ec_authority_helper.h"
+#include "../helpers/peer_transport_helper.h"
 #include "channel.h"
 #include "cli_check.h"
 #include "cluster_ca.h"
@@ -32,16 +34,19 @@ using tcp = boost::asio::ip::tcp;
 
 namespace {
 
-// A cluster of two, node-a and node-b, and an outsider with a certificate from its own authority.
+// A cluster of two, node-a and node-b; an outsider with a certificate from its own authority; and a carrier, whose
+// authority is EC as the public ones are.
 struct Certificates {
   std::filesystem::path root;
   std::filesystem::path cluster;
   std::filesystem::path outsider;
+  std::filesystem::path carrier;
 
   Certificates() {
     root = std::filesystem::temp_directory_path() / ("athenasip-cluster-" + std::to_string(::getpid()) + "-" + std::to_string(std::rand()));
     cluster = root / "cluster";
     outsider = root / "outsider";
+    carrier = root / "carrier";
 
     ca::init(cluster.string());
     ca::issue_node(cluster.string(), "node-a", {"127.0.0.1"});
@@ -49,6 +54,8 @@ struct Certificates {
 
     ca::init(outsider.string());
     ca::issue_node(outsider.string(), "node-x", {"127.0.0.1"});
+
+    EcAuthority(carrier).issue("node-x", "DNS:node-x,IP:127.0.0.1");
   }
 
   ~Certificates() {
@@ -59,7 +66,12 @@ struct Certificates {
   std::string file(const std::filesystem::path& dir, const std::string& name) const { return (dir / name).string(); }
 };
 
-struct ClusterFixture : CoreFixture {
+// A base before CoreFixture, so that the clock outlives the Core's connector.
+struct PeersFixture {
+  PeerTransportFixture peers;
+};
+
+struct ClusterFixture : PeersFixture, CoreFixture {
   Certificates certificates;
   std::shared_ptr<servers::PeerServer> server;
 
@@ -69,7 +81,7 @@ struct ClusterFixture : CoreFixture {
     seed_realm("example.com");
 
     const auto& dir = server_dir == "cluster" ? certificates.cluster : certificates.outsider;
-    server = std::make_shared<servers::PeerServer>(logger, core, "127.0.0.1", 0);
+    server = std::make_shared<servers::PeerServer>(logger, core, "127.0.0.1", 0, peers.transport);
     EXPECT_TRUE(server->open(certificates.file(certificates.cluster, "ca.crt"), certificates.file(dir, server_node + ".crt"),
                              certificates.file(dir, server_node + ".key")))
         << logger->text();
@@ -84,11 +96,12 @@ struct ClusterFixture : CoreFixture {
   }
 
   // A client handshake from outside the node: with which certificate, if any.
-  boost::system::error_code handshake_as(const std::filesystem::path& dir, const std::string& node) {
+  boost::system::error_code handshake_as(const std::filesystem::path& dir, const std::string& node, const char* groups = nullptr) {
     net::io_context io;
     ssl::context context(ssl::context::tls_client);
     context.load_verify_file(certificates.file(certificates.cluster, "ca.crt"));
     context.set_verify_mode(ssl::verify_peer);
+    if (groups != nullptr) SSL_CTX_set1_groups_list(context.native_handle(), groups);
     if (!node.empty()) {
       context.use_certificate_chain_file(certificates.file(dir, node + ".crt"));
       context.use_private_key_file(certificates.file(dir, node + ".key"), ssl::context::pem);
@@ -152,10 +165,44 @@ TEST(ClusterTlsTest, APeerWithoutOneIsRefused) {
 // and the reason is said.
 TEST(ClusterTlsTest, TheInterNodeListenerRefusesAnRsaCertificate) {
   CoreFixture f;
+  PeerTransportFixture peers;
   const std::string tls = std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/";
-  auto server = std::make_shared<servers::PeerServer>(f.logger, f.core, "127.0.0.1", 0);
+  auto server = std::make_shared<servers::PeerServer>(f.logger, f.core, "127.0.0.1", 0, peers.transport);
   EXPECT_FALSE(server->open(tls + "ca/snakeca.crt", tls + "rsa-test.cer", tls + "rsa-test.key"));
   EXPECT_NE(f.logger->text().find("RSA is refused"), std::string::npos) << f.logger->text();
+}
+
+// Nor anything else that is not ML-DSA-65 (Decisions, 2026-12-24): a cluster made before that is told by name, at the
+// listener and at the flows this node opens.
+TEST(ClusterTlsTest, AnEcCertificateIsRefusedAtBothEnds) {
+  CoreFixture f;
+  PeerTransportFixture peers;
+  Certificates certificates;
+  const auto file = [&certificates](const std::string& name) { return certificates.file(certificates.carrier, name); };
+
+  auto server = std::make_shared<servers::PeerServer>(f.logger, f.core, "127.0.0.1", 0, peers.transport);
+  EXPECT_FALSE(server->open(file("ca.crt"), file("node-x.crt"), file("node-x.key")));
+  EXPECT_NE(f.logger->text().find("ML-DSA-65"), std::string::npos) << f.logger->text();
+
+  f.on_strand([&]() { EXPECT_FALSE(f.core->cluster_tls_set(file("ca.crt"), file("node-x.crt"), file("node-x.key"), peers.transport)); });
+
+  Config config(f.logger);
+  config.peers_ca = file("ca.crt");
+  config.peers_certificate = file("node-x.crt");
+  config.peers_key = file("node-x.key");
+  NodeDirectory::Node node;
+  node.id = "node-a";
+  node.cluster_address = "127.0.0.1";
+  node.cluster_port = 9;
+  const auto checked = cli::check_peer(config, node, peers.transport);
+  EXPECT_FALSE(checked.ok);
+  EXPECT_NE(checked.detail.find("ML-DSA-65"), std::string::npos) << checked.detail;
+}
+
+// The key exchange between nodes is a post-quantum hybrid: a member that offers only a classical group is refused.
+TEST(ClusterTlsTest, AClassicalKeyExchangeIsRefused) {
+  ClusterFixture f;
+  EXPECT_TRUE(f.handshake_as(f.certificates.cluster, "node-b", "X25519"));
 }
 
 // Outbound: this node shows its own certificate and checks the peer's against the cluster CA and the address
@@ -164,7 +211,7 @@ TEST(ClusterTlsTest, ANodeOpensTlsToAPeerAndKnowsWhoItIs) {
   ClusterFixture f;
   f.on_strand([&f]() {
     f.core->cluster_tls_set(f.certificates.file(f.certificates.cluster, "ca.crt"), f.certificates.file(f.certificates.cluster, "node-b.crt"),
-                            f.certificates.file(f.certificates.cluster, "node-b.key"));
+                            f.certificates.file(f.certificates.cluster, "node-b.key"), f.peers.transport);
   });
 
   const auto opened = f.connect(f.server->port());
@@ -177,7 +224,7 @@ TEST(ClusterTlsTest, ANodeRefusesAPeerFromAnotherAuthority) {
   ClusterFixture f("outsider", "node-x");
   f.on_strand([&f]() {
     f.core->cluster_tls_set(f.certificates.file(f.certificates.cluster, "ca.crt"), f.certificates.file(f.certificates.cluster, "node-b.crt"),
-                            f.certificates.file(f.certificates.cluster, "node-b.key"));
+                            f.certificates.file(f.certificates.cluster, "node-b.key"), f.peers.transport);
   });
 
   EXPECT_FALSE(f.connect(f.server->port()).ok);
@@ -197,7 +244,7 @@ cli::CheckLine check_peer_as_node_b(ClusterFixture& f) {
   node.status = "ok";
   node.cluster_address = "127.0.0.1";
   node.cluster_port = f.server->port();
-  return cli::check_peer(config, node);
+  return cli::check_peer(config, node, f.peers.transport);
 }
 
 }  // namespace
@@ -334,7 +381,7 @@ struct CarrierFixture : CoreFixture {
 
   CarrierFixture() {
     server = std::make_shared<servers::TLSServer>(logger, core, "127.0.0.1", 0);
-    EXPECT_TRUE(server->set_certificates(certificates.file(certificates.outsider, "node-x.crt"), certificates.file(certificates.outsider, "node-x.key")));
+    EXPECT_TRUE(server->set_certificates(certificates.file(certificates.carrier, "node-x.crt"), certificates.file(certificates.carrier, "node-x.key")));
     core->server_register(server);
     server->start();
   }
@@ -363,7 +410,7 @@ struct CarrierFixture : CoreFixture {
 TEST(ClusterTlsTest, ANodeOpensTlsToATrunkUnderTheTrunksAuthority) {
   CarrierFixture f;
 
-  const auto opened = f.connect(f.certificates.file(f.certificates.outsider, "ca.crt"));
+  const auto opened = f.connect(f.certificates.file(f.certificates.carrier, "ca.crt"));
   ASSERT_TRUE(opened.ok) << opened.error;
   EXPECT_EQ(opened.value->peer_node(), "") << "a carrier is not a cluster peer";
 }

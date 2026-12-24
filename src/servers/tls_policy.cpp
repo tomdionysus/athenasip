@@ -11,6 +11,7 @@
 #include <openssl/pem.h>
 #include <openssl/x509.h>
 
+#include <functional>
 #include <memory>
 
 namespace athenasip::servers::tls {
@@ -44,6 +45,25 @@ bool signed_by_rsa(X509* certificate) {
   int key = NID_undef;
   if (certificate == nullptr || OBJ_find_sigid_algs(X509_get_signature_nid(certificate), &digest, &key) != 1) return false;
   return key == NID_rsaEncryption || key == NID_rsassaPss;
+}
+
+// The first fault found in a PEM file's certificates, in order; empty for none, or for a file that cannot be read.
+std::string first_fault(const std::string& path, const std::function<std::string(X509*)>& fault) {
+  std::unique_ptr<BIO, decltype(&BIO_free)> bio(BIO_new_file(path.c_str(), "r"), BIO_free);
+  if (!bio) {
+    ERR_clear_error();
+    return {};
+  }
+
+  std::string found;
+  while (found.empty()) {
+    std::unique_ptr<X509, decltype(&X509_free)> certificate(PEM_read_bio_X509(bio.get(), nullptr, nullptr, nullptr), X509_free);
+    if (!certificate) break;
+    found = fault(certificate.get());
+  }
+  // The end of the file reads as an error.
+  ERR_clear_error();
+  return found;
 }
 
 }  // namespace
@@ -104,25 +124,30 @@ std::string own_rsa(boost::asio::ssl::context& context) {
 }
 
 std::string rsa_in_file(const std::string& path, bool signatures) {
-  std::unique_ptr<BIO, decltype(&BIO_free)> bio(BIO_new_file(path.c_str(), "r"), BIO_free);
-  if (!bio) {
-    ERR_clear_error();
+  return first_fault(path, [signatures](X509* certificate) -> std::string {
+    if (certificate_is_rsa(certificate)) return subject_of(certificate) + " has an RSA key";
+    if (signatures && signed_by_rsa(certificate)) return subject_of(certificate) + " is signed with RSA";
     return {};
-  }
+  });
+}
 
-  std::string found;
-  while (found.empty()) {
-    std::unique_ptr<X509, decltype(&X509_free)> certificate(PEM_read_bio_X509(bio.get(), nullptr, nullptr, nullptr), X509_free);
-    if (!certificate) break;
-    if (certificate_is_rsa(certificate.get())) {
-      found = subject_of(certificate.get()) + " has an RSA key";
-    } else if (signatures && signed_by_rsa(certificate.get())) {
-      found = subject_of(certificate.get()) + " is signed with RSA";
+std::string not_cluster_grade(const std::string& path) {
+  return first_fault(path, [](X509* certificate) -> std::string {
+    if (certificate_is_rsa(certificate)) return subject_of(certificate) + " has an RSA key, and RSA is refused";
+    if (signed_by_rsa(certificate)) return subject_of(certificate) + " is signed with RSA, and RSA is refused";
+
+    const auto* key = X509_get0_pubkey(certificate);
+    if (key == nullptr) return subject_of(certificate) + " has a key that cannot be read";
+    if (EVP_PKEY_is_a(key, "ML-DSA-65") != 1) {
+      const char* type = EVP_PKEY_get0_type_name(key);
+      return subject_of(certificate) + " has an " + (type != nullptr ? type : "unknown") + " key";
     }
-  }
-  // The end of the file reads as an error.
-  ERR_clear_error();
-  return found;
+    if (const auto signature = X509_get_signature_nid(certificate); signature != NID_ML_DSA_65) {
+      const char* type = OBJ_nid2sn(signature);
+      return subject_of(certificate) + " is signed with " + (type != nullptr ? type : "an unknown algorithm");
+    }
+    return {};
+  });
 }
 
 VerifyCallback refusing_rsa(VerifyCallback inner, bool allow_rsa) {

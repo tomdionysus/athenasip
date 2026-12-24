@@ -2,9 +2,9 @@
 
 ## Dependencies
 
-CMake 3.23 or newer, a C++20 compiler, Boost 1.83.0 or newer (`thread` is linked; the rest
-is header-only), [Dannan](https://github.com/tomdionysus/dannan) 0.12.3 or a later 0.12 patch,
-the stack's network layer, which also carries Boost.JSON's compiled part, OpenSSL, yaml-cpp, nghttp2, which
+CMake 3.24 or newer (Dannan needs it), a C++20 compiler, Boost 1.92.0 exactly (headers only),
+[Dannan](https://github.com/tomdionysus/dannan) 0.15.0 or a later 0.15 patch,
+the stack's network layer, which also carries Boost.JSON's compiled part, OpenSSL 3.5 or newer, yaml-cpp, zlib, nghttp2, which
 APNs needs because it speaks only HTTP/2, and Lua 5.4, for [scripting](scripting.md).
 CMake finds nghttp2 through pkg-config.
 GoogleTest is needed only for the test build.
@@ -12,15 +12,21 @@ GoogleTest is needed only for the test build.
 macOS:
 
 ```
-brew install cmake pkg-config boost openssl@3 yaml-cpp libnghttp2 lua@5.4 googletest
+brew install cmake pkg-config openssl@3 yaml-cpp libnghttp2 lua@5.4 googletest
 ```
 
-Debian and Ubuntu:
+Boost must be 1.92.0: name a copy of it to CMake with `-DBoost_ROOT=`.
+
+Debian 13:
 
 ```
-apt install build-essential cmake pkg-config libboost-dev libboost-thread-dev \
-  libssl-dev libyaml-cpp-dev libnghttp2-dev liblua5.4-dev libgtest-dev
+apt install build-essential cmake pkg-config git curl libssl-dev libyaml-cpp-dev \
+  zlib1g-dev libnghttp2-dev liblua5.4-dev libgtest-dev
 ```
+
+Debian's own Boost is older. The stack's is the package `dannan-boost1.92-dev`, under
+`/opt/dannan/boost-1.92.0`, where the build looks for it. `tools/ci.sh deps`, run as root, installs
+all of these and builds and installs that package.
 
 Dannan comes from the stack's apt repository (`libdannan-dev`, see [installation](installation.md)),
 or is built from its repository at the tag and named to CMake:
@@ -33,9 +39,7 @@ cmake --preset debug -DCMAKE_PREFIX_PATH=$PWD/build-ci-dannan-release
 A sanitizer build needs a Dannan built with the same sanitizer (`-DDANNAN_SANITIZE=address` or
 `thread`); `tools/ci.sh asan` and `tsan` build their own.
 
-Debian 13 ships Boost 1.83. The MQTT client, Boost.MQTT5, is newer than that and is vendored in
-`third_party/boost-mqtt5`; the build uses it ahead of any copy in the system's Boost. The Redis
-client is AthenaSIP's own.
+The MQTT client is Boost's own, Boost.MQTT5. The Redis client is AthenaSIP's.
 
 ## Build
 
@@ -64,6 +68,6 @@ used. [installation.md](installation.md) covers installing a release build.
 docker build -t athenasip .
 ```
 
-The image builds on Debian's Boost and runs one node with `config/config.example.yaml`.
+The image builds the stack's Boost and Dannan first, and runs one node with `config/config.example.yaml`.
 Each release is published as [`tomcully/athenasip`](https://hub.docker.com/r/tomcully/athenasip),
 tagged with its version and `latest`, for `linux/amd64`.

@@ -82,7 +82,9 @@ run (`openssl`).
 | `dtmf-info-to-events` | With `--rtpengine`: Dave, set to `dtmf: info`, presses a key as SIP INFO; the node answers it and the callee hears a telephone-event | RFC 6086 4; RFC 4733 |
 | `dtmf-events-to-info` | With `--rtpengine`: the caller's telephone-event reaches Dave as an INFO, and not in his audio as well | |
 | `dtmf-events-to-tones` | With `--rtpengine`: the caller is answered with telephone-event although Erin, set to `dtmf: inband`, is not offered it, and Erin hears the tones | RFC 3264 6.1; ITU-T Q.23 |
-| `dtmf-*-heard` | What `dtmf.py` heard at the callee's media port: audio, and exactly the digits expected, in the way expected and no other | |
+| `dtmf-tones-to-info` | With `--rtpengine`: the tones Erin, set to `dtmf: inband`, presses reach Dave as an INFO, and not in his audio as well | ITU-T Q.23 |
+| `dtmf-callee-events-to-info`, `dtmf-callee-tones-to-info` | With `--rtpengine`: Dave is the caller, and is told by INFO of the key the callee presses, as a telephone-event or as tones, without hearing it | RFC 6086 4 |
+| `dtmf-*-heard` | What `dtmf.py` heard at the media port of the callee, or of Dave where he is the caller: audio, and exactly the digits expected, in the way expected and no other | |
 | `delayed-offer` | An INVITE with no body: the offer comes in the 200 and the answer in the ACK, and the node anchors both | RFC 3261 13.2.1; RFC 3264 5 |
 | `hold-resume` | Two re-INVITEs in the dialog: hold offers `sendonly` and is answered `recvonly`, resume offers `sendrecv`, and the direction survives the relay | RFC 3264 8.4; RFC 6337 5.3; RFC 3261 12.2.1.1 |
 | `push-wakes` | Fay's phone registers for Web Push and drops its connection; Alice's call sends one push, signed with the key the registration was given, and is held; the phone registers again over a new connection and the call is completed there (`push_callee.py`, which is the phone and the push service) | RFC 8599 5.3, 5.6, 12; RFC 8030 5; RFC 8292 |

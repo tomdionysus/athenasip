@@ -244,8 +244,9 @@ run_one() {
   fi
 }
 
-# More arguments for the callee's sipp in run_pair.
+# More arguments for the callee's sipp in run_pair, and for the caller's.
 UAS_KEYS=""
+UAC_KEYS=""
 
 # Two ends: the callee registers and waits, the caller calls it.
 run_pair() {
@@ -324,7 +325,7 @@ run_pair() {
       -au "${uac_user}" -ap "${uac_user}-secret" \
       -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
       -m 1 -r 1 -timeout "${timeout}" -timeout_error \
-      -trace_err -error_file "/results/${name}.err" \
+      ${UAC_KEYS} -trace_err -error_file "/results/${name}.err" \
       -nostdin "${NODE}:5060" >"${RESULTS}/${name}.log" 2>&1; then
     # The callee checks things the caller cannot see, so the pair passes only if it finished its scenario too.
     # uas_silent.xml never answers: there is nothing for it to finish.
@@ -419,10 +420,11 @@ assert_media_relayed() {
   passed=$((passed + 1))
 }
 
-# A pair whose callee's media goes to dtmf.py, which must hear audio and exactly these digits:
-# run_dtmf <digits> <run_pair arguments>, as telephone-events unless HEARD_AS is tones. sipp cannot assert on
-# what is in the RTP.
+# A pair one of whose ends, the callee unless EAR_AT is caller, has its media go to dtmf.py, which must hear audio and
+# exactly these digits: run_dtmf <digits> <run_pair arguments>, as telephone-events unless HEARD_AS is tones. sipp
+# cannot assert on what is in the RTP.
 HEARD_AS="events"
+EAR_AT="callee"
 EAR_PORT=7078
 
 run_dtmf() {
@@ -435,10 +437,17 @@ run_dtmf() {
     *) return 0 ;;
   esac
 
-  service_start "${dtmf_name}-ear" python3 test/e2e/dtmf.py listen "${UAS}" "${EAR_PORT}" "${HEARD_AS}" "${digits}"
-  UAS_KEYS="-key ear_port ${EAR_PORT}"
+  if [ "${EAR_AT}" = "caller" ]; then
+    ear="${UAC}"
+    UAC_KEYS="-key ear_port ${EAR_PORT}"
+  else
+    ear="${UAS}"
+    UAS_KEYS="-key ear_port ${EAR_PORT}"
+  fi
+  service_start "${dtmf_name}-ear" python3 test/e2e/dtmf.py listen "${ear}" "${EAR_PORT}" "${HEARD_AS}" "${digits}"
   run_pair "$@"
   UAS_KEYS=""
+  UAC_KEYS=""
 
   echo "  ${dtmf_name}-heard"
   kill "$(cat "${E2E_WORK}/${dtmf_name}-ear/pid")" 2>/dev/null || true
@@ -452,6 +461,8 @@ run_dtmf() {
 }
 
 python3 test/e2e/dtmf.py capture "${E2E_WORK}/dtmf-5.pcap" 5
+python3 test/e2e/dtmf.py capture "${E2E_WORK}/dtmf-offered-5.pcap" 5 96
+python3 test/e2e/dtmf.py capture "${E2E_WORK}/dtmf-tone-5.pcap" 5 tones
 python3 test/e2e/dtmf.py capture "${E2E_WORK}/dtmf-silence.pcap"
 
 echo "Running scenarios..."
@@ -476,6 +487,11 @@ if [ "${ENGINE}" = "rtpengine" ]; then
   HEARD_AS="tones"
   run_dtmf 5  dtmf-events-to-tones uas_dtmf_tone.xml erin.csv erin invite_dtmf_event.xml alice-to-erin.csv alice 30s
   HEARD_AS="events"
+  run_dtmf "" dtmf-tones-to-info  uas_dtmf_info.xml  dave.csv dave invite_dtmf_tone.xml  erin-to-dave.csv  erin  30s
+  EAR_AT="caller"
+  run_dtmf "" dtmf-callee-events-to-info uas_dtmf_event_press.xml bob.csv  bob  invite_dtmf_told.xml dave.csv         dave 30s
+  run_dtmf "" dtmf-callee-tones-to-info  uas_dtmf_tone_press.xml  erin.csv erin invite_dtmf_told.xml dave-to-erin.csv dave 30s
+  EAR_AT="callee"
 fi
 
 # The node ends a call over the admin API: both ends must be sent a BYE. Asked until the

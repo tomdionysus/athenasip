@@ -27,8 +27,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   job, and the notice comes only with this session's next tool call: look at the claim before starting more. A job that outlives its claim runs on without one (the listener
   build did, 09:25Z to 10:46Z on 2026-12-24): give a long job an honest `until`, or stop it at that time.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
-  `tools/ci.sh release`, in the trixie container, runs `run.sh` (18), `--lua` (18),
-  `--rtpengine` (26), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
+  `tools/ci.sh release`, in the trixie container, runs `run.sh` (20), `--lua` (20 expected, last whole at 18),
+  `--rtpengine` (34), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
   on jupiter (`trunk.sh` on 2026-12-23, the rest on 2026-12-24). A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
   run `e2e` yet (the maintainer, 2026-12-02). It was launched by a script
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
@@ -39,15 +39,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Done: `cluster.sh` counts the callee (`TODO/COMPLETED.md`, 2026-12-24).
 - Done: the TLS group lists, none of ours to mend (`TODO/COMPLETED.md`, 2026-12-24).
 - Done: a listener that cannot open or accept (`TODO/COMPLETED.md`, 2026-12-24).
-- In progress: `feature/push-scenario` (worktree `build/dtmf`; `push-wakes`, `push-never-wakes`) and, on top of it,
-  `feature/dtmf-directions` (worktree `build/directions`; tones towards `info`, and a caller on `info` told of the
-  callee's events and tones). Neither changes the node's source. Both are running on jupiter from `build/directions`,
-  with the binary in `/root/athenasip-silence`, by `build/flows/push-e2e.sh` (container `athenasip-push-e2e`, claim
-  until 13:10Z, output `build/flows/push-e2e.out`). Wanted: `push` 2 of 2 with each of builtin, `--lua` and
-  `--rtpengine`; the passes named `control-*` failing; `run.sh` whole 20, `--rtpengine` whole 34. Then record, merge,
-  push, release the claim, and remove `/root/athenasip-silence` there, `build/flows/listener-red` here, and the
-  worktrees and branches that are merged.
-- Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
+- Done: the push scenarios and key presses towards `info` (`TODO/COMPLETED.md`, 2026-12-24). Nothing is in
+  progress.
+- Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
   `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
@@ -593,8 +587,6 @@ Nothing here waits on a device, a carrier, the maintainer or another repository.
 - [ ] `across-cancel-ringing` failed once in five runs at `5986eaa`, not reproduced since
       (2026-10-06: 15 runs on its own, three of the full harness). Keep the next failure's logs
       (`cluster-across-cancel-ringing*.log` and both nodes') and read them before naming a cause.
-- [ ] DTMF's sipp scenarios (DTMF, every flavour, below) and the push scenario (Smaller,
-      unblocked) now have a harness to run in.
 - [ ] Hosted CI running `tools/ci.sh e2e`, when the maintainer says (not yet, 2026-12-02).
 
 ### Dependencies to their latest (2026-12-23, low priority)
@@ -749,8 +741,6 @@ and replayed as unit tests (each fix brought its own test already).
 
 Built 2026-10-26, and proved against rtpengine by the sipp scenarios 2026-12-24 (`COMPLETED.md`). Left:
 
-- [ ] Two directions no scenario covers: a caller on `info` told of the callee's key presses, and tones
-      towards `info` (`detect DTMF`). Both were fixed by reading and are unit-proven only.
 - [ ] Each conversion against a real rtpengine and a phone: an INFO phone to the carrier's
       voicemail, and the carrier's events to an INFO phone. The sipp scenarios stand in for them so far.
 
@@ -809,33 +799,6 @@ Unblocked since the console moved into this repository (2026-11-20):
 
 ### Smaller, unblocked
 
-- [ ] A sipp scenario for push (RFC 8599) with a fake provider, so the harness proves
-      what `tests/push/` proves only in units: a sleeping client woken, then the INVITE
-      delivered down the flow it opens.
-      The provider is `webpush://`, the one that needs no account: `push.webpush.ca_file` and
-      `allow_private_destinations` let a local HTTPS server (Python, an ECDSA certificate made for the
-      run) be the push service, `pn-prid` being its URL. One Python callee beside `flow_callee.py` is
-      both: it registers over TCP with `pn-provider=webpush`, closes the flow (asleep), answers the
-      node's POST 201 after checking TTL, Urgency and the VAPID header, opens a new flow, registers
-      again and must be sent the INVITE down it. Alice's `invite_bye.xml` is the caller. A second run
-      that never wakes must give her 480 after `push.timeout`.
-      Found by reading (2026-12-24), for whoever writes it:
-      - Config: `push:` with `urls: ["webpush://"]`, a short `timeout` (1 to 30) and `webpush:`
-        `vapid_private_key`, `subject`, `ca_file`, `allow_private_destinations: true`. `run.sh` appends it to the
-        configuration it renders, so builtin, rtpengine and `--lua` all have it. Both keys and the certificate are
-        P-256, made in the run with `openssl`; the certificate needs the push address as an IP subjectAltName.
-      - The binding must ask for `push.refresh` + 60 seconds at least (240 by default), or it is a 423;
-        `register_message` in `test/interop/smoke.py` defaults to 60, and has no argument for parameters inside
-        the Contact URI, which the pn-* ones are.
-      - The 200 to REGISTER must carry `Feature-Caps: *;+sip.pns="webpush";+sip.vapid="<key>"` (RFC 8599 5.4,
-        12), and the `k` of the VAPID header (RFC 8292 3) must be that key.
-      - The POST must have TTL (RFC 8030 5.2), `Urgency: high`, no body, and a token whose `aud` is the push
-        server's origin, port included. Python's standard library cannot check ES256: `openssl dgst -verify` can.
-      - The woken client's Contact has a new port; the node matches it by the pn-* parameters (RFC 8599 5.3).
-      - Alice's 480 needs a scenario of its own: `invite_timeout.xml` with 480 for 408.
-      - The URI parser undoes percent-encoding in a parameter's value (`sip_uri.cpp`), so `pn-prid` can hold a URL.
-      - A push binding is pushed to even while its flow is open, and a push that fails is a 480 at once: so the
-        callee counts pushes, and the caller checks it was held for 3 seconds before the 480.
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
 - [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
 

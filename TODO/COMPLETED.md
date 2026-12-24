@@ -4553,3 +4553,24 @@ retried at once after an error, which is a spin when the process is out of descr
 
 Gate on jupiter, one core, trixie container: all six `AcceptErrorTest` cases failed without the fix; with it they
 passed, then the suite, 1750 passed, 5 skipped (1744 before). The second of two nodes on one admin port exited 1.
+
+## The push scenarios, and key presses towards INFO (2026-12-24)
+
+Scenarios only; the node's source did not change, and no fault of its turned up.
+
+`push-wakes` and `push-never-wakes` (`push_callee.py`): a phone registers for Web Push and drops its connection; a
+call sends exactly one push, signed with the key the registration was given (RFC 8292), and is held; the phone
+registers again and takes the INVITE on its new connection, or never does and the caller is told 480 after
+`push.timeout`. The provider is `webpush://`, to a push service the callee runs itself. APNs and FCM are still
+proven by unit tests only.
+
+`dtmf-tones-to-info`, `dtmf-callee-events-to-info`, `dtmf-callee-tones-to-info`, with rtpengine: the tones of a caller,
+and the events and tones of a callee, reach the end set to `info` as an INFO and are not in its audio. The end that
+presses decides which command rtpengine is given (`detect DTMF` in the offer, or `block DTMF` after the answer), so
+both are called.
+
+Gate on jupiter, one core, trixie container, with the binary of the listener fix: push 2 of 2 with each of builtin,
+`--lua` and `--rtpengine`; DTMF 14 of 14 with rtpengine; `run.sh` whole 20 of 20 (18 before), `--rtpengine` whole 34
+of 34 (26 before). `--lua` was not run whole. Controls, each failing as it must: the push service answering 500
+(0 of 2), a phone that never wakes given to `push-wakes`, a wrong VAPID key (0 of 2), no `dtmf_events` (the four
+INFOs missing), and Dave set to `inband` (his end hears the 5 in all four calls, so its silence otherwise counts).

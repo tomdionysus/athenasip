@@ -1038,7 +1038,61 @@ TEST(RtpengineMediaEngineTest, KeyPressesAreConvertedWhenTheLegsDiffer) {
   EXPECT_TRUE(has_flag(*answer, "inject DTMF"));
   EXPECT_TRUE(has_flag(*answer, "block DTMF"));
   EXPECT_EQ(answer->string_at("DTMF-security"), "silence");
+  EXPECT_NE(answer->find("delay-buffer"), nullptr) << "rtpengine silences only what leaves its delay buffer";
   EXPECT_EQ(answer->find("codec"), nullptr) << "what is offered on is settled by the offer";
+
+  engine->close();
+}
+
+// rtpengine applies a block to the media the party has, and in a new call's offer it has none yet, so the block on
+// what the caller sends towards a callee that speaks INFO is set again, by its own command, once that callee answers.
+TEST(RtpengineMediaEngineTest, TheCallersKeyPressesAreBlockedOnceAnInfoCalleeAnswers) {
+  using Dtmf = types::MediaPolicy::Dtmf;
+  FakeRtpengine fake;
+  fake.answer("ping", Bencode::dictionary({{"result", Bencode(std::string("pong"))}}));
+  fake.answer("answer", ok_with_sdp(kOffer));
+  fake.answer("block DTMF", Bencode::dictionary({{"result", Bencode(std::string("ok"))}}));
+
+  auto engine = make_engine(fake);
+  ASSERT_TRUE(engine->connect());
+
+  auto answer = [&](Dtmf from, Dtmf to) {
+    Flags flags;
+    flags.participant = 1;
+    flags.dtmf_from = from;
+    flags.dtmf_to = to;
+    return engine->answer(make_call(), kOffer, flags);
+  };
+  auto detects = [](const Bencode& request) {
+    const auto* flags = request.find("flags");
+    if (flags == nullptr) return false;
+    for (const auto& value : flags->values()) {
+      if (value.string() == "detect DTMF") return true;
+    }
+    return false;
+  };
+
+  ASSERT_TRUE(answer(Dtmf::Info, Dtmf::Info).ok);
+  ASSERT_TRUE(answer(Dtmf::Rfc4733, Dtmf::Info).ok);
+  EXPECT_FALSE(fake.last("block DTMF").has_value()) << "the callee takes no INFO, or the legs agree";
+
+  ASSERT_TRUE(answer(Dtmf::Info, Dtmf::Rfc4733).ok);
+  auto block = fake.last("block DTMF");
+  ASSERT_TRUE(block.has_value());
+  EXPECT_EQ(block->string_at("call-id"), "call-1@example.com");
+  EXPECT_EQ(block->string_at("from-tag"), "alice-tag") << "the caller is who sends them";
+  EXPECT_EQ(block->string_at("DTMF-security"), "silence");
+  const auto* delay = block->find("delay-buffer");
+  ASSERT_NE(delay, nullptr);
+  EXPECT_GT(delay->integer(), 0);
+  EXPECT_FALSE(detects(*block));
+
+  ASSERT_TRUE(answer(Dtmf::Info, Dtmf::Inband).ok);
+  EXPECT_TRUE(detects(*fake.last("block DTMF"))) << "the command sets detection too, and would turn it off";
+
+  // The call is answered whether or not rtpengine takes the block.
+  fake.answer("block DTMF", Bencode::dictionary({{"result", Bencode(std::string("error"))}, {"error-reason", Bencode(std::string("no"))}}));
+  EXPECT_TRUE(answer(Dtmf::Info, Dtmf::Rfc4733).ok);
 
   engine->close();
 }

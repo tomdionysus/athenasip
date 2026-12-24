@@ -28,6 +28,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
+- In progress: the DTMF scenarios (DTMF, every flavour, below, has the design), no code yet. The node
+  built from `13e22a7` is in `/root/athenasip-plugin/src/build-ci-release` on neptune; `src/` has not
+  changed since, so the harness can run against it without a build.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -730,8 +733,16 @@ and replayed as unit tests (each fix brought its own test already).
 
 Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
 
-- [ ] A sipp scenario sending RFC 4733 events through the node, with and without
-      rtpengine, and one sending INFO to a leg that takes events (The harnesses, above).
+- [ ] The sipp scenarios, for `run.sh`. sipp cannot assert on RTP, so the callee's description names a
+      small Python listener (`test/e2e/dtmf_ear.py`, a UDP port on the callee's address, given to the
+      scenario with `-key`) that reports the RFC 4733 digits it hears and exits 0 on the expected ones:
+      - `dtmf-events` (both engines): Alice offers PCMA and telephone-event and plays sipp's
+        `dtmf_2833_*.pcap` (check its payload type against the offer's); the listener hears the digit.
+      - `dtmf-info-to-events` (rtpengine): a new subscriber `dave`, `behaviour.dtmf` `info`, calls Bob,
+        plays audio first (rtpengine will not inject before the leg has sent media), sends INFO
+        `application/dtmf-relay`, is answered 200 by the node, and the listener hears the digit.
+      - `dtmf-events-to-info` (rtpengine, `media.rtpengine.dtmf_events` set in `config-rtpengine`): Alice
+        calls Dave and plays an event; Dave's scenario receives the INFO and his listener hears none.
 - [ ] Each conversion against a real rtpengine and a phone: an INFO phone to the carrier's
       voicemail, and the carrier's events to an INFO phone. The `block DTMF` flag on the offer
       towards an INFO leg and `DTMF-log-dest` per call are from rtpengine's ng documentation and

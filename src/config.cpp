@@ -639,6 +639,24 @@ bool Config::load_from_yaml(const std::string& filename) {
       return false;
     }
 
+    if (http["allowed_origins"]) {
+      const std::string expected = "a list of origins as a browser sends them, such as [\"https://console.example.com\"]";
+      try {
+        http_allowed_origins = http["allowed_origins"].as<std::vector<std::string>>();
+      } catch (const std::exception&) {
+        _logger->error("Invalid 'http.allowed_origins': it is " + expected);
+        return false;
+      }
+
+      // One that no browser would send allows nobody, and "*" would allow every site.
+      for (const auto& origin : http_allowed_origins) {
+        if (!Util::is_web_origin(origin)) {
+          _logger->error("Invalid 'http.allowed_origins' entry '" + origin + "': it is " + expected);
+          return false;
+        }
+      }
+    }
+
     if (YAML::Node http_tls = http["tls"]) {
       try {
         if (http_tls["enable"]) http_tls_enable = http_tls["enable"].as<bool>();
@@ -955,6 +973,7 @@ std::string Config::effective_yaml() const {
   out << YAML::Key << "http" << YAML::Value << YAML::BeginMap;
   out << YAML::Key << "address" << YAML::Value << http_address;
   out << YAML::Key << "port" << YAML::Value << http_port;
+  out << YAML::Key << "allowed_origins" << YAML::Value << YAML::Flow << http_allowed_origins;
 
   out << YAML::Key << "tls" << YAML::Value << YAML::BeginMap;
   out << YAML::Key << "enable" << YAML::Value << http_tls_enable;

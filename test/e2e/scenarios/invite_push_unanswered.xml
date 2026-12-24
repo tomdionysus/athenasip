@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!DOCTYPE scenario SYSTEM "sipp.dtd">
+
+<!--
+  RFC 8599 5.6.2: the callee is asleep, so the node pushes to it and holds the INVITE. It never
+  wakes, so after push.timeout (5 seconds here, run.sh) the caller is told 480.
+-->
+<scenario name="Caller: 480 when a push does not wake the callee">
+
+  <!-- The harness registers the caller first, in a sipp run of its own: sipp answers every
+       challenge in a run with the one -auth_uri it is given, and a REGISTER's Request-URI is
+       not an INVITE's (RFC 3261 22.4). -->
+
+  <send retrans="500">
+    <![CDATA[
+
+      INVITE sip:[field3]@[field0] SIP/2.0
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      From: <sip:[field1]@[field0]>;tag=uac-[call_number]
+      To: <sip:[field3]@[field0]>
+      Call-ID: [call_id]
+      CSeq: 1 INVITE
+      Contact: <sip:[field1]@[local_ip]:[local_port];transport=[transport]>
+      Max-Forwards: 70
+      Content-Type: application/sdp
+      Content-Length: [len]
+
+      v=0
+      o=caller 53655765 2353687637 IN IP[local_ip_type] [local_ip]
+      s=-
+      c=IN IP[media_ip_type] [media_ip]
+      t=0 0
+      m=audio [media_port] RTP/AVP 0
+      a=rtpmap:0 PCMU/8000
+
+    ]]>
+  </send>
+
+  <!-- RFC 3261 22.3: the proxy challenges the INVITE. The 407 is ACKed (17.1.1.3) and the
+       INVITE sent again with credentials. -->
+  <recv response="100" optional="true"/>
+  <recv response="407" auth="true"/>
+
+  <send>
+    <![CDATA[
+
+      ACK sip:[field3]@[field0] SIP/2.0
+      [last_Via:]
+      From: <sip:[field1]@[field0]>;tag=uac-[call_number]
+      [last_To:]
+      Call-ID: [call_id]
+      CSeq: 1 ACK
+      Max-Forwards: 70
+      Content-Length: 0
+
+    ]]>
+  </send>
+
+  <send retrans="500">
+    <![CDATA[
+
+      INVITE sip:[field3]@[field0] SIP/2.0
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      From: <sip:[field1]@[field0]>;tag=uac-[call_number]
+      To: <sip:[field3]@[field0]>
+      Call-ID: [call_id]
+      CSeq: 2 INVITE
+      Contact: <sip:[field1]@[local_ip]:[local_port];transport=[transport]>
+      [authentication]
+      Max-Forwards: 70
+      Content-Type: application/sdp
+      Content-Length: [len]
+
+      v=0
+      o=caller 53655765 2353687637 IN IP[local_ip_type] [local_ip]
+      s=-
+      c=IN IP[media_ip_type] [media_ip]
+      t=0 0
+      m=audio [media_port] RTP/AVP 0
+      a=rtpmap:0 PCMU/8000
+
+    ]]>
+  </send>
+
+  <!-- RFC 3261 17.2.1: no final answer comes within 200 ms, so there must be a 100. -->
+  <recv response="100"/>
+
+  <!-- A push that failed would be a 480 too, at once. Any message in this pause fails the call, so
+       what follows it is the answer to a call that was held. -->
+  <pause milliseconds="3000"/>
+
+  <recv response="480" timeout="7000"/>
+
+  <!-- RFC 3261 17.1.1.3: the ACK of a refusal carries the INVITE's own Via, branch included. -->
+  <send>
+    <![CDATA[
+
+      ACK sip:[field3]@[field0] SIP/2.0
+      [last_Via:]
+      From: <sip:[field1]@[field0]>;tag=uac-[call_number]
+      [last_To:]
+      Call-ID: [call_id]
+      CSeq: 2 ACK
+      Max-Forwards: 70
+      Content-Length: 0
+
+    ]]>
+  </send>
+
+</scenario>

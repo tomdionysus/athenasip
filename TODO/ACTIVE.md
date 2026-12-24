@@ -13,6 +13,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   callee check. The run on `c66b6da` was cancelled by that push.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
+- Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
+  The repin to 0.15.0 and `dannan::config` do not depend on it.
 - Tir Admin's session mounted our module (`89761ba`) headless against the stand-in node and sign-on
   (2026-12-24, reported by it; we have not mounted it ourselves): all 8 steps pass in Chromium, Firefox and
   WebKit, and at 390 px all 13 sections fit in Firefox and WebKit. Nothing to change. WebKit's one slow load

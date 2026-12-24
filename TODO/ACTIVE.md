@@ -803,6 +803,13 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] A sipp scenario for push (RFC 8599) with a fake provider, so the harness proves
       what `tests/push/` proves only in units: a sleeping client woken, then the INVITE
       delivered down the flow it opens.
+      The provider is `webpush://`, the one that needs no account: `push.webpush.ca_file` and
+      `allow_private_destinations` let a local HTTPS server (Python, an ECDSA certificate made for the
+      run) be the push service, `pn-prid` being its URL. One Python callee beside `flow_callee.py` is
+      both: it registers over TCP with `pn-provider=webpush`, closes the flow (asleep), answers the
+      node's POST 201 after checking TTL, Urgency and the VAPID header, opens a new flow, registers
+      again and must be sent the INVITE down it. Alice's `invite_bye.xml` is the caller. A second run
+      that never wakes must give her 480 after `push.timeout`.
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
 - [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
 

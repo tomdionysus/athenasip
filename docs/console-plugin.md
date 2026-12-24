@@ -32,3 +32,17 @@ http:
 None is allowed by default. Every answer to an allowed origin then carries the CORS headers, errors
 and the event stream included, and a preflight needs no credential. Where
 `sip.websocket_allowed_origins` is set, the softphone needs the console's origin there too.
+
+## Trying it without a node
+
+```
+cd console
+npm ci
+npm run build
+npm run stand-in        # or: npm run stand-in -- 4200
+```
+
+This serves the built plugin and an API with invented records at `http://127.0.0.1:4191`, to consoles on
+the same machine, on any port. It takes any bearer token and lets it do everything; a request with none is
+a 401. Changes last until it stops. It carries no calls, so the Phone section can be opened but not
+registered, and it is not a node: it knows only the routes the console calls.

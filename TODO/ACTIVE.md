@@ -37,8 +37,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The node audit is with the coordinating session (Any number of nodes, below), which sequences its fixes with
   the maintainer: no code for them until then. What landed on 2026-12-24 is in `TODO/COMPLETED.md`.
 - In progress: the repin to Dannan `0.15.0` with Boost 1.92.0, on `feature/dannan-0.15` (worktree
-  `build/dtmf`), nothing edited or built yet. Notes and sites to change are in The stack, now; the kind of key the
-  cluster CA makes waits on the maintainer, the rest does not.
+  `build/dtmf`), nothing edited or built yet. Notes and sites to change are in The stack, now; the cluster CA
+  becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.
 - Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`, after that repin,
   at AthenaSIP's next minor; its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -240,6 +240,13 @@ Dated, and not reopened without asking.
   push when you need to"), without asking each time: finished, gated work on a feature branch, its
   merge into `develop`, and `develop`'s push. Tags, releases, `main` and deploys still wait for his
   word each time.
+- (2026-12-24) **The cluster CA and node certificates are ML-DSA-65 only** (the maintainer, choosing among
+  three), from the release that moves to Dannan 0.15.0: `--ca-init` and `--ca-node` make nothing else, and
+  `peers:` refuses P-256, with no `crypto::Relaxation`. The stack is post-quantum, and an exception would
+  keep classical certificates in use. This replaces the P-256 of 2026-11-30, below. Every existing cluster
+  makes a new CA and certificates before that upgrade, or its nodes do not connect to each other: the release
+  carries a migration note, `--check` names a P-256 file as the fault, and node-b and node-c are reissued with
+  their deploys. TLS to phones, browsers and trunks is unchanged.
 - (2026-12-22) **A node's own WebSocket origin is allowed without being listed** (the maintainer):
   it is never cross-site, and a client that sends it was refused with a 403.
 - (2026-11-30) **SIP between nodes runs over Dannan's listener and connector, under `peers:`** (the
@@ -739,9 +746,7 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       - The suite refuses classical cryptography unless a connection asks, under a named
         `crypto::Relaxation` that WARNs at each handshake. Ours is classical throughout: `--ca-init` and
         `--ca-node` make P-256 keys signed with ECDSA (`src/cluster_ca.cpp:43`), so `peers:` does not
-        start on 0.15.0 without a change. Open question for the maintainer, since the P-256 is a
-        decision (2026-11-30): recommended, new CAs and node certificates are ML-DSA-65 (the stack's), and
-        P-256 ones already issued are taken under a Relaxation until they are reissued.
+        start on 0.15.0 without a change. Decided 2026-12-24 (Decisions): ML-DSA-65 only, no Relaxation.
       - Sites to change, read 2026-12-24: `src/servers/peer_server.cpp:41-51` (listener),
         `src/core.cpp:531-539` (connector), `src/cli_check.cpp:120-131` (the same connector for `--check`);
         `CMakeLists.txt:118`, `127` and `187-191`, `tools/ci.sh:31` and `38`, the Dockerfile, `debian/`,

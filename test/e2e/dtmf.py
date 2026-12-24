@@ -22,7 +22,7 @@ import struct
 import sys
 
 PCMA = 8
-EVENT = 101  # telephone-event's payload type in every description the scenarios send
+EVENT = 101  # telephone-event's payload type in what the scenarios send; one rtpengine offers has a number of its own
 DIGITS = "0123456789*#ABCD"  # RFC 4733 3.2: the event codes 0 to 15
 FRAME = 160  # 20 ms at 8000 Hz
 ROWS, COLUMNS = (697, 770, 852, 941), (1209, 1336, 1477, 1633)  # ITU-T Q.23, in Hz
@@ -113,7 +113,7 @@ def listen(address, port, heard_as, expected=""):
         payload_type, payload = data[1] & 0x7F, data[12 + 4 * (data[0] & 0x0F):]
         packets[payload_type] = packets.get(payload_type, 0) + 1
         # One event is all the packets of one timestamp.
-        if payload_type == EVENT and len(payload) >= 4 and payload[0] < len(DIGITS):
+        if payload_type >= 96 and len(payload) >= 4 and payload[0] < len(DIGITS):
             events.setdefault(data[4:12], DIGITS[payload[0]])
         if payload_type == PCMA:
             key = tone(payload)

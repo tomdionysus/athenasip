@@ -1013,9 +1013,11 @@ TEST(RtpengineMediaEngineTest, KeyPressesAreConvertedWhenTheLegsDiffer) {
   EXPECT_TRUE(has_flag(request, "inject DTMF"));
   EXPECT_TRUE(has_flag(request, "block DTMF"));
   EXPECT_TRUE(codec(request, "accept"));
+  EXPECT_EQ(request.string_at("DTMF-security"), "silence") << "blocking alone still plays the events as tones";
 
   request = offer(Dtmf::Inband, Dtmf::Info);
   EXPECT_TRUE(has_flag(request, "detect DTMF")) << "tones are listened for only when asked";
+  EXPECT_EQ(request.string_at("DTMF-security"), "silence");
   EXPECT_EQ(request.find("codec"), nullptr);
 
   request = offer(Dtmf::Rfc4733, Dtmf::Rfc4733);
@@ -1035,6 +1037,7 @@ TEST(RtpengineMediaEngineTest, KeyPressesAreConvertedWhenTheLegsDiffer) {
   ASSERT_TRUE(answer.has_value());
   EXPECT_TRUE(has_flag(*answer, "inject DTMF"));
   EXPECT_TRUE(has_flag(*answer, "block DTMF"));
+  EXPECT_EQ(answer->string_at("DTMF-security"), "silence");
   EXPECT_EQ(answer->find("codec"), nullptr) << "what is offered on is settled by the offer";
 
   engine->close();

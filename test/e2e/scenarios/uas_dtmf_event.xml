@@ -15,8 +15,9 @@
     <action>
       <!-- The relay's address: the node's (.10), or an rtpengine's (.30, .31). -->
       <ereg regexp="c=IN IP4 [0-9]+\.[0-9]+\.[0-9]+\.(10|30|31)[^0-9]" search_in="body" check_it="true" assign_to="anchored"/>
-      <!-- What this end is to be sent has to be offered (RFC 4733 2.4.1), under the number dtmf.py reads. -->
-      <ereg regexp="a=rtpmap:101 telephone-event/8000" search_in="body" check_it="true" assign_to="offered"/>
+      <!-- What this end is to be sent has to be offered (RFC 4733 2.4.1). The number is the offerer's to choose, and
+           the answer keeps it (RFC 3264 6.1). -->
+      <ereg regexp="a=rtpmap:([0-9]+) telephone-event/8000" search_in="body" check_it="true" assign_to="offered,event"/>
     </action>
   </recv>
 
@@ -55,10 +56,10 @@
       s=-
       c=IN IP[media_ip_type] [media_ip]
       t=0 0
-      m=audio [ear_port] RTP/AVP 8 101
+      m=audio [ear_port] RTP/AVP 8 [$event]
       a=rtpmap:8 PCMA/8000
-      a=rtpmap:101 telephone-event/8000
-      a=fmtp:101 0-15
+      a=rtpmap:[$event] telephone-event/8000
+      a=fmtp:[$event] 0-15
 
     ]]>
   </send>

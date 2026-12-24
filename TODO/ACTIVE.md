@@ -11,10 +11,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: hosted CI passed in full on `636938a` (run 51548679481), which holds the DTMF merge and the cluster
   callee check. The run on `c66b6da` was cancelled by that push.
-- Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
-  second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
-- Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`
-  (`TODO/COMPLETED.md`, 2026-12-24), and with them the dependency order.
+- The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
+  Lugh (The console).
 - Tir Admin's session mounted our module (`89761ba`) headless against the stand-in node and sign-on
   (2026-12-24, reported by it; we have not mounted it ourselves): all 8 steps pass in Chromium, Firefox and
   WebKit, and at 390 px all 13 sections fit in Firefox and WebKit. Nothing to change. WebKit's one slow load
@@ -34,13 +32,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- Done: the DTMF scenarios and the conversions they found wrong, merged into `develop` (`TODO/COMPLETED.md`,
-  2026-12-24).
-- Done: `cluster.sh` counts the callee (`TODO/COMPLETED.md`, 2026-12-24).
-- Done: the TLS group lists, none of ours to mend (`TODO/COMPLETED.md`, 2026-12-24).
-- Done: a listener that cannot open or accept (`TODO/COMPLETED.md`, 2026-12-24).
-- Done: the push scenarios and key presses towards `info` (`TODO/COMPLETED.md`, 2026-12-24). Nothing is in
-  progress.
+- The node audit is with the coordinating session (Any number of nodes, below), which sequences its fixes with
+  the maintainer: no code for them until then. Nothing else is in progress; what landed on 2026-12-24 is in
+  `TODO/COMPLETED.md`.
 - Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -223,6 +217,11 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-24) **Any number of nodes, none special** (the maintainer, relayed by the coordinating session): "All
+  projects that store data need to be: any number of nodes. nodes can come and go. nodes add redundancy and
+  capacity. No node special, no (permanent) role special." As that session reads it: one node or many; joining and
+  leaving a running cluster with no refound and no outage; each node adds copies and capacity, so data is spread
+  over subsets of nodes, not copied whole to each; a temporary role any node can take over is fine.
 - (2026-12-22) **Nodes name a client to each other with RFC 3841 caller preferences** (the
   maintainer, choosing between two): an RFC 5626 instance with flows on more than one node is one
   target, and the request to a peer for it carries `Accept-Contact` with its `+sip.instance`; the
@@ -581,6 +580,26 @@ none of them is mistaken for compliance. **Re-checked against the tree on 2026-1
 ## Next
 
 Nothing here waits on a device, a carrier, the maintainer or another repository. In order.
+
+### Any number of nodes: the audit (2026-12-24)
+
+Read from the code at `1e7fd5b`, nothing run. Trunk registration and presence takeover are leases, and a dead
+node's calls are closed by the lowest live `node_id`: no permanent role. The gaps, which wait on the coordinating
+session's order with the maintainer:
+
+- [ ] Losing the bus: peers go stale after three status intervals, and neither `Core::_orphan_sweep`
+      (`src/core.cpp:1746`) nor `Notifier::_take_over` (`src/notifier.cpp:201`) checks that the bus is up. By
+      reading, a node cut off from the bus but not the store could close the records of live, unanchored calls.
+      Not reproduced: a failing test first. Waits on no other project.
+- [ ] Leaving: no drain found (`src/main.cpp:712`); calls being set up are lost. Waits on no other project.
+- [ ] The store: `redis://` is one connection to one host (`src/datastores/redis_datastore.cpp:177`), so a node adds
+      neither copies nor capacity. The `dagda://` driver, or Mimir, over data spread on subsets of nodes: waits on
+      Dannan 0.17.0's placement. Not written over a map copied whole to every node.
+- [ ] The key layout: multi-key `EVAL` and `MGET`, and one set for every call (`athena:index:calls`). Designed with
+      the driver.
+- [ ] Joining: a hand-set `sip.node_id`, and a certificate made by hand with the one CA key. Dannan's Admission
+      (0.15.0), if it covers identity: not checked.
+- [ ] Media: rtpengine engines are listed in every node's config (`src/media/rtpengine_media_engine.cpp:185`).
 
 ### The harnesses (free since 2026-12-02)
 

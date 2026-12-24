@@ -50,7 +50,13 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   `build/listeners` meanwhile. Wanted: the six and the suite pass (last count 1744 passed, 5 skipped, so 1750),
   and the second of two nodes on one admin port exits 1. Then record, merge, push, release the claim, and remove
   `/root/athenasip-silence` there, `build/flows/listener-red` here and both worktrees' branches.
-- Next in hand: the push scenario, read for and designed, nothing written (Smaller, unblocked).
+- In progress, on `feature/push-scenario` (worktree `build/dtmf`), written 2026-12-24 and not yet run:
+  `push-wakes` and `push-never-wakes` in `run.sh`, with `push_callee.py` and `invite_push_unanswered.xml`. No node
+  source changed, so it needs no build of its own: when the listener build ends, rsync `test/` and `tools/` from
+  `build/dtmf` to `/root/athenasip-silence/src/` on jupiter (before that tree is removed) and, in the trixie
+  container after `tools/ci.sh deps`, run `run.sh push`, `--lua push` and `--rtpengine push`, then `run.sh` whole
+  (18 before, 20 expected). Controls that must fail: `--push-status 500` given to both; `push-wakes` with
+  `--never-wake`; the callee told a wrong VAPID key. Then record, merge, push.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -837,7 +843,9 @@ Unblocked since the console moved into this repository (2026-11-20):
         server's origin, port included. Python's standard library cannot check ES256: `openssl dgst -verify` can.
       - The woken client's Contact has a new port; the node matches it by the pn-* parameters (RFC 8599 5.3).
       - Alice's 480 needs a scenario of its own: `invite_timeout.xml` with 480 for 408.
-      - Not checked: whether the URI parser undoes the percent-encoding `pn-prid` needs to hold a URL.
+      - The URI parser undoes percent-encoding in a parameter's value (`sip_uri.cpp`), so `pn-prid` can hold a URL.
+      - A push binding is pushed to even while its flow is open, and a push that fails is a 480 at once: so the
+        callee counts pushes, and the caller checks it was held for 3 seconds before the 480.
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
 - [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
 

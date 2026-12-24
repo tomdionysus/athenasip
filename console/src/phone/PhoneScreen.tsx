@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useSurroundings } from '../app/surroundings';
 import { VolumeMeter } from '../components/VolumeMeter';
 import { CallReadout } from '../softphone/CallReadout';
 import { callInProgress, describeCallState } from '../softphone/words';
@@ -321,10 +322,11 @@ function DeviceSelect({ label, devices, value, onChange }: {
 
 /** The phone's settings, and a setter that also stores them. */
 export function useRememberedSettings(): [PhoneSettings, (settings: PhoneSettings) => void] {
-  const [settings, setSettings] = useState<PhoneSettings>(() => loadSettings());
+  const { cluster } = useSurroundings();
+  const [settings, setSettings] = useState<PhoneSettings>(() => loadSettings(undefined, cluster));
   const update = (next: PhoneSettings) => {
     setSettings(next);
-    saveSettings(next);
+    saveSettings(next, undefined, cluster);
   };
   return [settings, update];
 }

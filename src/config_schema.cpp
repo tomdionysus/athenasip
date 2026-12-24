@@ -200,6 +200,10 @@ Settings build() {
                    "The address plain HTTP binds. Loopback unless set, since it carries passwords and session tokens in clear; a "
                    "node warns when it binds any other without TLS."));
   s.push_back(required(port("http.port", "", "The port to bind.")));
+  s.push_back(list("http.allowed_origins",
+                   "The web origins whose pages may call the API and read the files (CORS), such as https://console.example.com, for a "
+                   "console served elsewhere. Exactly as a browser sends them: no path, no default port, no *. Empty allows none; the "
+                   "node's own page needs no entry."));
 
   s.push_back(section("http.tls", "An HTTPS listener beside the plain one. Browsers give the microphone only to a secure page."));
   s.push_back(boolean("http.tls.enable", "false", "Serve HTTPS."));

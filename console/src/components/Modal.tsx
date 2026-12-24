@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useSurroundings } from '../app/surroundings';
 
 interface ModalProps {
   open: boolean;
@@ -13,10 +14,11 @@ interface ModalProps {
  * A focus-managed dialogue: focus moves in on open and back on close, Escape
  * cancels, and Tab cycles within the panel.
  *
- * It renders into `document.body`: the main panel is its own stacking context,
+ * It renders into the page's overlays, not in place: the main panel is its own stacking context,
  * so a dialogue inside it cannot rise above the sticky navigation.
  */
 export function Modal({ open, title, children, actions, onClose }: ModalProps) {
+  const { overlays } = useSurroundings();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -24,7 +26,10 @@ export function Modal({ open, title, children, actions, onClose }: ModalProps) {
 
   useEffect(() => {
     if (!open) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    // In a shadow root `document.activeElement` is only ever its host.
+    const tree = panelRef.current?.getRootNode();
+    const scope = tree instanceof ShadowRoot ? tree : document;
+    const previousFocus = scope.activeElement instanceof HTMLElement ? scope.activeElement : undefined;
     panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button, [href]')?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -40,10 +45,10 @@ export function Modal({ open, title, children, actions, onClose }: ModalProps) {
       if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && scope.activeElement === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && scope.activeElement === last) {
         event.preventDefault();
         first.focus();
       }
@@ -69,7 +74,7 @@ export function Modal({ open, title, children, actions, onClose }: ModalProps) {
         <div className="modal-actions">{actions}</div>
       </div>
     </div>,
-    document.body,
+    overlays,
   );
 }
 

@@ -414,6 +414,7 @@ http:
 |---|---|---|
 | `address` | `127.0.0.1` | Plain HTTP bind address. Loopback unless set, since plain HTTP carries passwords and session tokens in clear; the node warns at start when it binds anything else |
 | `port` | required | Plain HTTP port |
+| `allowed_origins` | `[]` | Web origins whose pages may call the API and read the files, for a console served elsewhere such as [Tir Admin](console-plugin.md): `["https://console.example.com"]`. Exactly as a browser sends them: no path, no default port, no `*`. The node's own page needs no entry. |
 | `tls.enable` | `false` | Add an HTTPS listener serving the same API and console |
 | `tls.address` | `http.address` when that is set, otherwise `0.0.0.0` | HTTPS bind address |
 | `tls.port` | `8443` | HTTPS port |

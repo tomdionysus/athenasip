@@ -6,17 +6,25 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-23).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` is pushed with the shutdown fix, the presence scripts and react-router 7.18.8
-  (1732 passed, 0 failed, 5 skipped; `TODO/COMPLETED.md`, 2026-12-23). Hosted CI on it is still to be
-  read, `asan` above all: its use-after-free on `5842b0a` is what the shutdown fix is for. Deploying
-  the router fix to node-b waits on the maintainer.
-- `feature/dependencies` is merged into `develop` (`TODO/COMPLETED.md`, 2026-12-23), to be pushed once
-  hosted CI has ended on `03d4efe` (run 51406381327), so its `asan` is not cut short. Then the
-  coordinating session gets the final report. Left of it: Boost.MQTT5 and the two items under
-  Dependencies. The image checks are in `build/flows/images/` and on mars in `/root/athenasip-images`.
+- State: `develop` is pushed with the shutdown fix, the presence scripts, react-router 7.18.8 and the
+  dependency updates (`TODO/COMPLETED.md`, 2026-12-23). Hosted CI passed in full on `03d4efe` (run
+  51406381327), `asan` included; and again on `25d4721`, with the dependency updates (run
+  51433248181, eight jobs).
+- Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
+  second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
+- In progress: `feature/mqtt5` (worktree `build/mqtt5`), Boost.MQTT5 1.93.0 vendored, uncommitted.
+  The headers match the release tarball; read against `src/events/mqtt_event_system.cpp`, it asks
+  nothing of it. No result yet: the first `release` run was lost when mars restarted, the second
+  stopped at 49% of the build to yield its cores. A wait for 2 cores on any machine for 3 hours is queued
+  (`build/flows/wait-mqtt5.out`; a cold build at -j2 takes over 90 minutes). When it wakes: rsync,
+  touch the vendored headers there (rsync keeps old dates), run `release` once, commit, merge, record,
+  push; extend the claim before it ends.
+- Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
+  after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
+- Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
@@ -115,6 +123,15 @@ the lists because a session that has lost its context needs to see them first.
    tested from outside; PROXY protocol v2 (Next, Found setting up node-b); and the
    certificate's renewal, by hand with a TXT record or automated with Route 53 credentials. It
    expires 2027-01-30.
+   **The live domain is parked: the maintainer, 2026-12-24, "leave [it] for now".** Change nothing and do
+   not ask again until they raise it. What was found: it does not resolve (2026-12-23, 22:56Z); the registry delegates it to
+   two AWS name servers that refuse it, so the console, SIP by name and TURN by name fail for every
+   client. node-b itself is up. The hosted zone those servers belonged to no longer exists (the DNS
+   session read it, 2026-12-24). The maintainer says the zone is still in AWS and carries mail; if so it
+   is another hosted zone, not yet found, with name servers of its own. Either the registrar is
+   pointed at that zone's name servers, or the domain moves to the maintainer's own, which serve the
+   apex, node-c's address and the `_sips._tcp` SRV, once any mail records are added there. Both are
+   the maintainer's.
 4. **GitHub housekeeping**: the `CODECOV_TOKEN` secret (until it exists the upload cannot fail the
    run; then `fail_ci_if_error: true` in `ci.yml`).
 5. **Review finding 30**: subscriber ids are FNV-1a-64 (`Util::stable_id`); a new id is a
@@ -581,8 +598,12 @@ console, CI and the images are done (`TODO/COMPLETED.md`, 2026-12-23); the audit
         to the first five packets, and that strict source, with learning off, or the new `recrypt`
         flag closes it for SRTP. AthenaSIP sends none of these flags; strict source breaks
         clients behind NAT.
-- [ ] The vendored Boost.MQTT5 is 1.89.0, unchanged; 1.93.0 is the latest. Whether that still builds
-      on Debian's Boost 1.83 is to be tried, or it waits for the stack's Boost.
+- [ ] Boost.MQTT5 1.89.0 to 1.93.0 (`feature/mqtt5`, under Resume here).
+      - It ends a fault: a broker's reply too short to hold its packet id threw, and ended our MQTT
+        thread. The client now also refuses what is asked of it before `async_run`; the driver runs it
+        first, so only a publish from another thread in the instant `connect()` starts can fail so.
+- [ ] An IPv6 broker (`mqtt://[::1]:1883`): our URL parser takes it, Boost.MQTT5's broker list does not,
+      in 1.89.0 or 1.93.0. Found by reading, 2026-12-23; prove it with a test first.
 - Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.
 
 ### The quickstart's datastore becomes Mimir (2026-12-23)
@@ -600,6 +621,13 @@ Mimir's to close. From Mimir's documents at 0.2.x and `docs/redis-scripts.md`, n
   several keys, all or none, up to five of ours: its blocker for us now. Presence no longer waits on
   it (every key is declared since 2026-12-23, and Mimir's gate replays the new body). It will say
   when each lands and when a build is ready for our suite.
+- For our key design (the coordinating session, 2026-12-23, on the maintainer's ruling for 0.3.0): a
+  script over keys in different slots will cost about three majority round trips, over keys sharing a
+  hash tag one, once Dannan 0.17.0 lands. The presence script cannot share one tag as it stands: the
+  record and its presentity index could (`{<aor>}`, though a record is now keyed by its ID alone),
+  but the holder's index, by node, spans every presentity. Bringing it to one round trip would mean writing the
+  holder's index apart, no longer in the same step. To weigh once it can be measured; a design
+  question for the maintainer.
 - Settled by its answers: the limit of about 8 writes a second to one key goes in 0.3.0 (it
   measured 8,242 a second on one node there, 6,520 from three); records over 64 KiB, large sets
   included, trail on other nodes until 0.3.0 (`CLIENT STRICT ON` until then); on a private Compose
@@ -737,6 +765,42 @@ Unblocked since the console moved into this repository (2026-11-20):
       rule): Lugh is on Dannan 0.12 on its `develop` and `lugh_client` builds on it (0.7.0 was in
       its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
       starts: AthenaSIP pins releases, not commits (integration plan, part C).
+
+- [ ] The console as a Tir Admin plugin, second and third steps (the maintainer's order of 2026-12-11 to every project, as the
+      coordinating session relayed it; added to this plan 2026-12-23). The contract is
+      `../tir-admin/docs/plugins.md`, `admin-api.md` and `components.md`, with `tir-admin-ui`
+      0.1.7. One route table, two entries: the standalone page, which stays, and the plugin.
+      - Suited already: React 19, React Router 7 and Vite; a bearer token and no cookie; `/api/v1`;
+        an OpenAPI document; roles on every route.
+      - To do in the API, tests first: the manifest, `/ready` and `/health` outside `/api/v1`;
+        `whoami`, `cluster` and `node`; `ETag` with `If-Match` on changes; paged, sorted and
+        filtered lists; the error shape and codes; CORS; scopes `athenasip:read`,
+        `athenasip:<area>.write` and `athenasip:admin`, where part C plans `athenasip:<role>`; the
+        listener's TLS as the contract has it.
+      - To do in the console: the plugin entry, styles that hold in a shadow root, the shared
+        components, and the calls following the API.
+      - First step, done 2026-12-24 (`docs/console-plugin.md`): the plugin entry beside `main.tsx`
+        in a library build, with the router under `host.basePath`, styles that hold in a shadow root
+        and overlays kept inside it; and in the server the manifest, the module's serving and
+        CORS from configured origins, none by default. Nothing in `/api/v1` changes shape.
+        No sign-in form of its own: the token comes from `host.accessToken()`, tested against a
+        stand-in that accepts it. Until our API takes Lugh's tokens the console lists AthenaSIP as a
+        link to its own page (Tir Admin's decision of 2026-12-13, told to us 2026-12-24). The live
+        console's origin will be `https://admin.tomcully.com`.
+      - Second: the common API parts from Dannan's HTTP kit, which is planned for its 0.16.0 (0.15.0 is
+        the latest tag), at our next minor. Third: the console's sign-on, with part C: Lugh's verifier, which Lugh
+        is writing for its release on Dannan 0.16.0, and the six roles mapped to scopes, `admin`
+        including the rest. The plugin goes live with this step, not before.
+      - The softphone and the subscriber's own pages: Tir Admin's rule is that a plugin can do all
+        its standalone page does, so no limit of its console is a reason to leave them out
+        (2026-12-23). A plugin may hold the subscriber's Digest credential itself, and the
+        microphone should work there (Tir Admin has not tried it). A SIP WebSocket on another host
+        or port is listed in the registry's `reaches` as `https://host:port`; the console's content
+        policy is being widened for that. The console is served over HTTPS, so `wss://` only.
+      - For the maintainer when it starts: the contract changes `/api/v1` for whatever calls it now,
+        so change it in one minor release or serve both for one; which area each role maps to in
+        `athenasip:<area>.write`; and whether the softphone and the subscriber's pages belong in an
+        administration console at all, a question of purpose only.
 
 ### Smaller, unblocked
 

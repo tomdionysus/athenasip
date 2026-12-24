@@ -23,6 +23,7 @@
 #include "api/admin_api.h"
 #include "api/auth_api.h"
 #include "api/calls_api.h"
+#include "api/cors_middleware.h"
 #include "api/events_api.h"
 #include "api/presence_api.h"
 #include "api/provisioning_api.h"
@@ -547,6 +548,9 @@ int main(int argc, char* argv[]) {
       logger->error("Could not start the HTTPS listener on " + config->http_tls_address + ":" + std::to_string(config->http_tls_port));
       return 1;
     }
+
+    // First, so that every answer after it carries the headers.
+    if (!config->http_allowed_origins.empty()) adminAPI->middlewares.push_back(api::CorsMiddleware::add(config->http_allowed_origins));
 
     if (config->http_api_enable) {
       // The API talks to the datastore on its own executor, never the Core strand, so an

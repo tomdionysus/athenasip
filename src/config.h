@@ -222,6 +222,9 @@ class Config {
   // http: the admin API and the file server.
   std::string http_address;
   uint16_t http_port = 0;
+
+  // http.allowed_origins: the web origins whose pages may call the API and read the files (CORS). Empty is none.
+  std::vector<std::string> http_allowed_origins;
   bool http_api_enable = false;
 
   // behaviour: the server's defaults for what differs between SIP servers. A realm

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AdminApi } from '../api/AdminApi';
 import { ApiError, errorMessage } from '../api/errors';
 import type { SubscriberLine } from '../api/types';
+import { guessedSocket, useSurroundings } from '../app/surroundings';
 import { usableIceServers } from '../softphone/iceServers';
 import { sendingSilence } from './devices';
 import { Softphone, type CallMedia, type MediaStats, type SipStack, type SoftphoneState } from '../softphone/Softphone';
@@ -29,11 +30,6 @@ export interface PhoneHandle {
   answer: (media?: CallMedia) => void;
 }
 
-/** The fallback SIP WebSocket: this host, port 8088. */
-function guessedSocket(): string {
-  return `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname}:8088`;
-}
-
 /**
  * The console's phone: one `Softphone` for as long as the shell holds it.
  *
@@ -44,6 +40,7 @@ function guessedSocket(): string {
  * the node does not answer, the call proceeds with none.
  */
 export function usePhone(stack: SipStack, api: AdminApi): PhoneHandle {
+  const { nodeUrl } = useSurroundings();
   const phone = useMemo(() => new Softphone(stack), [stack]);
   const [state, setState] = useState<SoftphoneState>(phone.state);
   const [streams, setStreams] = useState<{ remote?: MediaStream; local?: MediaStream }>({});
@@ -119,11 +116,11 @@ export function usePhone(stack: SipStack, api: AdminApi): PhoneHandle {
           setLineNotice(`This node serves no realm ${line.current?.realm}.`);
         } else {
           setLineNotice(`Could not ask the node where to connect, so this is a guess: ${errorMessage(cause)}`);
-          phone.register({ socket: guessedSocket(), uri, password });
+          phone.register({ socket: guessedSocket(nodeUrl), uri, password });
         }
       },
     ).finally(() => setAsking(false));
-  }, [api, phone]);
+  }, [api, nodeUrl, phone]);
 
   const unregister = useCallback(() => {
     line.current = undefined;

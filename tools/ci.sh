@@ -173,7 +173,7 @@ case "${1:-}" in
     ;;
   dannan) dannan "${2:-release}" -DCMAKE_BUILD_TYPE=Release ;;
   e2e) e2e ;;
-  console) (cd console && npm ci --no-audit --no-fund && npm run typecheck && npm test && npx vite build) ;;
+  console) (cd console && npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build) ;;
   *)
     echo "usage: tools/ci.sh deps|check|release|clang|asan|tsan|coverage|fuzz|dannan [name]|console|e2e" >&2
     exit 2

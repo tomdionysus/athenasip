@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminApi } from '../api/AdminApi';
 import { errorMessage } from '../api/errors';
+import { guessedSocket, useSurroundings } from '../app/surroundings';
 import { VolumeMeter } from '../components/VolumeMeter';
 import { usableIceServers } from '../softphone/iceServers';
 import { CallReadout } from '../softphone/CallReadout';
@@ -24,15 +25,15 @@ const DEFAULT_WS_PORT = 8088;
 
 /**
  * Connection defaults: the query string first, which is how a harness opens
- * the page, then the environment, then the page's host. Nothing is persisted,
+ * the page, then the environment, then the node's host. Nothing is persisted,
  * so no credential is left in the browser.
  */
-export function defaultConnection(options: PageOptions): Connection {
+export function defaultConnection(options: PageOptions, nodeUrl?: string): Connection {
   const socket = options.socket
     ?? import.meta.env.VITE_SIP_WS_URL
     ?? (typeof window === 'undefined'
       ? `ws://localhost:${DEFAULT_WS_PORT}`
-      : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname}:${DEFAULT_WS_PORT}`);
+      : guessedSocket(nodeUrl ?? window.location.href));
   return {
     socket,
     uri: options.uri ?? import.meta.env.VITE_SIP_URI ?? '',
@@ -57,7 +58,8 @@ export function SoftphoneScreen({ options = NO_OPTIONS, stack = jssipStack, api 
   /** The console's node, which says where to signal and what to use for ICE. Absent on the harness page. */
   api?: AdminApi;
 }) {
-  const [connection, setConnection] = useState<Connection>(() => defaultConnection(options));
+  const { nodeUrl } = useSurroundings();
+  const [connection, setConnection] = useState<Connection>(() => defaultConnection(options, nodeUrl));
   const [configNotice, setConfigNotice] = useState<string>();
   const [iceServers, setIceServers] = useState<RTCIceServer[]>();
   const [relayOnly, setRelayOnly] = useState(false);
@@ -80,7 +82,7 @@ export function SoftphoneScreen({ options = NO_OPTIONS, stack = jssipStack, api 
   const register = () => {
     const { socket, uri, password } = connection;
     const line = lineOf(uri, password);
-    const guessed = !options.socket && !import.meta.env.VITE_SIP_WS_URL && socket === defaultConnection(options).socket;
+    const guessed = !options.socket && !import.meta.env.VITE_SIP_WS_URL && socket === defaultConnection(options, nodeUrl).socket;
     if (!api || !guessed || !line) {
       phone.register({ socket, uri, password });
       return;

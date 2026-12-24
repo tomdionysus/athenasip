@@ -929,3 +929,28 @@ TEST(ConfigTest, TransactionTimersThatCannotWorkAreRefused) {
   fine.load(ok);
   EXPECT_TRUE(ok);
 }
+
+// http.allowed_origins: no page from elsewhere may call the API unless it is listed.
+TEST(ConfigTest, NoOriginMayCallTheApiUnlessItIsListed) {
+  bool ok = false;
+  ConfigFile bare("sip:\n  node_id: test-node\nhttp:\n  port: 8080\n");
+  EXPECT_TRUE(bare.load(ok)->http_allowed_origins.empty());
+  EXPECT_TRUE(ok);
+
+  ConfigFile listed("sip:\n  node_id: test-node\nhttp:\n  port: 8080\n  allowed_origins: [\"https://admin.example.com\", \"http://[::1]:5173\"]\n");
+  EXPECT_EQ(listed.load(ok)->http_allowed_origins, (std::vector<std::string>{"https://admin.example.com", "http://[::1]:5173"}));
+  EXPECT_TRUE(ok);
+}
+
+// A browser sends scheme, host and any port but the default, in lower case (RFC 6454 6.2), so an entry in another
+// form would match nothing in silence; and "*" would let any site in.
+TEST(ConfigTest, AnAllowedOriginNoBrowserWouldSendIsRefused) {
+  for (const std::string origin : {"*", "null", "", "admin.example.com", "https://", "https://admin.example.com/", "https://Admin.example.com",
+                                   "https://admin.example.com:443", "http://admin.example.com:80", "https://admin.example.com:", "https://*.example.com",
+                                   "https://user@admin.example.com", "ftp://admin.example.com", "https://admin.example.com:port"}) {
+    ConfigFile file("sip:\n  node_id: test-node\nhttp:\n  port: 8080\n  allowed_origins: [\"" + origin + "\"]\n");
+    bool ok = true;
+    file.load(ok);
+    EXPECT_FALSE(ok) << origin;
+  }
+}

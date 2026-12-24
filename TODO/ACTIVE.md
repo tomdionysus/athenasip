@@ -48,7 +48,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - On jupiter, kept for the next builds: `/root/athenasip-repin` and the image `athenasip-repin:deps` (trixie with Boost
   1.92.0, Redis and a broker), run by `build/flows/repin-suite.sh`, which gives the broker a TLS listener too. Remove both
   when `dannan::config` has landed.
-- Next, in order: (1) `dannan::config`, for the next minor, not started (no branch, no code); (2) the rest of Next. The
+- Next, in order: (1) `dannan::config`, for the next minor, designed, on `feature/dannan-config`; (2) the rest of Next. The
   harness items left need no work now (The harnesses, below).
 - `dannan::config`, as read on 2026-12-24 (`../dannan/docs/config.md`; read the header at tag 0.15.0, not the working tree):
   - It gives the layers defaults, file, `secrets.yaml` beside it, environment (`ATHENASIP_<KEY>`), flags (`--<key>`),
@@ -59,11 +59,20 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   - The setting list comes from `build()` in `src/config_schema.cpp:33`, so a setting is still named once. The
     plugin sections (`datastore`, `events`, `media`, `policy`, `push`) and `http.api.ice_servers` are read whole as node
     settings, which have no flag or variable.
-  - To settle while drawing it: the URL keys inside plugin sections (`datastore.url` and the like) want an override, and a
-    node setting has none; secrets (`turn_shared_secret`, a password in `datastore.url`) stay off the command line; the old
-    `cluster.*` keys clash with Dannan's own `cluster.key`; the flags must not collide with `main.cpp`'s own
-    (`--check`, `--ca-init`, `--print-schema`).
-  - A question for the maintainer only if the reading leaves one.
+  - The shape (branch `feature/dannan-config`): `src/config_layers.*` makes a `dannan::config::Reader` from
+    `all_config_settings()`, and lays what the environment and the flags gave over `Settings::document()`. `Config` then
+    reads that one document with the checks it has, so `Config::load_from_yaml` splits into finding and reading. `main.cpp`
+    owns the `ProcessEnvironment` and still looks for the file (`--config`, `$ATHENASIP_CONFIG`, `/etc`, home).
+  - `datastore.url` and the like are declared as plain values, not under a node setting, so they can be overridden. The
+    reader's own unknown-key warnings are dropped for ours, which know the plugin sections and suggest a spelling.
+  - `http.api.ice_servers` (maps) and `plugins.path` (a list or one value) are node settings: file only. The old
+    `cluster.*` keys get no flag and no variable. Secrets get a variable and no flag.
+  - `cli::parse` must know the setting flags, so the built-in drivers register before the command line is parsed.
+  - Found: the reader takes `true`, `yes`, `on` and `1` in lower case only, where yaml-cpp also takes `True` and `y`, so a
+    file with `enable: True` would be refused at start. YAML 1.2's core schema allows `True` and `TRUE`: ask Dannan, and
+    otherwise a line in the migration note.
+  - Found: `--print-config` prints `turn_shared_secret` and the URLs' passwords in clear. Unchanged by this; a question for
+    the maintainer once `secrets.yaml` is read.
 - Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
   datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside

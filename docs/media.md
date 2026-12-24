@@ -170,7 +170,7 @@ whatever the far leg takes, as it may not send them otherwise (RFC 3264 section 
 the node and played into the media by rtpengine, as events or tones, whichever the far
 leg takes; and the events or tones rtpengine hears on a leg become INFO towards a leg set
 to `info`, when `media.rtpengine.dtmf_events` names an address rtpengine can send them to
-([configuration](configuration.md#media)). The builtin relay converts nothing; a call
+([configuration](configuration.md#media)), with silence in that leg's audio in their place. The builtin relay converts nothing; a call
 whose legs differ behind it is logged once, as a warning naming both methods.
 
 ## Is media flowing?

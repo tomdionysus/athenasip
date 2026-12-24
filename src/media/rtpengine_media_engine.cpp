@@ -93,9 +93,11 @@ void apply_dtmf(Bencode& command, const Flags& flags, bool answering, const std:
   if (*from == Dtmf::Info || to == Dtmf::Info) names.push_back(Bencode(std::string("inject DTMF")));
 
   // A leg that speaks INFO is told of key presses by INFO, not by the events or tones the other leg sent: they are
-  // reported to this node, tones only when they are listened for.
+  // reported to this node, tones only when they are listened for. Blocking on its own withholds only event packets, and
+  // rtpengine would play the events as tones; silence replaces either.
   if (to == Dtmf::Info) {
     names.push_back(Bencode(std::string("block DTMF")));
+    command.set("DTMF-security", Bencode(std::string("silence")));
     if (*from == Dtmf::Inband) names.push_back(Bencode(std::string("detect DTMF")));
     if (!events_destination.empty()) command.set("DTMF-log-dest", Bencode(events_destination));
   }

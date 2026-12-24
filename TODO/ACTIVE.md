@@ -16,13 +16,13 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`
   (`TODO/COMPLETED.md`, 2026-12-24), and with them the dependency order.
-- With Tir Admin: the stand-in node is on `develop` (`npm run build && npm run stand-in`,
-  `docs/console-plugin.md`); its session mounts our module against it in Chromium, Firefox and WebKit and
-  reports back. We have not mounted it in a browser ourselves.
-  First trial (2026-12-24, module at `89761ba`, headless, stand-in node and sign-on): 8 of 8 steps in
-  Chromium and Firefox, 7 of 8 in WebKit, where no navigation link appeared for 8 s on one load; cause
-  unknown, machine shared. Change nothing until its session has rerun that step with timings, and the
-  390 px step in WebKit and Firefox. Not checked: that a change goes through after the step-up.
+- Tir Admin's session mounted our module (`89761ba`) headless against the stand-in node and sign-on
+  (2026-12-24, reported by it; we have not mounted it ourselves): all 8 steps pass in Chromium, Firefox and
+  WebKit, and at 390 px all 13 sections fit in Firefox and WebKit. Nothing to change. WebKit's one slow load
+  (over 8 s) did not recur in 18 timed loads of 0.6 to 1.4 s; shared cores are the likely cause, not proved.
+  Not covered: a change going through after the passkey step-up, calls, sound and the softphone, a real node
+  with Lugh's tokens. AthenaSIP stays a link in the live console until our API takes those tokens: tell that
+  session when it does, and it mounts the module again.
 - Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more.

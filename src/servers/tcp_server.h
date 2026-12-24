@@ -31,6 +31,7 @@ class TCPServer : public Server {
 
   boost::asio::io_context _io_context;
   boost::asio::ip::tcp::acceptor _acceptor;
+  boost::asio::steady_timer _accept_pause{_io_context};
   uint16_t _port;
   std::shared_ptr<std::thread> _thread;
 };

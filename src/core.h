@@ -285,7 +285,8 @@ class Core : public std::enable_shared_from_this<Core> {
 
   // Admin API
   void admin_register(std::shared_ptr<api::AdminAPI> adminAPI);
-  void admin_start();
+  // False when an API is registered and its listener could not be opened.
+  bool admin_start();
   void admin_stop();
 
   // Media engine

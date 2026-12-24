@@ -45,6 +45,7 @@ class WebsocketServer : public Server {
 
   boost::asio::io_context _io_context;
   boost::asio::ip::tcp::acceptor _acceptor;
+  boost::asio::steady_timer _accept_pause{_io_context};
   std::shared_ptr<std::thread> _thread;
 
   bool _tls = false;

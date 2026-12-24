@@ -1846,9 +1846,7 @@ void Core::_end_held_call(const std::string& call_id, const std::string& reason)
 
 void Core::admin_register(std::shared_ptr<api::AdminAPI> adminAPI) { _adminAPI = adminAPI; }
 
-void Core::admin_start() {
-  if (_adminAPI) _adminAPI->start();
-}
+bool Core::admin_start() { return !_adminAPI || _adminAPI->start(); }
 
 void Core::admin_stop() {
   if (_adminAPI) _adminAPI->stop();

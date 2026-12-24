@@ -21,6 +21,7 @@
 #include <thread>
 
 #include "../loggers/logger_scoped.h"
+#include "../servers/accept_pause.h"
 #include "../servers/tls_context.h"
 
 using tcp = boost::asio::ip::tcp;
@@ -233,7 +234,7 @@ AdminAPI::AdminAPI(std::shared_ptr<athenasip::loggers::Logger> logger, const std
       _io_context(),
       _acceptor(_io_context),
       _tls_acceptor(_io_context) {
-  _listen(_acceptor, _bind_address, _port, *_logger);
+  _listening = _listen(_acceptor, _bind_address, _port, *_logger);
 }
 
 bool AdminAPI::_listen(tcp::acceptor& acceptor, const std::string& bind_address, unsigned short port, athenasip::loggers::Logger& logger) {
@@ -294,13 +295,16 @@ std::uint16_t AdminAPI::tls_port() const {
   return ec ? 0 : endpoint.port();
 }
 
-void AdminAPI::start() {
+bool AdminAPI::start() {
+  if (!_listening) return false;
+
   _logger->debug("Starting AdminAPI server...");
   _do_accept();
   if (_tls_context) _do_accept_tls();
   _thread = std::make_shared<std::thread>([this]() { _io_context.run(); });
   _logger->info("Listening on " + _bind_address + ":" + std::to_string(_port));
   if (_tls_context) _logger->info("Listening for HTTPS on " + _tls_bind_address + ":" + std::to_string(tls_port()));
+  return true;
 }
 
 void AdminAPI::stop() {
@@ -315,11 +319,12 @@ void AdminAPI::stop() {
 
 void AdminAPI::_do_accept() {
   _acceptor.async_accept([this](boost::system::error_code ec, tcp::socket socket) {
-    if (!ec) {
-      std::make_shared<HttpSession<tcp::socket>>(std::move(socket), *this)->start();
-    } else {
+    if (ec) {
       _logger->error("Accept error: " + ec.message());
+      servers::accept_after_pause(_accept_pause, [this]() { _do_accept(); });
+      return;
     }
+    std::make_shared<HttpSession<tcp::socket>>(std::move(socket), *this)->start();
     _do_accept();
   });
 }
@@ -328,11 +333,12 @@ void AdminAPI::_do_accept() {
 // one holds up nobody else.
 void AdminAPI::_do_accept_tls() {
   _tls_acceptor.async_accept([this](boost::system::error_code ec, tcp::socket socket) {
-    if (!ec) {
-      std::make_shared<HttpSession<net::ssl::stream<tcp::socket>>>(net::ssl::stream<tcp::socket>(std::move(socket), *_tls_context), *this)->start();
-    } else {
+    if (ec) {
       _logger->error("Accept error: " + ec.message());
+      servers::accept_after_pause(_tls_accept_pause, [this]() { _do_accept_tls(); });
+      return;
     }
+    std::make_shared<HttpSession<net::ssl::stream<tcp::socket>>>(net::ssl::stream<tcp::socket>(std::move(socket), *_tls_context), *this)->start();
     _do_accept_tls();
   });
 }

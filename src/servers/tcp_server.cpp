@@ -9,6 +9,7 @@
 #include <boost/asio/ip/address.hpp>  // For ip::make_address
 
 #include "../channel.h"
+#include "accept_pause.h"
 
 using namespace boost::asio;
 using namespace boost::asio::ssl;
@@ -53,28 +54,25 @@ void TCPServer::start_accept() {
 }
 
 void TCPServer::_handle_accept(const boost::system::error_code& error, std::shared_ptr<ip::tcp::socket> socket) {
-  boost::system::error_code ec;
+  if (error) {
+    _logger->error("Incoming TCP Connection Accept Error: " + error.message());
+    accept_after_pause(_accept_pause, [this]() { start_accept(); });
+    return;
+  }
 
-  if (!error) {
-    std::shared_ptr<Connection> new_connection = std::make_shared<TCPConnection>(socket);
+  std::shared_ptr<Connection> new_connection = std::make_shared<TCPConnection>(socket);
+  _logger->debug("Starting TCP Connection: " + new_connection->remote_endpoint_name());
 
-    _logger->debug("Starting TCP Connection: " + new_connection->remote_endpoint_name());
-
-    if (!new_connection->start()) {
-      _logger->info("Incoming TCP Connection Error: " + new_connection->remote_endpoint_name());
-
-      new_connection->shutdown();
-      new_connection->close();
-      return;
-    }
-
+  if (new_connection->start()) {
     auto new_channel = std::make_shared<Channel>(_logger->base_logger(), _core, new_connection);
     _logger->info("Incoming TCP Connection Accepted: " + new_connection->remote_endpoint_name());
 
     new_channel->start();
-
   } else {
-    _logger->error("Incoming TCP Connection Accept Error: " + ec.message());
+    _logger->info("Incoming TCP Connection Error: " + new_connection->remote_endpoint_name());
+
+    new_connection->shutdown();
+    new_connection->close();
   }
 
   boost::asio::post(_io_context, [this]() { start_accept(); });

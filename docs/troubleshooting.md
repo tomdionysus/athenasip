@@ -110,6 +110,13 @@ leg as `participants[].dtmf`; [Behaviour](behaviour.md#dtmf) has the rules.
 - **It registers but there is no audio.** Browsers send WebRTC media, which the builtin
   relay cannot handle. Use rtpengine ([Media](media.md)).
 
+## A listener cannot open or accept
+
+| Log | Cause and fix |
+|---|---|
+| `Failed to bind acceptor: Address already in use`, then `Could not start the HTTP listener on <address>:<port>` | Something else holds the admin port, often another node that has not finished stopping. The node does not start. Stop the other, or change `http.port`. |
+| `Accept error: Too many open files`, or the same reason after `Accept Error:` from a SIP listener, about ten times a second | The process is out of file descriptors. Connections wait until some are free. Raise `LimitNOFILE` in the service's unit. |
+
 ## Push does not wake a phone
 
 | Log | Cause and fix |

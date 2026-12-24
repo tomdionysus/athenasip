@@ -41,8 +41,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   `release` on a build machine (the wait is queued), the new tests seen red where practical, then the merge into
   `develop` and the record. The release notes owe a migration note: every cluster makes a new CA and certificates before
   the upgrade (`docs/certificates.md`, Moving a cluster from P-256); node-b and node-c get theirs with their deploys.
-  To settle first: whether anything on the global io_context can use the peer clock in `src/main.cpp` after `main`
-  returns. The cluster CA becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.
+  `main.cpp` stops and joins the global io_context's thread before the peer clock goes (`detail::IoThreadStop`), since
+  the Core's end closes its peer flows on that thread. The cluster CA becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.
 - Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`, after that repin,
   at AthenaSIP's next minor; its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and

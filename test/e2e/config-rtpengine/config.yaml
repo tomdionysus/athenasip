@@ -62,6 +62,8 @@ media:
   rtpengine:
     engines: ["172.31.0.31:22222"]
     ping_interval: 2
+    # Where the engines send the key presses they hear, for a leg that takes SIP INFO.
+    dtmf_events: "172.31.0.10:22225"
     # The engine is on the same bridge, so this only bounds silence.
     timeout_ms: 500
     attempts: 3

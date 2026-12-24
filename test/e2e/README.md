@@ -13,7 +13,7 @@ tools/ci.sh e2e        # run.sh and cluster.sh, each also --lua, and trunk.sh
 The step keeps each pass's logs in `build-ci-e2e/<pass>/`. By hand, a harness wants a node
 binary (`build-ci-release/athenasip`, then `build/athenasip`, or `ATHENASIP_BIN`, with
 `ATHENASIP_LIBRARY` for a `libdannan` not installed), `curl`, and for `cluster.sh`
-`redis-server`, `mosquitto` and `python3`.
+`redis-server` and `mosquitto`. `run.sh` and `cluster.sh` want `python3` too.
 
 ```
 test/e2e/run.sh                 # every scenario, one node, built-in relay
@@ -61,8 +61,8 @@ route back to.
 | rtpengine | `E2E_NET`30, 31 | with `--rtpengine` only, a pool of two |
 
 The node starts with `--add-user`, which creates the administrator `e2e-admin`. `run.sh`
-signs in as it and provisions the realm `example.com` and subscribers `alice`, `bob` and
-`carol` over the admin API.
+signs in as it and provisions the realm `example.com` and subscribers `alice`, `bob`,
+`carol` and `dave` over the admin API.
 
 | Scenario | What it proves | Reference |
 |---|---|---|
@@ -75,6 +75,10 @@ signs in as it and provisions the realm `example.com` and subscribers `alice`, `
 | `busy` | A 486 from the callee reaches the caller unchanged | RFC 3261 21.4.24 |
 | `media` | Both descriptions point at the node's relay and RTP flows through it | RFC 8866 5.7 |
 | `media-relayed` | The engine's counters show the `media` call was relayed, not declined | |
+| `dtmf-events` | A telephone-event pressed by the caller arrives at the callee as one, through either engine | RFC 4733 2.5 |
+| `dtmf-info-to-events` | With `--rtpengine`: Dave, set to `dtmf: info`, presses a key as SIP INFO; the node answers it and the callee hears a telephone-event | RFC 6086 4; RFC 4733 |
+| `dtmf-events-to-info` | With `--rtpengine`: the caller's telephone-event reaches Dave as an INFO, and not in his audio as well | |
+| `dtmf-*-heard` | What `dtmf.py` heard at the callee's media port: audio, and exactly the digits expected | |
 | `delayed-offer` | An INVITE with no body: the offer comes in the 200 and the answer in the ACK, and the node anchors both | RFC 3261 13.2.1; RFC 3264 5 |
 | `hold-resume` | Two re-INVITEs in the dialog: hold offers `sendonly` and is answered `recvonly`, resume offers `sendrecv`, and the direction survives the relay | RFC 3264 8.4; RFC 6337 5.3; RFC 3261 12.2.1.1 |
 | `presence` | A PUBLISH is given an entity tag and refreshed by it with no body; a SUBSCRIBE to the publisher's own presence is sent what it published; Expires: 0 ends the subscription with a final NOTIFY and then removes the publication | RFC 3903 4, 6; RFC 3856; RFC 6665 4.1.2.3, 4.2.1.2 |

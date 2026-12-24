@@ -5,7 +5,7 @@
 # Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 # Licensed under the GNU GPLv3 – see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
-# The end-to-end harness. Brings up one node, provisions a realm and three subscribers
+# The end-to-end harness. Brings up one node, provisions a realm and four subscribers
 # over the admin API, and runs each sipp scenario against it. The node runs as a process
 # on a loopback address of its own; sipp and rtpengine run as processes where they are
 # installed and from their images otherwise (host.sh), so a build machine runs it with
@@ -177,6 +177,8 @@ api -X POST "${API}/realms" -d '{"name":"example.com"}' >/dev/null
 api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"alice","password":"alice-secret"}' >/dev/null
 api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"bob","password":"bob-secret"}' >/dev/null
 api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"carol","password":"carol-secret"}' >/dev/null
+# Dave's phone sends its key presses as SIP INFO, which only a setting can say (docs/behaviour.md, dtmf).
+api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"dave","password":"dave-secret","behaviour":{"dtmf":"info"}}' >/dev/null
 
 # One end only: a scenario that registers and asserts on what came back.
 #
@@ -214,6 +216,9 @@ run_one() {
     echo "    failed - see ${RESULTS}/${name}.log"
   fi
 }
+
+# More arguments for the callee's sipp in run_pair.
+UAS_KEYS=""
 
 # Two ends: the callee registers and waits, the caller calls it.
 run_pair() {
@@ -281,7 +286,7 @@ run_pair() {
     -au "${uas_user}" -ap "${uas_user}-secret" \
     -p "${uas_port}" -cid_str "${name}-uas-%u-%p@%s" \
     -m 1 -r 1 -timeout "${timeout}" -timeout_error \
-    -trace_err -error_file "/results/${name}-uas.err" \
+    ${UAS_KEYS} -trace_err -error_file "/results/${name}-uas.err" \
     -nostdin "${NODE}:5060"
 
   # The UAS run has to have the port open before the caller dials.
@@ -379,6 +384,39 @@ assert_media_relayed() {
   passed=$((passed + 1))
 }
 
+# A pair whose callee's media goes to dtmf.py, which must hear audio and exactly these digits:
+# run_dtmf <digits> <run_pair arguments>. sipp cannot assert on what is in the RTP.
+EAR_PORT=7078
+
+run_dtmf() {
+  digits="$1"
+  shift
+  dtmf_name="$1"
+
+  case "${dtmf_name}" in
+    *${FILTER}*) ;;
+    *) return 0 ;;
+  esac
+
+  service_start "${dtmf_name}-ear" python3 test/e2e/dtmf.py listen "${UAS}" "${EAR_PORT}" "${digits}"
+  UAS_KEYS="-key ear_port ${EAR_PORT}"
+  run_pair "$@"
+  UAS_KEYS=""
+
+  echo "  ${dtmf_name}-heard"
+  kill "$(cat "${E2E_WORK}/${dtmf_name}-ear/pid")" 2>/dev/null || true
+  if service_wait "${dtmf_name}-ear"; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    failures="${failures} ${dtmf_name}-heard"
+    echo "    failed - $(cat "${RESULTS}/${dtmf_name}-ear.log")"
+  fi
+}
+
+python3 test/e2e/dtmf.py capture "${E2E_WORK}/dtmf-5.pcap" 5
+python3 test/e2e/dtmf.py capture "${E2E_WORK}/dtmf-silence.pcap"
+
 echo "Running scenarios..."
 
 run_one register                register.xml              alice.csv alice alice-secret       20s
@@ -392,6 +430,13 @@ run_pair busy           uas_busy.xml    bob.csv   bob   invite_busy.xml      ali
 relayed_before=$(relayed_total)
 run_pair media          uas_media.xml   bob.csv   bob   invite_media.xml     alice.csv          alice 40s
 assert_media_relayed
+
+# Key presses. Only rtpengine converts between methods; either engine passes events through.
+run_dtmf 5 dtmf-events uas_dtmf_event.xml bob.csv bob invite_dtmf_event.xml alice.csv alice 30s
+if [ "${ENGINE}" = "rtpengine" ]; then
+  run_dtmf 5  dtmf-info-to-events uas_dtmf_event.xml bob.csv  bob  invite_dtmf_info.xml  dave.csv          dave  30s
+  run_dtmf "" dtmf-events-to-info uas_dtmf_info.xml  dave.csv dave invite_dtmf_event.xml alice-to-dave.csv alice 30s
+fi
 
 # The node ends a call over the admin API: both ends must be sent a BYE. Asked until the
 # call is answered; a ringing call is a 409.

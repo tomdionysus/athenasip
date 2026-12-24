@@ -26,32 +26,24 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
-  `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
-  `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
-  on jupiter on 2026-12-23. A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
+  `tools/ci.sh release`, in the trixie container, runs `run.sh` (18), `--lua` (18),
+  `--rtpengine` (26), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
+  on jupiter (`trunk.sh` on 2026-12-23, the rest on 2026-12-24). A pass fails on "Failed regexp" in any `.err` file. Hosted CI does not
   run `e2e` yet (the maintainer, 2026-12-02). It was launched by a script
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
 - Done: the DTMF scenarios and the conversions they found wrong, merged into `develop` (`TODO/COMPLETED.md`,
   2026-12-24).
-- In progress: `cluster.sh` counts the callee, in its pairs and in the call after the failover, on
-  `feature/cluster-callee-verdict` (worktree `build/dtmf`), not merged. On jupiter 2026-12-24: the control, a
-  callee that fails after the caller is done, fails the pair as it must; `--lua` 22 of 22; the plain pass never
-  started, because the control's nodes had not finished exiting and held the admin port. `e2e_end` waits for
-  them now (`284d885`). Left: the control and the plain pass again, one straight after the other
-  (`build/flows/cluster-e2e.sh`, in the built tree `/root/athenasip-silence` on jupiter, which is to be removed
-  after); then record, merge, push.
-- Next, on a branch of its own, tests first: two faults of the server that run showed (2026-12-24).
-  (a) `AdminAPI` logs a failed bind, then says "Listening", and `_do_accept` retries at once for ever: 2.5
-  million lines and 175 MB in a minute, on a node with no admin API. To do: `start()` returns false when there
-  is no listener, and the node stops with an error, as it does for `http.tls` and for a SIP listener.
-  (b) Every accept loop (`admin_api.cpp`, both; `tcp_server.cpp`; `tls_server.cpp`; `websocket_server.cpp`)
-  retries at once after any error, so a node out of file descriptors spins and floods its log in the same way
-  (read in the code, not yet reproduced). To do: wait 100 ms after an error. A test can lower `RLIMIT_NOFILE`,
-  connect, count the errors, then free the descriptors and expect the connection served. Also there:
-  `tcp_server.cpp` logs `ec` where it means `error`, and returns without accepting again if a connection fails
-  to start, which cannot happen today (`TCPConnection::start()` is always true).
+- Done: `cluster.sh` counts the callee (`TODO/COMPLETED.md`, 2026-12-24).
+- In progress, on `feature/listener-errors` (worktree `build/listeners`; tests `f81c4cb`, then the fix), not
+  merged: two faults of the server the cluster run showed. (a) A node whose admin port was taken said "Listening"
+  and retried for ever, 175 MB of log in a minute; now it logs why and exits 1, as for `http.tls`. (b) Every
+  accept loop (admin, TCP, TLS, WebSocket) retried at once after an error; now it waits 100 ms
+  (`src/servers/accept_pause.h`). `PeerServer` uses Dannan's listener, not looked at. Running on jupiter:
+  `build/flows/listener-build.sh`, the tests without the fix, then with it, the suite, and two nodes on one admin
+  port; output `build/flows/listener-build.out`. Then record, merge, push, release jupiter, and remove
+  `/root/athenasip-silence` there, `build/flows/listener-red` here and both worktrees' branches.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and

@@ -37,8 +37,12 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The node audit is with the coordinating session (Any number of nodes, below), which sequences its fixes with
   the maintainer: no code for them until then. What landed on 2026-12-24 is in `TODO/COMPLETED.md`.
 - In progress: the repin to Dannan `0.15.0` with Boost 1.92.0, on `feature/dannan-0.15` (worktree
-  `build/dtmf`): tests and code being written, nothing built yet. Notes and sites to change are in The stack, now; the cluster CA
-  becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.
+  `build/dtmf`): the tests, `src/`, the build files and the docs are written, and nothing is compiled yet. Next: `tools/ci.sh deps` and
+  `release` on a build machine (the wait is queued), the new tests seen red where practical, then the merge into
+  `develop` and the record. The release notes owe a migration note: every cluster makes a new CA and certificates before
+  the upgrade (`docs/certificates.md`, Moving a cluster from P-256); node-b and node-c get theirs with their deploys.
+  To settle first: whether anything on the global io_context can use the peer clock in `src/main.cpp` after `main`
+  returns. The cluster CA becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.
 - Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`, after that repin,
   at AthenaSIP's next minor; its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and

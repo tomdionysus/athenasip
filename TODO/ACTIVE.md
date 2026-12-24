@@ -75,8 +75,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   - For the migration note: a module built against the old `plugins/setting.h` must be rebuilt (`Setting` grew a member);
     a `peers.*` override makes a `peers` section, so a file still using `cluster:` stops being read for it.
   - Found: the reader takes `true`, `yes`, `on` and `1` in lower case only, where yaml-cpp also takes `True` and `y`, so a
-    file with `enable: True` would be refused at start. YAML 1.2's core schema allows `True` and `TRUE`: ask Dannan, and
-    otherwise a line in the migration note.
+    file with `enable: True` would be refused at start. YAML 1.2's core schema allows `True` and `TRUE`. Asked
+    2026-12-24: Dannan will put it to the maintainer as a 0.17.0 candidate, so the migration note says to write these
+    values in lower case.
   - Found: `--print-config` prints `turn_shared_secret` and the URLs' passwords in clear. Unchanged by this; a question for
     the maintainer once `secrets.yaml` is read.
 - Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's

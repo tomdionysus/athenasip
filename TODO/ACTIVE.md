@@ -35,8 +35,23 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (Do not prefer nodes, below), rsync the tree and run `release` first.
 - Done: the DTMF scenarios and the conversions they found wrong, merged into `develop` (`TODO/COMPLETED.md`,
   2026-12-24).
-- Next: `cluster.sh` has a `run_pair` of its own that ignores the callee, as `run.sh`'s did until 2026-12-24.
-  Count it; it may find something. A built tree is on jupiter, `/root/athenasip-silence`, to remove after.
+- In progress: `cluster.sh` counts the callee, in its pairs and in the call after the failover, on
+  `feature/cluster-callee-verdict` (worktree `build/dtmf`), not merged. On jupiter 2026-12-24: the control, a
+  callee that fails after the caller is done, fails the pair as it must; `--lua` 22 of 22; the plain pass never
+  started, because the control's nodes had not finished exiting and held the admin port. `e2e_end` waits for
+  them now (`284d885`). Left: the control and the plain pass again, one straight after the other
+  (`build/flows/cluster-e2e.sh`, in the built tree `/root/athenasip-silence` on jupiter, which is to be removed
+  after); then record, merge, push.
+- Next, on a branch of its own, tests first: two faults of the server that run showed (2026-12-24).
+  (a) `AdminAPI` logs a failed bind, then says "Listening", and `_do_accept` retries at once for ever: 2.5
+  million lines and 175 MB in a minute, on a node with no admin API. To do: `start()` returns false when there
+  is no listener, and the node stops with an error, as it does for `http.tls` and for a SIP listener.
+  (b) Every accept loop (`admin_api.cpp`, both; `tcp_server.cpp`; `tls_server.cpp`; `websocket_server.cpp`)
+  retries at once after any error, so a node out of file descriptors spins and floods its log in the same way
+  (read in the code, not yet reproduced). To do: wait 100 ms after an error. A test can lower `RLIMIT_NOFILE`,
+  connect, count the errors, then free the descriptors and expect the connection served. Also there:
+  `tcp_server.cpp` logs `ec` where it means `error`, and returns without accepting again if a connection fails
+  to start, which cannot happen today (`TCPConnection::start()` is always true).
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and

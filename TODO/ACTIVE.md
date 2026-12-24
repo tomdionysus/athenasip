@@ -37,7 +37,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The node audit is with the coordinating session (Any number of nodes, below), which sequences its fixes with
   the maintainer: no code for them until then. What landed on 2026-12-24 is in `TODO/COMPLETED.md`.
 - In progress: the repin to Dannan `0.15.0` with Boost 1.92.0, on `feature/dannan-0.15` (worktree
-  `build/dtmf`), nothing edited or built yet. Notes and sites to change are in The stack, now; the cluster CA
+  `build/dtmf`): tests and code being written, nothing built yet. Notes and sites to change are in The stack, now; the cluster CA
   becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.
 - Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`, after that repin,
   at AthenaSIP's next minor; its
@@ -762,8 +762,9 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
         listener cannot serve an ML-DSA certificate. That stays: clients need a public authority's. The tests that
         borrow the cluster CA for such a listener (`tests/api/admin_tls_test.cpp:40`, and `CarrierFixture` and
         `node-x` in `tests/servers/cluster_tls_test.cpp`) need an EC authority of their own.
-      - Open: where hosted CI, `ci.sh deps` and the Dockerfile get the Boost 1.92.0 package, which was not in the
-        apt repository when last looked at. See how Dannan 0.15.0's own `tools/ci.sh` does it.
+      - The Boost 1.92.0 package comes from Dannan's own `tools/ci.sh boost` at the pinned tag, which builds it from
+        `dannan-boost`'s tag and installs it: `ci.sh deps` and the Dockerfile clone Dannan first and run that step
+        (`install-debs <tag>` does Dannan's packages too).
       - Docs owed with it: `docs/certificates.md` (No RSA, What is made, and moving an existing cluster to a new CA),
         `docs/compiling.md`, `docs/testing.md`, `test/e2e/README.md`.
       - The wire change and the restart of a whole cluster together concern Dannan nodes; AthenaSIP

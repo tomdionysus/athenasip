@@ -30,10 +30,12 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- In progress: the DTMF scenarios, written on `feature/dtmf-scenarios` (worktree `build/dtmf`), not run
-  yet; they wait in line for one core. The node built from `13e22a7` is in
-  `/root/athenasip-plugin/src/build-ci-release` on neptune; `src/` has not changed since, so
-  they run against it without a build.
+- In progress: the DTMF scenarios on `feature/dtmf-scenarios` (worktree `build/dtmf`). Run once on
+  2026-12-24: `dtmf-events` passes with either engine, the two conversions fail and found faults in
+  what the node asks rtpengine for (DTMF, every flavour, below). Next: read rtpengine 12.5.1's source
+  and ng documentation, fix `apply_dtmf` test first (which needs a build), rerun. The tree, the logs
+  (`src/build-ci-dtmf/`) and `e2e.sh` (from `build/flows/dtmf-e2e.sh`) are in `/root/athenasip-dtmf` on
+  jupiter; a node built from `13e22a7` is there and in `/root/athenasip-plugin` on neptune.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -737,9 +739,22 @@ and replayed as unit tests (each fix brought its own test already).
 Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
 
 - [ ] The sipp scenarios in `run.sh` (`dtmf-events` with either engine; `dtmf-info-to-events` and
-      `dtmf-events-to-info` with rtpengine; `test/e2e/README.md` says what each proves): written, to be
-      run. `test/e2e/dtmf.py` writes the captures sipp plays and listens at the callee's media port, sipp
-      having no way to assert on RTP.
+      `dtmf-events-to-info` with rtpengine; `test/e2e/README.md` says what each proves). Written;
+      `dtmf-events` passes. `test/e2e/dtmf.py` writes the captures sipp plays and listens at the
+      callee's media port, sipp having no way to assert on RTP. Left to run after the fixes: the two
+      controls that must fail, and the three `run.sh` passes in full.
+- [ ] **Found by them (2026-12-24), not fixed**, both in `apply_dtmf`
+      (`src/media/rtpengine_media_engine.cpp:85`):
+      - INFO to events: from a leg set to `info` the offer onward carries no telephone-event, so the far
+        end cannot accept it and hears only tones, even one set to `rfc4733`. Seen: the INFO is answered
+        200, `play DTMF` succeeds, and rtpengine logs `DTMF injection: Using PT 8/8 -> 8 (-1)`, tones in
+        PCMA. The offer should carry telephone-event, for the far end to take or leave.
+      - Events to INFO: a callee on `info` that answers without telephone-event leaves it out of the
+        node's answer to the caller too, who then may not send events (RFC 3264 6.1). The scenario's
+        caller sends them regardless, so its leak through `block DTMF` is of an unnegotiated payload and
+        proves nothing about that flag; its offer must be answered with telephone-event, and the
+        scenario must check that. `Rfc4733` to `Inband`, which strips telephone-event, may have the same
+        fault: to be read in the source, then given a scenario.
 - [ ] Each conversion against a real rtpengine and a phone: an INFO phone to the carrier's
       voicemail, and the carrier's events to an INFO phone. The `block DTMF` flag on the offer
       towards an INFO leg and `DTMF-log-dest` per call are from rtpengine's ng documentation and

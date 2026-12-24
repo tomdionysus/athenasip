@@ -4488,3 +4488,32 @@ mounts the module in its own console, so it needed a node from us and not a cons
 - The first default port, 4190, is on the fetch standard's blocked list: no browser would have opened it.
   The run over real HTTP found it; the tests, on a free port, could not.
 - Not checked here: the module mounted in a browser against it. Tir Admin's session does that.
+
+## Key presses converted between legs, and the scenarios that prove it (2026-12-24)
+
+`run.sh` has `dtmf-events` with either engine and, with `--rtpengine`, `dtmf-info-to-events`,
+`dtmf-events-to-info` and `dtmf-events-to-tones`. `test/e2e/dtmf.py` writes the captures sipp plays and
+listens at the callee's media port, sipp having no way to assert on RTP. Their first run found the
+conversions, built 2026-10-26 and only unit-tested, wrong. In `src/media/rtpengine_media_engine.cpp`:
+
+- INFO to events: the offer onward had no telephone-event, so the far end heard only tones. It is offered now
+  (`codec transcode`), unless the far leg is set to `inband`.
+- Events to INFO and to tones: telephone-event was missing from the answer to the caller, who then may not
+  send it (RFC 3264 6.1). Now `codec accept` towards `info` and `codec consume` towards `inband`.
+- Events to INFO were also heard as tones by the INFO phone. In rtpengine 12.5.1.31 `block DTMF` alone withholds
+  the event packets and plays them as tones, and `DTMF-security: silence` works only on what leaves the delay
+  buffer, so `delay-buffer` is set, 40 ms. A new call's offer sets the buffer before the offering end has any
+  media, so a `block DTMF` command follows the INFO end's answer; refused, the call stands and a warning is
+  logged. The cost: audio towards an INFO phone is 40 ms later, on calls whose legs differ.
+- Found by reading, unit-proven only: an answer now names the report address, and tones towards `info` are
+  listened for.
+
+The harness counted only the caller of a pair: with `dtmf_events` taken out, `dtmf-events-to-info` still passed
+though its callee had failed. `run_pair` in `run.sh` counts the callee now, and at once found a race in
+`uas_media.xml`, whose pause was as long as the caller's; it waits for the BYE instead.
+
+Gate on jupiter, one core, trixie container: the last two tests failed on the engine before the delay buffer,
+then the suite, 1744 passed, 5 skipped. Scenarios, with the callee counted: DTMF 2 of 2 builtin and 8 of 8
+rtpengine; two controls (a digit not sent; no `dtmf_events`) failed as they must; full passes 18 of 18 builtin,
+18 of 18 `--lua`, 26 of 26 `--rtpengine`. After the change to `uas_media.xml` the full pass was repeated with
+rtpengine only, and `media` alone with the other two.

@@ -34,18 +34,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- In progress: the DTMF scenarios on `feature/dtmf-scenarios` (worktree `build/dtmf`), not merged. The
-  conversions are fixed and proved against rtpengine (DTMF, every flavour, below): suite 1744 passed, 5
-  skipped (jupiter, 2026-12-24), DTMF scenarios 2 of 2 with the builtin relay and 8 of 8 with rtpengine.
-  A control that should have failed passed, because `run_pair` in `run.sh` counted only the caller; it
-  counts the callee too now (`8c0a8b3`), and both controls fail as they must. The full passes then gave 18
-  of 18 builtin, 18 of 18 `--lua` and 25 of 26 `--rtpengine`: `media` failed at the callee, a race in
-  `uas_media.xml`, whose 3 s pause after the ACK is as long as the caller's, so that the BYE can come during
-  it. Next: take that pause out; on jupiter (`/root/athenasip-silence`, built), `run.sh media`, `--lua media`
-  and all of `--rtpengine`; record, merge to `develop`, push. Copies to remove then: `/root/athenasip-silence`
-  and `/root/athenasip-dtmf` on jupiter, `/root/athenasip-plugin` on jupiter, neptune and mars.
-- After that: `cluster.sh` has a `run_pair` of its own that ignores the callee in the same way. Count it, and
-  expect it to find something.
+- Done: the DTMF scenarios and the conversions they found wrong, merged into `develop` (`TODO/COMPLETED.md`,
+  2026-12-24).
+- Next: `cluster.sh` has a `run_pair` of its own that ignores the callee, as `run.sh`'s did until 2026-12-24.
+  Count it; it may find something. A built tree is on jupiter, `/root/athenasip-silence`, to remove after.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -746,30 +738,12 @@ and replayed as unit tests (each fix brought its own test already).
 
 ### DTMF, every flavour (Milestone 3, decided 2026-10-12)
 
-Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
+Built 2026-10-26, and proved against rtpengine by the sipp scenarios 2026-12-24 (`COMPLETED.md`). Left:
 
-- [ ] The sipp scenarios in `run.sh` (`dtmf-events` with either engine; `dtmf-info-to-events`,
-      `dtmf-events-to-info` and `dtmf-events-to-tones` with rtpengine; `test/e2e/README.md` says what each proves). All
-      pass. `test/e2e/dtmf.py` writes the captures sipp plays and listens at the
-      callee's media port, sipp having no way to assert on RTP. Left: the last full
-      pass (Resume here).
-- [ ] **Found by them (2026-12-24); fixed in `apply_dtmf`, proved against rtpengine for events to tones, INFO to events and events to INFO**
-      (`src/media/rtpengine_media_engine.cpp`), from rtpengine 12.5's ng documentation:
-      - INFO to events: the offer onward from an `info` leg had no telephone-event, so the far end heard
-        only tones. It is offered now (`codec transcode`), unless the far leg is set to `inband`.
-      - Events to INFO, and events to tones: a callee that takes no events left telephone-event out of
-        the answer to the caller too, who then may not send them (RFC 3264 6.1). Now `codec accept`
-        towards `info` and `codec consume` towards `inband`; it was nothing, and `strip`.
-      - Found by reading: an answer never named the report address, so a caller on `info` was not told
-        of the callee's key presses; tones towards `info` were never listened for (`detect DTMF`). No
-        scenario covers either yet.
+- [ ] Two directions no scenario covers: a caller on `info` told of the callee's key presses, and tones
+      towards `info` (`detect DTMF`). Both were fixed by reading and are unit-proven only.
 - [ ] Each conversion against a real rtpengine and a phone: an INFO phone to the carrier's
       voicemail, and the carrier's events to an INFO phone. The sipp scenarios stand in for them so far.
-      Why the engine asks for more than `block DTMF` towards `info` (rtpengine 12.5.1.31, its source and the
-      scenario): that alone withholds event packets and plays them as tones; `DTMF-security: silence` works only
-      on what leaves the delay buffer, so `delay-buffer` is 40 ms; and a new call's offer sets the buffer before
-      the offering end has media, so a `block DTMF` command follows the INFO end's answer. No scenario
-      yet covers a caller on `info` told of the callee's key presses, or tones towards `info`.
 
 ### The console (`console/`, its own plan in `console/TODO/ACTIVE.md`)
 

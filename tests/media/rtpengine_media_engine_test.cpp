@@ -951,9 +951,10 @@ TEST(RtpengineMediaEngineTest, AQueryForACallTheEngineDoesNotHoldSaysSo) {
   engine->close();
 }
 
-// Key presses are converted when the two legs send them differently: RFC 4733 to tones by stripping
-// telephone-event and transcoding, tones to RFC 4733 by offering telephone-event, and INFO by asking for
-// DTMF injection in the offer and the answer. Legs that agree, or one unknown, ask for nothing.
+// Key presses are converted when the two legs send them differently. A leg that sends events is answered with
+// telephone-event whatever the far leg takes, or it may not send them (RFC 3264 section 6.1): consume keeps it from
+// the far leg and converts, accept offers it on and takes it back when refused, and strip would do neither. A leg that
+// sends INFO has telephone-event offered on for it, unless the far leg is set to tones.
 TEST(RtpengineMediaEngineTest, KeyPressesAreConvertedWhenTheLegsDiffer) {
   using Dtmf = types::MediaPolicy::Dtmf;
   FakeRtpengine fake;
@@ -989,16 +990,32 @@ TEST(RtpengineMediaEngineTest, KeyPressesAreConvertedWhenTheLegsDiffer) {
   };
 
   auto request = offer(Dtmf::Rfc4733, Dtmf::Inband);
-  EXPECT_TRUE(has_flag(request, "always transcode"));
-  EXPECT_TRUE(codec(request, "strip"));
+  EXPECT_TRUE(codec(request, "consume"));
+  EXPECT_FALSE(codec(request, "strip"));
   EXPECT_FALSE(has_flag(request, "inject DTMF"));
 
   request = offer(Dtmf::Inband, Dtmf::Rfc4733);
   EXPECT_TRUE(codec(request, "transcode"));
-  EXPECT_FALSE(has_flag(request, "always transcode"));
 
   request = offer(Dtmf::Info, Dtmf::Rfc4733);
   EXPECT_TRUE(has_flag(request, "inject DTMF"));
+  EXPECT_TRUE(codec(request, "transcode"));
+
+  request = offer(Dtmf::Info, std::nullopt);
+  EXPECT_TRUE(has_flag(request, "inject DTMF"));
+  EXPECT_TRUE(codec(request, "transcode")) << "a far leg on auto can only take events it is offered";
+
+  request = offer(Dtmf::Info, Dtmf::Inband);
+  EXPECT_TRUE(has_flag(request, "inject DTMF"));
+  EXPECT_EQ(request.find("codec"), nullptr) << "the far leg takes tones";
+
+  request = offer(Dtmf::Rfc4733, Dtmf::Info);
+  EXPECT_TRUE(has_flag(request, "inject DTMF"));
+  EXPECT_TRUE(has_flag(request, "block DTMF"));
+  EXPECT_TRUE(codec(request, "accept"));
+
+  request = offer(Dtmf::Inband, Dtmf::Info);
+  EXPECT_TRUE(has_flag(request, "detect DTMF")) << "tones are listened for only when asked";
   EXPECT_EQ(request.find("codec"), nullptr);
 
   request = offer(Dtmf::Rfc4733, Dtmf::Rfc4733);
@@ -1017,6 +1034,8 @@ TEST(RtpengineMediaEngineTest, KeyPressesAreConvertedWhenTheLegsDiffer) {
   auto answer = fake.last("answer");
   ASSERT_TRUE(answer.has_value());
   EXPECT_TRUE(has_flag(*answer, "inject DTMF"));
+  EXPECT_TRUE(has_flag(*answer, "block DTMF"));
+  EXPECT_EQ(answer->find("codec"), nullptr) << "what is offered on is settled by the offer";
 
   engine->close();
 }
@@ -1057,6 +1076,7 @@ TEST(RtpengineMediaEngineTest, KeyPressesRtpengineHearsAreReportedToTheListener)
   FakeRtpengine fake;
   fake.answer("ping", Bencode::dictionary({{"result", Bencode(std::string("pong"))}}));
   fake.answer("offer", ok_with_sdp(kOffer));
+  fake.answer("answer", ok_with_sdp(kOffer));
 
   auto engine = make_engine(fake, "timeout_ms: 100\nattempts: 3\ndtmf_events: 127.0.0.1:0");
 
@@ -1085,6 +1105,14 @@ TEST(RtpengineMediaEngineTest, KeyPressesRtpengineHearsAreReportedToTheListener)
   bool blocked = false;
   for (const auto& value : names->values()) blocked = blocked || value.string() == "block DTMF";
   EXPECT_TRUE(blocked);
+
+  // A caller that speaks INFO is told of the callee's key presses too, which only the answer can ask for.
+  Flags answering;
+  answering.participant = 1;
+  answering.dtmf_from = Dtmf::Rfc4733;
+  answering.dtmf_to = Dtmf::Info;
+  ASSERT_TRUE(engine->answer(make_call(), kOffer, answering).ok);
+  EXPECT_EQ(fake.last("answer")->string_at("DTMF-log-dest"), destination);
 
   // What daemon/dtmf.c sends, to where the offer said.
   const auto port = static_cast<std::uint16_t>(std::stoi(destination.substr(destination.rfind(':') + 1)));

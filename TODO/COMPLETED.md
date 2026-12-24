@@ -4454,3 +4454,24 @@ Tir Admin console (`docs/console-plugin.md`). Not live: it goes live with sign-o
 - Found and left: the build machine's `clang-format` lays out some older lines of `config.cpp`,
   `config_schema.cpp`, `main.cpp` and `config_test.cpp` differently from the tree. Only the new test file's
   formatting was taken, so the suite ran on those files as reformatted, `main.cpp`'s include order included.
+
+## Boost.MQTT5 1.93.0, an IPv6 broker, and the plugin's sizes (2026-12-24)
+
+- Boost.MQTT5 1.89.0 to 1.93.0, vendored unchanged. It ends a fault: a broker's reply too short to hold its
+  packet id threw, and ended our MQTT thread. The client now also refuses what is asked of it before
+  `async_run`; the driver runs it first, so only a publish from another thread in the instant `connect()`
+  starts can fail so.
+- `mqtt://[::1]:1883` works, alone or in a list. Boost.MQTT5's list parser stops at `[`, and dropped that broker
+  and every one after it; the driver specialises that one member (`src/events/mqtt_event_system.cpp`), as it does
+  `assign_tls_sni`, so the vendored files stay as released. No server name is sent to a broker named by its
+  address (RFC 6066, section 3).
+- The plugin scales every `rem` by the 87.5% our own page gives `html` (`console/src/plugin/remSizes.ts`): Tir
+  Admin's console leaves it at 100%, by its session's reading of its CSS, so our screens would have been about 14%
+  too large there. Not measured in a browser.
+- Gate on neptune, in containers, on the plugin run's built tree with the changed files copied in by content
+  (13 files compiled over two builds), not by `tools/ci.sh release`. MQTT: without the fix 13 passed and the 3 new tests
+  failed; with it the suite passed once, 1743 passed, 0 failed, 5 skipped, of 1748. The two TLS tests among the
+  skipped then passed against a Mosquitto with a TLS listener. Console: 1 of the 4 new tests failed without the
+  scaling (the others check the stylesheets); then 279 passed of 279, with the typecheck and both builds.
+- The claim was taken back before 05:55Z while the run went on, so its end and the TLS check shared the machine
+  with another session's claim.

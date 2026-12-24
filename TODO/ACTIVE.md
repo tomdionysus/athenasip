@@ -9,31 +9,16 @@ update them as files move.
 **Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` is pushed with the shutdown fix, the presence scripts, react-router 7.18.8 and the
-  dependency updates (`TODO/COMPLETED.md`, 2026-12-23). Hosted CI passed in full on `03d4efe` (run
-  51406381327), `asan` included; and again on `25d4721`, with the dependency updates (run
-  51433248181, eight jobs).
+- State: hosted CI passed in full on `483d384`, the plugin's first step included (run 51514367613).
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
-- In progress: `feature/mqtt5` (worktree `build/mqtt5`): Boost.MQTT5 1.93.0 vendored (committed there,
-  `develop` merged in) and, on top and uncommitted, the IPv6 broker (Next). No test of either has run. Cores
-  granted on corvus-jupiter at 05:16Z were given back a minute later to a priority session; a wait for 2 cores
-  for 75 minutes is queued (`build/flows/wait-mqtt5.out`). `/root/athenasip-plugin` there holds everything:
-  `src` (the plugin run's built tree with this branch's changes copied in by content, so the build is
-  incremental), `sizes`, and the scripts `mqtt5.sh` and `sizes.sh`. On another machine, copy that folder over
-  first, keeping dates. `mqtt5.sh` builds without the IPv6 fix and runs the MQTT tests, of which only the
-  IPv6 and server-name ones may fail, then puts the fix in and runs the suite once. Then release, commit,
-  merge, record, push.
-- In progress: `feature/plugin-sizes` (worktree `build/plugin-sizes`), committed there and untested. Our page
-  sets `html` to 87.5% and Tir Admin's console leaves it at 100% (its session's reading of its CSS, not
-  measured), so the plugin would be drawn about 14% too large; the plugin now scales every `rem`. Run
-  `build/flows/sizes.sh` (Node container) within the same claim, before the Boost.MQTT5 run.
-- After that, for Tir Admin: a stand-in console and node that start on their own, so that its session can
-  mount the module in its built console in three browsers, as it offered. Today they exist only in the tests.
-- Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
-  after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
+- Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`
+  (`TODO/COMPLETED.md`, 2026-12-24), and with them the dependency order. Hosted CI on that push is to be read.
+- Next, for Tir Admin: a stand-in console and node that start on their own, so that its session can mount the
+  module in its built console in three browsers, as it offered. Today they exist only in the tests.
 - Waits on the maintainer: deploying the router fix to node-b.
-- The board keeps one wait a session; a second replaces the first.
+- The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
+  job, and the notice comes only with this session's next tool call: look at the claim before starting more.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (16), `--lua` (16),
   `--rtpengine` (18), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
@@ -42,7 +27,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- Next, in order: (1) the other harness items; (2) `dannan::config` with the repin to
+- Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
   `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
@@ -606,15 +591,6 @@ console, CI and the images are done (`TODO/COMPLETED.md`, 2026-12-23); the audit
         to the first five packets, and that strict source, with learning off, or the new `recrypt`
         flag closes it for SRTP. AthenaSIP sends none of these flags; strict source breaks
         clients behind NAT.
-- [ ] Boost.MQTT5 1.89.0 to 1.93.0 (`feature/mqtt5`, under Resume here).
-      - It ends a fault: a broker's reply too short to hold its packet id threw, and ended our MQTT
-        thread. The client now also refuses what is asked of it before `async_run`; the driver runs it
-        first, so only a publish from another thread in the instant `connect()` starts can fail so.
-- [ ] An IPv6 broker (`mqtt://[::1]:1883`), on `feature/mqtt5`. Boost.MQTT5's list parser
-      (`impl/endpoints.hpp`, `brokers`) takes only letters, digits and `._~-` in a host, so it stops at `[`
-      and drops that broker and every one after it. The vendored files stay unchanged: the driver
-      specialises that one member, as it does `assign_tls_sni`. With it: no server name is sent when the
-      broker is an IP address (RFC 6066, section 3).
 - Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.
 
 ### The quickstart's datastore becomes Mimir (2026-12-23)

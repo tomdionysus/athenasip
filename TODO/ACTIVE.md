@@ -222,6 +222,10 @@ Dated, and not reopened without asking.
   capacity. No node special, no (permanent) role special." As that session reads it: one node or many; joining and
   leaving a running cluster with no refound and no outage; each node adds copies and capacity, so data is spread
   over subsets of nodes, not copied whole to each; a temporary role any node can take over is fine.
+  Clarified the same day (the maintainer, relayed): "there are valid cases for full replication." A whole copy on
+  every node is right for small data every node reads; data that grows with people or traffic must be able to
+  spread. Our reading, for the driver's design: realms, trunks and admin users may be whole on every node;
+  subscribers, bindings, calls and presence must spread.
 - (2026-12-22) **Nodes name a client to each other with RFC 3841 caller preferences** (the
   maintainer, choosing between two): an RFC 5626 instance with flows on more than one node is one
   target, and the request to a peer for it carries `Accept-Contact` with its `+sip.instance`; the

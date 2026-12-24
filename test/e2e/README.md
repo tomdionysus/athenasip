@@ -143,7 +143,10 @@ The carrier challenges the INVITE with 401 rather than 407: sipp's `verifyauth` 
 
 A scenario that needs a callee is a pair: a `uas_*.xml` that answers in a particular
 way, and a caller scenario that asserts on what comes back. Add a `run_one` or
-`run_pair` line to `run.sh`; the callee is registered and deregistered for you.
+`run_pair` line to `run.sh`; the callee is registered and deregistered for you. In `run.sh` a pair
+passes only when both ends finish their scenarios, so what the callee checks counts. A callee waits for
+the caller's BYE with a `recv`, never after a pause as long as the caller's: sipp fails a call whose BYE
+arrives during a pause.
 
 Each end reads its realm, user, password and the user it dials from a CSV in this
 directory. A new subscriber needs a CSV and a line in `run.sh`'s provisioning.

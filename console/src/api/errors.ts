@@ -1,3 +1,5 @@
+import type { StepUp } from './challenge';
+
 /**
  * A failed admin API call. The server answers every failure with
  * `{"error": {"code": "...", "message": "..."}}`: a stable code to branch on
@@ -11,13 +13,16 @@ export class ApiError extends Error {
   readonly code?: ApiErrorCode | string;
   /** Seconds to wait, from `Retry-After`, when the node is rate limiting (429). */
   readonly retryAfter?: number;
+  /** What a 401 asks of the next sign-on; empty when any will do. */
+  readonly stepUp: StepUp;
 
-  constructor(message: string, status: number, code?: ApiErrorCode | string, retryAfter?: number) {
+  constructor(message: string, status: number, code?: ApiErrorCode | string, retryAfter?: number, stepUp: StepUp = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
+    this.stepUp = stepUp;
   }
 
   /** The token is missing or unknown: the session has ended. */

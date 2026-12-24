@@ -9,7 +9,7 @@
  *
  * Dark only. `color-scheme: dark` makes form controls and scrollbars follow.
  */
-:root {
+:root, :host {
   color-scheme: dark;
 
   /* Ground and layered surfaces. */

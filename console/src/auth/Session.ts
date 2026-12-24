@@ -1,6 +1,7 @@
 import type { Role, SessionInfo } from '../api/types';
 
 export interface SessionState {
+  /** Absent where something else holds it, as Tir Admin does for the plugin. */
   token?: string;
   /** Who the token is and what it may do, as `GET /session` last said. */
   info?: SessionInfo;
@@ -41,7 +42,7 @@ export class Session {
     return this.roles.includes(role);
   }
 
-  signIn(token: string, info: SessionInfo, expiresAt?: number): void {
+  signIn(token: string | undefined, info: SessionInfo, expiresAt?: number): void {
     this.clearExpiry();
     if (expiresAt !== undefined) {
       const remaining = expiresAt * 1000 - this.clock();
@@ -57,13 +58,13 @@ export class Session {
 
   /** Replaces who the node says this session is, so a role change mid-session takes effect. */
   update(info: SessionInfo): void {
-    if (!this.current.token) return;
+    if (!this.current.info) return;
     this.set({ ...this.current, info });
   }
 
   /** `reason` is shown on the sign-in screen. */
   signOut(reason?: string): void {
-    if (!this.current.token) return;
+    if (!this.current.info) return;
     this.clearExpiry();
     this.set({ ended: reason });
   }

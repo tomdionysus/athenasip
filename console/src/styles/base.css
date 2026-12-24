@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 html { font-size: 87.5%; }
 html, body, #root { min-height: 100%; margin: 0; }
-body {
+body, :host {
   min-width: 320px;
   font-family: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
@@ -16,6 +16,8 @@ code, pre, .mono { font-family: Menlo, Monaco, Consolas, 'Ubuntu Mono', monospac
 
 /* Shell ---------------------------------------------------------------- */
 .app-shell { position: relative; min-height: 100vh; display: flex; flex-direction: column; }
+/* In Tir Admin's page: as tall as the place it is given. */
+.embedded-root, .app-embedded { min-height: 100%; }
 .app-watermark {
   position: fixed;
   left: 50%;

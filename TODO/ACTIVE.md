@@ -22,6 +22,12 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   server-name tests (the check on 1.93.0), then the fix, an incremental build and the suite once more. After
   the rsync, touch the vendored headers there (rsync keeps old dates); extend the claim before it ends. Then
   release, merge, record, push.
+- In progress: `feature/plugin-sizes` (worktree `build/plugin-sizes`), committed there and untested. Our page
+  sets `html` to 87.5% and Tir Admin's console leaves it at 100% (its session's reading of its CSS, not
+  measured), so the plugin would be drawn about 14% too large; the plugin now scales every `rem`. Run
+  `build/flows/sizes.sh` (Node container) within the same claim, before the Boost.MQTT5 run.
+- After that, for Tir Admin: a stand-in console and node that start on their own, so that its session can
+  mount the module in its built console in three browsers, as it offered. Today they exist only in the tests.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.

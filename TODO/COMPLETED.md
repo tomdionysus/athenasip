@@ -4595,3 +4595,6 @@ Dockerfile, and the sanitizers (hosted CI's).
 Two things that went wrong on the way: the build ran on corvus-neptune without a claim for up to 27 minutes, its claim
 gone early for a reason not known; and `docker save` briefly filled that machine's 16 GB Docker disk (`docker export`
 piped over ssh needs no space there).
+
+Hosted CI passed in full on the merge (run 51672116287): release on amd64 and arm64, clang, ASan with UBSan, TSan,
+coverage, check and the console.

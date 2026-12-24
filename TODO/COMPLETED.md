@@ -4530,3 +4530,15 @@ held. It waits now, up to ten seconds a node. That gap showed two faults of the 
 Gate on jupiter, one core, trixie container: the control, a callee that fails after its caller is done, failed the
 pair (0 of 1), and the plain pass straight after it was 22 of 22; `cluster.sh --lua` 22 of 22, before the change
 to `e2e_end`.
+
+## The TLS group lists: none of ours (2026-12-24)
+
+The coordinating session asked every project to look: on OpenSSL 3.5 a list written `X25519MLKEM768:X25519:P-256`
+lets a caller that can do the hybrid settle for plain X25519, and `X25519MLKEM768/X25519:P-256` does not. AthenaSIP
+sets no group list, in the code, the configs or the docs, so its listeners take OpenSSL's default; the coturn
+configs it ships have TLS off, and it ships none for HAProxy. Nothing was changed and no test was added.
+
+Measured on jupiter with OpenSSL 3.5.10's own server and client, not an AthenaSIP listener, the client sending only
+an X25519 share and offering the hybrid (`-groups "*X25519:X25519MLKEM768"`): the default list and the `/` form gave
+X25519MLKEM768, the `:` form X25519. Not looked at: the listener between nodes, which is Dannan's, and the live
+hosts' own configs.

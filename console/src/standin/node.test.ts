@@ -63,7 +63,7 @@ describe('the stand-in node', () => {
 
   it('gives a subscriber its settings once the request is signed', async () => {
     const { api } = made();
-    expect((await api.subscriberConfig({ realm: 'example.org', user: 'reception', password: 'p' })).realm.name).toBe('example.org');
+    expect((await api.subscriberConfig({ realm: 'example.org', user: 'reception', password: 'p' })).realm?.name).toBe('example.org');
     await expect(api.subscriberConfig({ realm: 'example.org', user: 'nobody', password: 'p' })).rejects.toMatchObject({ status: 401 });
   });
 

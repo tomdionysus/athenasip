@@ -9,14 +9,20 @@ update them as files move.
 **Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `483d384`, the plugin's first step included (run 51514367613).
+- State: hosted CI passed in full on `483d384` (run 51514367613). The run on `286eff1` was cancelled by
+  the next push with nothing failed; the run on `e1f85f1` (51526804985), which holds Boost.MQTT5 and the
+  stand-in node, is to be read when it ends.
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`
-  (`TODO/COMPLETED.md`, 2026-12-24), and with them the dependency order. Hosted CI on that push is to be read.
-- With Tir Admin: the stand-in node is on `develop` (`npm run build && npm run stand-in`,
-  `docs/console-plugin.md`); its session mounts our module against it in Chromium, Firefox and WebKit and
-  reports back. We have not mounted it in a browser ourselves.
+  (`TODO/COMPLETED.md`, 2026-12-24), and with them the dependency order.
+- Tir Admin's session mounted our module (`89761ba`) headless against the stand-in node and sign-on
+  (2026-12-24, reported by it; we have not mounted it ourselves): all 8 steps pass in Chromium, Firefox and
+  WebKit, and at 390 px all 13 sections fit in Firefox and WebKit. Nothing to change. WebKit's one slow load
+  (over 8 s) did not recur in 18 timed loads of 0.6 to 1.4 s; shared cores are the likely cause, not proved.
+  Not covered: a change going through after the passkey step-up, calls, sound and the softphone, a real node
+  with Lugh's tokens. AthenaSIP stays a link in the live console until our API takes those tokens: tell that
+  session when it does, and it mounts the module again.
 - Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more.
@@ -28,9 +34,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   run as `docker run --rm --userns host -v $PWD/src:/src -v $PWD/e2e.sh:/e2e.sh:ro debian:trixie sh
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
-- In progress: the DTMF scenarios (DTMF, every flavour, below, has the design), no code yet. The node
-  built from `13e22a7` is in `/root/athenasip-plugin/src/build-ci-release` on neptune; `src/` has not
-  changed since, so the harness can run against it without a build.
+- Done: the DTMF scenarios and the conversions they found wrong, merged into `develop` (`TODO/COMPLETED.md`,
+  2026-12-24).
+- Next: `cluster.sh` has a `run_pair` of its own that ignores the callee, as `run.sh`'s did until 2026-12-24.
+  Count it; it may find something. A built tree is on jupiter, `/root/athenasip-silence`, to remove after.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -731,22 +738,12 @@ and replayed as unit tests (each fix brought its own test already).
 
 ### DTMF, every flavour (Milestone 3, decided 2026-10-12)
 
-Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
+Built 2026-10-26, and proved against rtpengine by the sipp scenarios 2026-12-24 (`COMPLETED.md`). Left:
 
-- [ ] The sipp scenarios, for `run.sh`. sipp cannot assert on RTP, so the callee's description names a
-      small Python listener (`test/e2e/dtmf_ear.py`, a UDP port on the callee's address, given to the
-      scenario with `-key`) that reports the RFC 4733 digits it hears and exits 0 on the expected ones:
-      - `dtmf-events` (both engines): Alice offers PCMA and telephone-event and plays sipp's
-        `dtmf_2833_*.pcap` (check its payload type against the offer's); the listener hears the digit.
-      - `dtmf-info-to-events` (rtpengine): a new subscriber `dave`, `behaviour.dtmf` `info`, calls Bob,
-        plays audio first (rtpengine will not inject before the leg has sent media), sends INFO
-        `application/dtmf-relay`, is answered 200 by the node, and the listener hears the digit.
-      - `dtmf-events-to-info` (rtpengine, `media.rtpengine.dtmf_events` set in `config-rtpengine`): Alice
-        calls Dave and plays an event; Dave's scenario receives the INFO and his listener hears none.
+- [ ] Two directions no scenario covers: a caller on `info` told of the callee's key presses, and tones
+      towards `info` (`detect DTMF`). Both were fixed by reading and are unit-proven only.
 - [ ] Each conversion against a real rtpengine and a phone: an INFO phone to the carrier's
-      voicemail, and the carrier's events to an INFO phone. The `block DTMF` flag on the offer
-      towards an INFO leg and `DTMF-log-dest` per call are from rtpengine's ng documentation and
-      `daemon/dtmf.c`, not yet seen working.
+      voicemail, and the carrier's events to an INFO phone. The sipp scenarios stand in for them so far.
 
 ### The console (`console/`, its own plan in `console/TODO/ACTIVE.md`)
 
@@ -806,6 +803,13 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] A sipp scenario for push (RFC 8599) with a fake provider, so the harness proves
       what `tests/push/` proves only in units: a sleeping client woken, then the INVITE
       delivered down the flow it opens.
+      The provider is `webpush://`, the one that needs no account: `push.webpush.ca_file` and
+      `allow_private_destinations` let a local HTTPS server (Python, an ECDSA certificate made for the
+      run) be the push service, `pn-prid` being its URL. One Python callee beside `flow_callee.py` is
+      both: it registers over TCP with `pn-provider=webpush`, closes the flow (asleep), answers the
+      node's POST 201 after checking TTL, Urgency and the VAPID header, opens a new flow, registers
+      again and must be sent the INVITE down it. Alice's `invite_bye.xml` is the caller. A second run
+      that never wakes must give her 480 after `push.timeout`.
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
 - [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
 

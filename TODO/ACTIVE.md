@@ -15,13 +15,13 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   51433248181, eight jobs).
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
-- In progress: `feature/mqtt5` (worktree `build/mqtt5`), Boost.MQTT5 1.93.0 vendored, uncommitted.
-  The headers match the release tarball; read against `src/events/mqtt_event_system.cpp`, it asks
-  nothing of it. No result yet: the first `release` run was lost when mars restarted, the second
-  stopped at 49% of the build to yield its cores. A wait for 2 cores on any machine for 3 hours is queued
-  (`build/flows/wait-mqtt5.out`; a cold build at -j2 takes over 90 minutes). When it wakes: rsync,
-  touch the vendored headers there (rsync keeps old dates), run `release` once, commit, merge, record,
-  push; extend the claim before it ends.
+- In progress: `feature/mqtt5` (worktree `build/mqtt5`): Boost.MQTT5 1.93.0 vendored (committed there,
+  `develop` merged in) and, on top, the IPv6 broker (Next). No test of either has run. A wait for 2 cores on
+  any machine for 3 hours is queued (`build/flows/wait-mqtt5.out`). One run serves both, by
+  `build/flows/mqtt5.sh`: a cold build without the IPv6 fix, whose suite must fail only the new IPv6 and
+  server-name tests (the check on 1.93.0), then the fix, an incremental build and the suite once more. After
+  the rsync, touch the vendored headers there (rsync keeps old dates); extend the claim before it ends. Then
+  release, merge, record, push.
 - Then: the final report to the coordinating session on the dependency order: `npm audit` 10 before, 0
   after; CVE-2025-53399 fixed in our image, node-b already on the fixed rtpengine, node-c unanswered.
 - Waits on the maintainer: deploying the router fix to node-b.
@@ -602,8 +602,11 @@ console, CI and the images are done (`TODO/COMPLETED.md`, 2026-12-23); the audit
       - It ends a fault: a broker's reply too short to hold its packet id threw, and ended our MQTT
         thread. The client now also refuses what is asked of it before `async_run`; the driver runs it
         first, so only a publish from another thread in the instant `connect()` starts can fail so.
-- [ ] An IPv6 broker (`mqtt://[::1]:1883`): our URL parser takes it, Boost.MQTT5's broker list does not,
-      in 1.89.0 or 1.93.0. Found by reading, 2026-12-23; prove it with a test first.
+- [ ] An IPv6 broker (`mqtt://[::1]:1883`), on `feature/mqtt5`. Boost.MQTT5's list parser
+      (`impl/endpoints.hpp`, `brokers`) takes only letters, digits and `._~-` in a host, so it stops at `[`
+      and drops that broker and every one after it. The vendored files stay unchanged: the driver
+      specialises that one member, as it does `assign_tls_sni`. With it: no server name is sent when the
+      broker is an IP address (RFC 6066, section 3).
 - Debian's packages (OpenSSL, Boost 1.83, nghttp2, Lua, yaml-cpp) follow Debian 13's updates.
 
 ### The quickstart's datastore becomes Mimir (2026-12-23)

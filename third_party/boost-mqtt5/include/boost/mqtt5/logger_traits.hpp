@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2023-2025 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
+// Copyright (c) 2023-2026 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -96,6 +96,15 @@ using at_disconnect_sig = decltype(
 );
 template <typename T>
 constexpr bool has_at_disconnect = boost::is_detected<at_disconnect_sig, T>::value;
+
+// at_transport_error
+
+template <typename T>
+using at_transport_error = decltype(
+    std::declval<T&>().at_transport_error(std::declval<error_code>())
+);
+template <typename T>
+constexpr bool has_at_transport_error = boost::is_detected<at_transport_error, T>::value;
 
 } // end namespace boost::mqtt5
 

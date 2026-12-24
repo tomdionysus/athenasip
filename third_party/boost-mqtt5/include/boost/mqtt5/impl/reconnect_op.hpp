@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2023-2025 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
+// Copyright (c) 2023-2026 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -11,6 +11,7 @@
 #include <boost/mqtt5/types.hpp>
 
 #include <boost/mqtt5/detail/async_traits.hpp>
+#include <boost/mqtt5/detail/internal_types.hpp>
 
 #include <boost/mqtt5/impl/connect_op.hpp>
 
@@ -149,8 +150,9 @@ public:
         on_next_endpoint, error_code ec,
         epoints eps, authority_path ap
     ) {
-        // the three error codes below are the only possible codes
-        // that may be returned from async_next_endpont
+        // async_next_endpoint may return operation_aborted, try_again when
+        // the server list is exhausted, or any error the resolver produced
+        // for the current server
 
         if (ec == asio::error::operation_aborted || !_owner.is_open())
             return complete(asio::error::operation_aborted);
@@ -158,8 +160,8 @@ public:
         if (ec == asio::error::try_again)
             return backoff_and_reconnect();
 
-        if (ec == asio::error::host_not_found)
-            return complete(asio::error::no_recovery);
+        if (ec)
+            return do_reconnect();
 
         connect(eps.cbegin(), std::move(ap));
     }

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2023-2025 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
+// Copyright (c) 2023-2026 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -22,7 +22,6 @@
 
 #include <boost/asio/any_completion_handler.hpp>
 #include <boost/asio/append.hpp>
-#include <boost/asio/associated_allocator.hpp>
 #include <boost/asio/associated_cancellation_slot.hpp>
 #include <boost/asio/associated_executor.hpp>
 #include <boost/asio/cancellation_state.hpp>
@@ -33,6 +32,7 @@
 #include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/prepend.hpp>
 #include <boost/asio/read.hpp>
+#include <boost/asio/recycling_allocator.hpp>
 #include <boost/asio/write.hpp>
 
 #include <cstdint>
@@ -91,9 +91,9 @@ public:
     connect_op& operator=(connect_op&&) = default;
     connect_op& operator=(const connect_op&) = delete;
 
-    using allocator_type = asio::associated_allocator_t<handler_type>;
+    using allocator_type = asio::recycling_allocator<void>;
     allocator_type get_allocator() const noexcept {
-        return asio::get_associated_allocator(_handler);
+        return allocator_type {};
     }
 
     using cancellation_slot_type = asio::cancellation_slot;
@@ -240,8 +240,10 @@ public:
         if (is_cancelled())
             return complete(asio::error::operation_aborted);
 
-        if (ec)
+        if (ec) {
+            _log.at_transport_error(ec);
             return do_shutdown(ec);
+        }
 
         _buffer_ptr = std::make_unique<std::string>(min_packet_sz, char(0));
 
@@ -258,8 +260,10 @@ public:
         if (is_cancelled())
             return complete(asio::error::operation_aborted);
 
-        if (ec)
+        if (ec) {
+            _log.at_transport_error(ec);
             return do_shutdown(ec);
+        }
 
         auto code = control_code_e((*_buffer_ptr)[0] & 0b11110000);
 
@@ -275,11 +279,22 @@ public:
             return do_shutdown(asio::error::try_again);
 
         auto varlen_sz = std::distance(_buffer_ptr->cbegin() + 1, varlen_ptr);
-        auto remain_len = *varlen -
+        auto body_already_read =
             std::distance(varlen_ptr, _buffer_ptr->cbegin() + num_read);
 
-        if (num_read + remain_len > _buffer_ptr->size())
-            _buffer_ptr->resize(num_read + remain_len);
+        if (*varlen < body_already_read)
+            return do_shutdown(client::error::malformed_packet);
+
+        size_t remain_len = static_cast<size_t>(*varlen - body_already_read);
+        size_t total_len = num_read + remain_len;
+
+        auto max_packet_size = _ctx.co_props[prop::maximum_packet_size]
+            .value_or(default_max_recv_size);
+        if (total_len > max_packet_size)
+            return do_shutdown(client::error::malformed_packet);
+
+        if (total_len > _buffer_ptr->size())
+            _buffer_ptr->resize(total_len);
 
         auto buff = asio::buffer(_buffer_ptr->data() + num_read, remain_len);
         auto first = _buffer_ptr->cbegin() + varlen_sz + 1;
@@ -301,8 +316,10 @@ public:
         if (is_cancelled())
             return complete(asio::error::operation_aborted);
 
-        if (ec)
+        if (ec) {
+            _log.at_transport_error(ec);
             return do_shutdown(ec);
+        }
 
         if (code == control_code_e::connack)
             return on_connack(first, last);
@@ -402,8 +419,10 @@ public:
         if (is_cancelled())
             return complete(asio::error::operation_aborted);
 
-        if (ec)
+        if (ec) {
+            _log.at_transport_error(ec);
             return do_shutdown(ec);
+        }
 
         auto buff = asio::buffer(_buffer_ptr->data(), min_packet_sz);
         asio::async_read(

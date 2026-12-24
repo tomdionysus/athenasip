@@ -78,6 +78,13 @@ void apply_profile(Bencode& command, Flags::Profile profile, bool source_wants_m
   }
 }
 
+// Blocking on its own withholds only event packets, and rtpengine plays the events as tones; silence replaces either,
+// but only in what leaves the delay buffer, so there has to be one: two frames, long enough to hear a tone.
+void apply_silence(Bencode& command) {
+  command.set("DTMF-security", Bencode(std::string("silence")));
+  command.set("delay-buffer", Bencode(std::int64_t{40}));
+}
+
 // Converts key presses between two legs that send them differently (docs/behaviour.md, dtmf). A leg that sends events
 // must be answered with telephone-event or it may not send them (RFC 3264 section 6.1), so it is never stripped:
 // consume keeps it from a leg that takes tones and converts, and accept offers it on and takes it back when refused.
@@ -93,11 +100,10 @@ void apply_dtmf(Bencode& command, const Flags& flags, bool answering, const std:
   if (*from == Dtmf::Info || to == Dtmf::Info) names.push_back(Bencode(std::string("inject DTMF")));
 
   // A leg that speaks INFO is told of key presses by INFO, not by the events or tones the other leg sent: they are
-  // reported to this node, tones only when they are listened for. Blocking on its own withholds only event packets, and
-  // rtpengine would play the events as tones; silence replaces either.
+  // reported to this node, tones only when they are listened for.
   if (to == Dtmf::Info) {
     names.push_back(Bencode(std::string("block DTMF")));
-    command.set("DTMF-security", Bencode(std::string("silence")));
+    apply_silence(command);
     if (*from == Dtmf::Inband) names.push_back(Bencode(std::string("detect DTMF")));
     if (!events_destination.empty()) command.set("DTMF-log-dest", Bencode(events_destination));
   }
@@ -905,15 +911,35 @@ void RtpengineMediaEngine::answer(plugins::Executor on, std::shared_ptr<Call> ca
   apply_dtmf(command, flags, true, _events_destination);
   if (const auto advertise = _advertise_for(flags); !advertise.empty()) command.set("media-address", Bencode(advertise));
 
-  _call_request(std::move(command), recorded_engine(call), call->id, [call, on, handler = std::move(handler)](Answered answered) mutable {
-    const auto error = answered.error.empty() ? _error_of(answered.reply) : answered.error;
-    if (!error.empty()) return complete_media(std::move(on), call, {}, std::move(handler), Result::failure(error));
+  // In a new call's offer the offering end had no media for a block to apply to, so what it sends towards an end that
+  // speaks INFO is blocked now that both are there.
+  std::optional<Bencode> block;
+  if (flags.dtmf_from == types::MediaPolicy::Dtmf::Info && flags.dtmf_to && flags.dtmf_to != flags.dtmf_from) {
+    block = _command("block DTMF", call);
+    block->set("from-tag", Bencode(tags.from));
+    if (flags.dtmf_to == types::MediaPolicy::Dtmf::Inband) block->set("flags", Bencode::list({Bencode(std::string("detect DTMF"))}));
+    apply_silence(*block);
+  }
 
-    auto sdp = answered.reply->string_at("sdp");
-    if (sdp.empty()) return complete_media(std::move(on), call, {}, std::move(handler), Result::failure("rtpengine answered ok with no sdp"));
+  auto self = shared_from_this();
+  _call_request(std::move(command), recorded_engine(call), call->id,
+                [this, self, call, on, block = std::move(block), handler = std::move(handler)](Answered answered) mutable {
+                  const auto error = answered.error.empty() ? _error_of(answered.reply) : answered.error;
+                  if (!error.empty()) return complete_media(std::move(on), call, {}, std::move(handler), Result::failure(error));
 
-    complete_media(std::move(on), call, answered.engine, std::move(handler), Result::success(std::move(sdp)));
-  });
+                  auto sdp = answered.reply->string_at("sdp");
+                  if (sdp.empty()) return complete_media(std::move(on), call, {}, std::move(handler), Result::failure("rtpengine answered ok with no sdp"));
+
+                  if (!block) return complete_media(std::move(on), call, answered.engine, std::move(handler), Result::success(std::move(sdp)));
+
+                  // Refused or lost, the call stands: the far end hears the key presses as well as being told of them.
+                  _call_request(std::move(*block), answered.engine, call->id,
+                                [this, self, call, on, engine = answered.engine, sdp = std::move(sdp), handler = std::move(handler)](Answered blocked) mutable {
+                                  const auto refused = blocked.error.empty() ? _error_of(blocked.reply) : blocked.error;
+                                  if (!refused.empty()) _logger->warn("Key presses are not blocked on call " + call->id + ": " + refused);
+                                  complete_media(std::move(on), call, engine, std::move(handler), Result::success(std::move(sdp)));
+                                });
+                });
 }
 
 void RtpengineMediaEngine::release(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) {

@@ -25,7 +25,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more. A job that outlives its claim runs on without one (the listener
-  build did, 09:25Z to 10:46Z on 2026-12-24): give a long job an honest `until`, or stop it at that time.
+  build did, 09:25Z to 10:46Z on 2026-12-24; the repin's build on corvus-neptune did from 20:51Z or earlier to 21:18Z,
+  its claim gone before its `until` of 21:28Z, cause not known): give a long job an honest `until`, look at the claim at
+  every check-in, and stop the job if it is gone.
+- corvus-mars ended three boots abruptly on 2026-12-24, 42 to 84 minutes in, nothing logged: no long job there until the
+  maintainer has looked at it. In Docker on neptune and jupiter, root is remapped: run with `--userns host`.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (20), `--lua` (20 expected, last whole at 18),
   `--rtpengine` (34), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
@@ -37,9 +41,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The node audit is with the coordinating session (Any number of nodes, below), which sequences its fixes with
   the maintainer: no code for them until then. What landed on 2026-12-24 is in `TODO/COMPLETED.md`.
 - In progress: the repin to Dannan `0.15.0` with Boost 1.92.0, on `feature/dannan-0.15` (worktree
-  `build/dtmf`): the tests, `src/`, the build files and the docs are written, and nothing is compiled yet. Next: `tools/ci.sh deps` and
-  `release` on a build machine (the wait is queued), the new tests seen red where practical, then the merge into
-  `develop` and the record. The release notes owe a migration note: every cluster makes a new CA and certificates before
+  `build/dtmf`): the tests, `src/`, the build files and the docs are written. `tools/ci.sh deps`, Dannan 0.15.0 and our core library
+  build in a clean trixie container (corvus-neptune, 2026-12-24); two name clashes are fixed (`7cc3d9e`), and the rest of
+  the build and the suite run on jupiter from a copy of that tree (`build/flows/repin-suite.sh`, its log beside it).
+  Next: the suite green, then the merge into `develop` and the record; then remove `/root/athenasip-repin`, the container
+  and image `athenasip-repin` from jupiter, neptune and corvus-mars. The release notes owe a migration note: every cluster makes a new CA and certificates before
   the upgrade (`docs/certificates.md`, Moving a cluster from P-256); node-b and node-c get theirs with their deploys.
   `main.cpp` stops and joins the global io_context's thread before the peer clock goes (`detail::IoThreadStop`), since
   the Core's end closes its peer flows on that thread. The cluster CA becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.

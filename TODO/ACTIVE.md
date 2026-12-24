@@ -36,9 +36,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (Do not prefer nodes, below), rsync the tree and run `release` first.
 - In progress: the DTMF scenarios on `feature/dtmf-scenarios` (worktree `build/dtmf`). Their first run
   found the conversions wrong (DTMF, every flavour, below); the tests (`2bc6027`), the fix (`ace3759`)
-  and a scenario more (`b8ca968`) are committed and **not built or run**. Next: `build/flows/dtmf-build.sh`
-  on neptune in `/root/athenasip-plugin` (the new tests against the old engine code must fail, then the
-  whole suite), then `build/flows/dtmf-e2e.sh` on the same tree (every DTMF scenario, two controls
+  and a scenario more (`b8ca968`) are committed. Built on neptune 2026-12-24: two of the new tests failed
+  against the old engine code, and with the fix the suite passed, 1743 and 5 skipped. Next, in
+  `/root/athenasip-plugin` there with one core claimed: `dtmf-e2e.sh` (every DTMF scenario, two controls
   that must fail, the three full passes); then record, merge to `develop`, push.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
@@ -747,7 +747,7 @@ Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
       `dtmf-events` passes. `test/e2e/dtmf.py` writes the captures sipp plays and listens at the
       callee's media port, sipp having no way to assert on RTP. Left to run after the fixes: the two
       controls that must fail, and the three `run.sh` passes in full.
-- [ ] **Found by them (2026-12-24); fixed in `apply_dtmf`, not proved yet**
+- [ ] **Found by them (2026-12-24); fixed in `apply_dtmf`, not yet proved against rtpengine**
       (`src/media/rtpengine_media_engine.cpp`), from rtpengine 12.5's ng documentation:
       - INFO to events: the offer onward from an `info` leg had no telephone-event, so the far end heard
         only tones. It is offered now (`codec transcode`), unless the far leg is set to `inband`.

@@ -48,11 +48,22 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - On jupiter, kept for the next builds: `/root/athenasip-repin` and the image `athenasip-repin:deps` (trixie with Boost
   1.92.0, Redis and a broker), run by `build/flows/repin-suite.sh`, which gives the broker a TLS listener too. Remove both
   when `dannan::config` has landed.
-- Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`,
-  at AthenaSIP's next minor; its
-  `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
-  `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
-  `src/config_schema.cpp`; (3) the rest of Next.
+- Next, in order: (1) `dannan::config`, for the next minor, not started (no branch, no code); (2) the rest of Next. The
+  harness items left need no work now (The harnesses, below).
+- `dannan::config`, as read on 2026-12-24 (`../dannan/docs/config.md`; read the header at tag 0.15.0, not the working tree):
+  - It gives the layers defaults, file, `secrets.yaml` beside it, environment (`ATHENASIP_<KEY>`), flags (`--<key>`),
+    and says which layer gave each value. Today `Config::load_from_yaml` (`src/config.cpp:24`) reads the file only, and
+    `main.cpp` finds it by `$ATHENASIP_CONFIG`, which the pattern keeps.
+  - Our YAML keys already follow its rule and `log.level` and `log.format` are its names, so no key need change. Only
+    `log.level: all` is missing here.
+  - The setting list comes from `build()` in `src/config_schema.cpp:33`, so a setting is still named once. The
+    plugin sections (`datastore`, `events`, `media`, `policy`, `push`) and `http.api.ice_servers` are read whole as node
+    settings, which have no flag or variable.
+  - To settle while drawing it: the URL keys inside plugin sections (`datastore.url` and the like) want an override, and a
+    node setting has none; secrets (`turn_shared_secret`, a password in `datastore.url`) stay off the command line; the old
+    `cluster.*` keys clash with Dannan's own `cluster.key`; the flags must not collide with `main.cpp`'s own
+    (`--check`, `--ca-init`, `--print-schema`).
+  - A question for the maintainer only if the reading leaves one.
 - Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
   datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside

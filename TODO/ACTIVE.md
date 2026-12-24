@@ -14,11 +14,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`
   (`TODO/COMPLETED.md`, 2026-12-24), and with them the dependency order. Hosted CI on that push is to be read.
-- In progress, for Tir Admin: `feature/stand-in` (worktree `build/stand-in`), a stand-in node that serves the
-  built plugin and an API with invented records (`console/src/standin/`, `npm run stand-in`;
-  `docs/console-plugin.md`). Written, not run. Next: `build/flows/standin.sh` in a Node 26 container on one
-  claimed core, merge, then give Tir Admin's session the commit and the command. It mounts the module in its
-  own console, so no stand-in console is needed. The dependency report has gone to the coordinating session.
+- With Tir Admin: the stand-in node is on `develop` (`npm run build && npm run stand-in`,
+  `docs/console-plugin.md`); its session mounts our module against it in Chromium, Firefox and WebKit and
+  reports back. We have not mounted it in a browser ourselves.
 - Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more.

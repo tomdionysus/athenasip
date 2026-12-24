@@ -4475,3 +4475,16 @@ Tir Admin console (`docs/console-plugin.md`). Not live: it goes live with sign-o
   scaling (the others check the stylesheets); then 279 passed of 279, with the typecheck and both builds.
 - The claim was taken back before 05:55Z while the run went on, so its end and the TLS check shared the machine
   with another session's claim.
+
+## A stand-in node for the Tir Admin plugin (2026-12-24)
+
+`console/src/standin/`: the console's API over the in-memory node, and the build's files, on 127.0.0.1:4191,
+with the real node's CORS answers for any loopback origin. `npm run stand-in` after a build. Tir Admin
+mounts the module in its own console, so it needed a node from us and not a console, as the plan had said.
+
+- Seven new tests, all red against a stub that answers 404, then green. The console gate (arm64, one core):
+  286 tests in 37 files, both builds. Run by itself, it gave the manifest, the module (840 kB), a 401
+  without a token and the realms with one.
+- The first default port, 4190, is on the fetch standard's blocked list: no browser would have opened it.
+  The run over real HTTP found it; the tests, on a free port, could not.
+- Not checked here: the module mounted in a browser against it. Tir Admin's session does that.

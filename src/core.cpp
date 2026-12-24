@@ -7,8 +7,6 @@
 
 #include "core.h"
 
-#include "headers/sip_identity_header.h"
-
 #include <algorithm>
 #include <atomic>
 #include <boost/asio/connect.hpp>
@@ -24,6 +22,7 @@
 #include "channel.h"
 #include "events/topics.h"
 #include "expiry_set.h"
+#include "headers/sip_identity_header.h"
 #include "local_ua.h"
 #include "notifier.h"
 #include "policy/builtin_policy.h"
@@ -138,12 +137,13 @@ void Core::auth_failed(const SIPMessage& message, const std::string& aor, const 
   const auto outcome = _auth_guard->failed(source, aor);
   const auto seconds = config ? config->sip_auth_ban_seconds : 0;
   if (outcome.banned) _logger->warn("Banned " + source + " for " + std::to_string(seconds) + " seconds after repeated authentication failures");
-  if (outcome.closed) _logger->warn("Closed " + aor + " to unknown addresses for " + std::to_string(seconds) + " seconds after repeated authentication failures");
+  if (outcome.closed)
+    _logger->warn("Closed " + aor + " to unknown addresses for " + std::to_string(seconds) + " seconds after repeated authentication failures");
 
   if (!events) return;
   const auto node = config ? config->sip_node_id : std::string();
-  events->publish(events::topics::auth_failed(),
-                  boost::json::serialize(boost::json::object{{"source", source}, {"aor", aor}, {"reason", why}, {"node", node}, {"at", Util::get_zulu_time()}}));
+  events->publish(events::topics::auth_failed(), boost::json::serialize(boost::json::object{
+                                                     {"source", source}, {"aor", aor}, {"reason", why}, {"node", node}, {"at", Util::get_zulu_time()}}));
 
   // The others hold it too (auth_listen).
   if (outcome.banned) {
@@ -473,27 +473,27 @@ void Core::channel_connect(std::string transport, std::string host, std::uint16_
 
         boost::asio::async_connect(*socket, results,
                                    [weak_self, socket, answer, key, secure, trunk_context, host, trunk_tls](const boost::system::error_code& ec, auto) {
-          if (ec) return answer(ChannelResult::failure("cannot reach " + key + " - " + ec.message()));
+                                     if (ec) return answer(ChannelResult::failure("cannot reach " + key + " - " + ec.message()));
 
-          auto self = weak_self.lock();
-          if (!self) return;
+                                     auto self = weak_self.lock();
+                                     if (!self) return;
 
-          if (secure) return self->_secure_flow(socket, trunk_context, host, key, trunk_tls, answer);
+                                     if (secure) return self->_secure_flow(socket, trunk_context, host, key, trunk_tls, answer);
 
-          std::shared_ptr<servers::Connection> connection = std::make_shared<servers::TCPConnection>(socket);
-          if (!connection->start()) return answer(ChannelResult::failure("cannot start the flow to " + key));
+                                     std::shared_ptr<servers::Connection> connection = std::make_shared<servers::TCPConnection>(socket);
+                                     if (!connection->start()) return answer(ChannelResult::failure("cannot start the flow to " + key));
 
-          auto channel = std::make_shared<Channel>(self->_logger->base_logger(), self, connection);
+                                     auto channel = std::make_shared<Channel>(self->_logger->base_logger(), self, connection);
 
-          // start() files the channel under the address it reached; the alias adds the name
-          // it was dialled by.
-          channel->start();
+                                     // start() files the channel under the address it reached; the alias adds the name
+                                     // it was dialled by.
+                                     channel->start();
 
-          boost::asio::post(self->_strand, [self, channel, key]() { self->channel_alias(key, channel); });
+                                     boost::asio::post(self->_strand, [self, channel, key]() { self->channel_alias(key, channel); });
 
-          self->_logger->info("Opened flow to " + key + " as " + connection->remote_endpoint_name());
-          answer(ChannelResult::success(channel));
-        });
+                                     self->_logger->info("Opened flow to " + key + " as " + connection->remote_endpoint_name());
+                                     answer(ChannelResult::success(channel));
+                                   });
       });
 }
 
@@ -518,11 +518,11 @@ std::shared_ptr<boost::asio::ssl::context> Core::_trunk_tls_for(const std::strin
   return context;
 }
 
-bool Core::cluster_tls_set(const std::string& ca, const std::string& cert, const std::string& key) {
+bool Core::cluster_tls_set(const std::string& ca, const std::string& cert, const std::string& key, const servers::PeerTransport& transport) {
   // Said by name before Dannan refuses them, so the operator is told which file and why.
-  for (const auto& [what, path, signatures] : {std::tuple{"peers.tls.ca", ca, false}, std::tuple{"peers.tls.certificate", cert, true}}) {
-    if (const auto rsa = servers::tls::rsa_in_file(path, signatures); !rsa.empty()) {
-      _logger->error(std::string(what) + " " + path + ": " + rsa + ". RSA is refused");
+  for (const auto& [what, path] : {std::pair{"peers.tls.ca", ca}, std::pair{"peers.tls.certificate", cert}}) {
+    if (const auto fault = servers::tls::not_cluster_grade(path); !fault.empty()) {
+      _logger->error(std::string(what) + " " + path + ": " + fault + "; " + servers::tls::kClusterGradeAdvice);
       return false;
     }
   }
@@ -532,10 +532,12 @@ bool Core::cluster_tls_set(const std::string& ca, const std::string& cert, const
     tls.trust = std::make_shared<dannan::listen::ClientTrust>(ca);
     tls.certificate = std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{cert, key, {}});
     tls.minimum = dannan::listen::TlsVersion::tls13;
+    tls.tuning.groups = transport.algorithms.groups;
+    tls.tuning.signature_algorithms = transport.algorithms.signature_algorithms;
 
     dannan::listen::ConnectorConfig connector;
     connector.name = "peers";
-    _peer_connector = std::make_unique<dannan::listen::StreamConnector>(detail::get_global_io_context(), std::move(connector));
+    _peer_connector = std::make_unique<dannan::listen::StreamConnector>(detail::get_global_io_context(), std::move(connector), transport.time);
     _peer_tls = std::move(tls);
   } catch (const std::exception& e) {
     _logger->error("Cannot load the cluster's certificates for flows to peers - " + std::string(e.what()));
@@ -614,7 +616,8 @@ void Core::_secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, st
     if (trunk && trunk->allow_rsa) {
       std::unique_ptr<X509, decltype(&X509_free)> peer(SSL_get1_peer_certificate(stream->native_handle()), X509_free);
       if (peer && servers::tls::is_rsa(X509_get0_pubkey(peer.get()))) {
-        self->_logger->warn("TLS to trunk " + trunk->trunk + " at " + key + " accepted the carrier's RSA certificate (tls_allow_rsa); RSA is refused everywhere else");
+        self->_logger->warn("TLS to trunk " + trunk->trunk + " at " + key +
+                            " accepted the carrier's RSA certificate (tls_allow_rsa); RSA is refused everywhere else");
       }
     }
 

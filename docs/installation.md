@@ -13,13 +13,13 @@ sudo curl -fsSLo /etc/apt/sources.list.d/tomcully.sources https://tomcully.com/a
 sudo apt update && sudo apt install athenasip
 ```
 
-Or build one from a checkout, with debhelper. It builds on Debian's own Boost, so the package
-depends only on what Debian ships: Boost, OpenSSL, yaml-cpp, nghttp2 and Lua. `tools/ci.sh deps`
-installs the build's packages.
+Or build one from a checkout, with debhelper. `tools/ci.sh deps`
+installs the build's packages, the stack's Boost among them (needed to build only), and
+`libdannan-dev` comes from the apt repository above.
 
 ```bash
 sudo tools/ci.sh deps
-sudo apt install debhelper
+sudo apt install debhelper libdannan-dev
 dpkg-buildpackage -us -uc -b
 sudo apt install ../athenasip_*.deb
 ```

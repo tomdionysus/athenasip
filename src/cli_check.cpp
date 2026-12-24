@@ -34,6 +34,7 @@
 #include "policy/policy.h"
 #include "servers/stream_connection.h"
 #include "servers/tls_context.h"
+#include "servers/tls_policy.h"
 #include "stun.h"
 #include "types/sip_uri.h"
 #include "types/trunk.h"
@@ -104,16 +105,33 @@ CheckLine check_certificate(const std::shared_ptr<loggers::Logger>& logger, cons
   return line(false, what, (cert.empty() ? std::string("no certificate") : cert) + " - cannot be loaded with " + (key.empty() ? std::string("no key") : key));
 }
 
+// Loads this node's cluster certificate the way the inter-node listener does.
+CheckLine check_cluster_certificate(const Config& config) {
+  const auto what = "cluster certificate";
+  const auto& path = config.peers_certificate;
+  if (path.empty() || config.peers_key.empty()) return line(false, what, path.empty() ? "no certificate" : path + " - no key");
+  if (const auto fault = servers::tls::not_cluster_grade(path); !fault.empty()) {
+    return line(false, what, path + " - " + fault + "; " + servers::tls::kClusterGradeAdvice);
+  }
+
+  try {
+    dannan::listen::Certificates loaded(dannan::listen::CertificatePaths{path, config.peers_key, config.peers_ca});
+  } catch (const std::exception& e) {
+    return line(false, what, path + " - cannot be loaded: " + e.what());
+  }
+  return line(true, what, path);
+}
+
 }  // namespace
 
 // Built as Core::cluster_tls_set builds the node's own connector.
-CheckLine check_peer(const Config& config, const NodeDirectory::Node& node) {
+CheckLine check_peer(const Config& config, const NodeDirectory::Node& node, const servers::PeerTransport& transport) {
   const auto what = "peer " + node.id;
   const auto where = node.cluster_address + ":" + std::to_string(node.cluster_port);
 
   for (const auto& path : {config.peers_ca, config.peers_certificate}) {
-    if (const auto rsa = servers::tls::rsa_in_file(path, path == config.peers_certificate); !rsa.empty()) {
-      return line(false, what, where + " - " + path + ": " + rsa + ", and RSA is refused");
+    if (const auto fault = servers::tls::not_cluster_grade(path); !fault.empty()) {
+      return line(false, what, where + " - " + path + ": " + fault + "; " + servers::tls::kClusterGradeAdvice);
     }
   }
 
@@ -124,11 +142,13 @@ CheckLine check_peer(const Config& config, const NodeDirectory::Node& node) {
     tls.trust = std::make_shared<dannan::listen::ClientTrust>(config.peers_ca);
     tls.certificate = std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{config.peers_certificate, config.peers_key, {}});
     tls.minimum = dannan::listen::TlsVersion::tls13;
+    tls.tuning.groups = transport.algorithms.groups;
+    tls.tuning.signature_algorithms = transport.algorithms.signature_algorithms;
     tls.server_name = node.cluster_address;
 
     dannan::listen::ConnectorConfig settings;
     settings.name = "peers";
-    connector = std::make_unique<dannan::listen::StreamConnector>(io, std::move(settings));
+    connector = std::make_unique<dannan::listen::StreamConnector>(io, std::move(settings), transport.time);
   } catch (const std::exception& e) {
     return line(false, what, where + " - this node's cluster certificates cannot be loaded: " + e.what());
   }
@@ -233,7 +253,8 @@ CheckLine check_address(const Config& config) {
 
 }  // namespace
 
-std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::shared_ptr<Config> config, const ConnectAndWait& connect_and_wait) {
+std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::shared_ptr<Config> config, const ConnectAndWait& connect_and_wait,
+                             const servers::PeerTransport& transport) {
   std::vector<CheckLine> lines;
 
   // Held open for the trunks, read below.
@@ -283,16 +304,16 @@ std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::share
   if (config->http_tls_enable) lines.push_back(check_certificate(logger, "http certificate", config->http_tls_cert(), config->http_tls_key()));
 
   if (config->peers_enable) {
-    lines.push_back(check_certificate(logger, "cluster certificate", config->peers_certificate, config->peers_key));
-    if (const auto rsa = servers::tls::rsa_in_file(config->peers_ca); !rsa.empty()) {
-      lines.push_back(line(false, "cluster CA", config->peers_ca + " - " + rsa + ", and RSA is refused: make the CA with an EC key"));
+    lines.push_back(check_cluster_certificate(*config));
+    if (const auto fault = servers::tls::not_cluster_grade(config->peers_ca); !fault.empty()) {
+      lines.push_back(line(false, "cluster CA", config->peers_ca + " - " + fault + "; " + servers::tls::kClusterGradeAdvice));
     }
 
     std::size_t peers = 0;
     for (const auto& node : nodes->list(std::chrono::seconds::max())) {
       if (node.id == config->sip_node_id || node.status != "ok" || node.cluster_address.empty() || node.cluster_port == 0) continue;
 
-      lines.push_back(check_peer(*config, node));
+      lines.push_back(check_peer(*config, node, transport));
       peers++;
     }
 

@@ -17,6 +17,7 @@
 #include "loggers/logger.h"
 #include "node_directory.h"
 #include "plugins/plugin.h"
+#include "servers/peer_transport.h"
 #include "types/trunk.h"
 
 namespace athenasip::cli {
@@ -35,7 +36,8 @@ struct CheckLine {
 using ConnectAndWait = std::function<plugins::Status(const std::function<void(plugins::Executor, plugins::StatusHandler)>&)>;
 
 // Every check, in start-up order. The configuration must already have loaded.
-std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::shared_ptr<Config> config, const ConnectAndWait& connect_and_wait);
+std::vector<CheckLine> check(std::shared_ptr<loggers::Logger> logger, std::shared_ptr<Config> config, const ConnectAndWait& connect_and_wait,
+                             const servers::PeerTransport& transport);
 
 // Sends an OPTIONS for a trunk to one hop and answers the response's start line, or why there was none.
 using TrunkProbe = std::function<plugins::Result<std::string>(const types::Trunk& trunk, const dns::Hop& hop)>;
@@ -52,7 +54,7 @@ plugins::Result<std::string> options_probe(const types::Trunk& trunk, const dns:
 
 // A mutual TLS handshake with a peer's inter-node listener, over the connector the node dials peers with: this node's
 // cluster certificate is presented, and the peer's is verified against the cluster CA and the address dialled.
-CheckLine check_peer(const Config& config, const NodeDirectory::Node& node);
+CheckLine check_peer(const Config& config, const NodeDirectory::Node& node, const servers::PeerTransport& transport);
 
 // A URL with its password masked, for printing.
 std::string redacted(const std::string& url);

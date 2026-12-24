@@ -31,7 +31,9 @@
 #include "events/event_system_drivers.h"
 #include "events/topics.h"
 #include "global_io_context.h"
+#include "helpers/ec_authority_helper.h"
 #include "helpers/fake_resolver_helper.h"
+#include "helpers/peer_transport_helper.h"
 #include "helpers/sync_datastore_helper.h"
 #include "media/media_engine_drivers.h"
 #include "mocks/logger_mock.h"
@@ -70,7 +72,9 @@ struct CheckFixture {
     config->media_url = "builtin://";
   }
 
-  std::vector<cli::CheckLine> run() { return cli::check(logger, config, wait_for); }
+  PeerTransportFixture peers;
+
+  std::vector<cli::CheckLine> run() { return cli::check(logger, config, wait_for, peers.transport); }
 
   static const cli::CheckLine* find(const std::vector<cli::CheckLine>& lines, const std::string& what) {
     for (const auto& line : lines) {
@@ -351,17 +355,44 @@ TEST(CliCheckTest, SaysWhetherPeersReachThisNode) {
 
   // As main runs it: a driver that keeps working after connecting, as MQTT does, needs an executor that outlives
   // the connect.
-  const auto lines = cli::check(f.logger, f.config, [](const std::function<void(plugins::Executor, plugins::StatusHandler)>& start) {
+  const auto connect_and_wait = [](const std::function<void(plugins::Executor, plugins::StatusHandler)>& start) {
     std::promise<plugins::Status> promise;
     auto future = promise.get_future();
     start(detail::get_global_io_context().get_executor(), [&promise](plugins::Status status) { promise.set_value(std::move(status)); });
     return future.get();
-  });
+  };
+  const auto lines = cli::check(f.logger, f.config, connect_and_wait, f.peers.transport);
 
   const auto* reached = CheckFixture::find(lines, "reached by peers");
   ASSERT_NE(reached, nullptr) << cli::report(lines);
   EXPECT_FALSE(reached->ok);
   EXPECT_NE(reached->detail.find("node-b"), std::string::npos) << reached->detail;
+}
+
+// The cluster's certificates are ML-DSA-65 only (Decisions, 2026-12-24): --check names each file of a cluster made
+// before that, so the operator knows to make a new authority before the node refuses to start.
+TEST(CliCheckTest, AnEcClusterCertificateAndAuthorityFailTheCheckByName) {
+  const auto root = std::filesystem::temp_directory_path() / ("athenasip-check-ec-" + std::to_string(::getpid()));
+  EcAuthority authority(root);
+  authority.issue("node-a", "DNS:node-a");
+
+  CheckFixture f;
+  f.config->peers_enable = true;
+  f.config->peers_ca = authority.file("ca.crt");
+  f.config->peers_certificate = authority.file("node-a.crt");
+  f.config->peers_key = authority.file("node-a.key");
+  const auto lines = f.run();
+
+  std::error_code ignored;
+  std::filesystem::remove_all(root, ignored);
+
+  for (const std::string what : {"cluster certificate", "cluster CA"}) {
+    const auto* checked = CheckFixture::find(lines, what);
+    ASSERT_NE(checked, nullptr) << what << "\n" << cli::report(lines);
+    EXPECT_FALSE(checked->ok) << what;
+    EXPECT_NE(checked->detail.find("ML-DSA-65"), std::string::npos) << checked->detail;
+    EXPECT_NE(checked->detail.find("--ca-init"), std::string::npos) << checked->detail;
+  }
 }
 
 // lua:// loads its scripts at --check, so one that does not compile is found there, with its file and line.

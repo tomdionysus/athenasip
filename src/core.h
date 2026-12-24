@@ -24,10 +24,10 @@
 #include "auth_guard.h"
 #include "call.h"
 #include "config.h"
+#include "dannan/listen/connector.h"
 #include "datastores/datastore.h"
 #include "dialogs.h"
 #include "digest.h"
-#include "dannan/listen/connector.h"
 #include "dns/sip_locator.h"
 #include "events/event_system.h"
 #include "expiry_set.h"
@@ -42,6 +42,7 @@
 #include "push/push_service.h"
 #include "push_refresher.h"
 #include "rtp/rtp_relay_set.h"
+#include "servers/peer_transport.h"
 #include "servers/server.h"
 #include "sip_message.h"
 #include "timer_source.h"
@@ -151,8 +152,8 @@ class Core : public std::enable_shared_from_this<Core> {
   void locator_set(std::shared_ptr<dns::SipLocator> locator) { _locator = std::move(locator); }
 
   // The cluster's certificates, for the TLS flows this node opens to its peers. False when
-  // they cannot be loaded.
-  bool cluster_tls_set(const std::string& ca, const std::string& cert, const std::string& key);
+  // they cannot be loaded, or are not ML-DSA-65.
+  bool cluster_tls_set(const std::string& ca, const std::string& cert, const std::string& key, const servers::PeerTransport& transport);
 
   // The flow to a next hop, opening one when there is none (RFC 3261 18.1.1): TCP is
   // dialled, UDP leaves by a listener's socket, and TLS needs cluster_tls_set and reaches

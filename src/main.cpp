@@ -43,6 +43,8 @@
 #include "config.h"
 #include "config_schema.h"
 #include "core.h"
+#include "dannan/contract/time_source.h"
+#include "dannan/crypto/openssl/standard.h"
 #include "datastores/datastore.h"
 #include "datastores/datastore_drivers.h"
 #include "dns/resolver.h"
@@ -62,8 +64,8 @@
 #include "push/push_service.h"
 #include "push/push_service_drivers.h"
 #include "rtp/rtp_relay.h"
-#include "servers/tcp_server.h"
 #include "servers/peer_server.h"
+#include "servers/tcp_server.h"
 #include "servers/tls_server.h"
 #include "servers/udp_server.h"
 #include "servers/websocket_server.h"
@@ -284,9 +286,17 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
+  // What the inter-node listener and connector run on. Made here, before the Core and the servers it is handed to, so it
+  // outlives them.
+  const dannan::contract::SteadyTimeSource peer_time;
+  const dannan::crypto::openssl::StandardSuite peer_suite;
+  const servers::PeerTransport peer_transport{&peer_time, peer_suite.suite().tls};
+  // The Core's end closes its flows to peers on the global io_context's thread, which reads that clock.
+  const athenasip::detail::IoThreadStop io_stopped(athenasip::detail::global_io_thread());
+
   // --check tries each thing the node needs, with drivers of its own, and exits.
   if (options.check) {
-    auto lines = cli::check(logger, config, connect_and_wait);
+    auto lines = cli::check(logger, config, connect_and_wait, peer_transport);
 
     // The configuration loaded, or this would not be reached.
     lines.insert(lines.begin(), cli::CheckLine{true, "configuration", config_path.string()});
@@ -648,9 +658,9 @@ int main(int argc, char* argv[]) {
   // The inter-node listener (peers.listen): Dannan's, mutual TLS, admitting only certificates the cluster CA signed.
   // The same certificates secure the flows this node opens to its peers, over Dannan's connector.
   if (config->peers_enable) {
-    auto peerServer = std::make_shared<servers::PeerServer>(logger, core, config->peers_address, config->peers_port);
+    auto peerServer = std::make_shared<servers::PeerServer>(logger, core, config->peers_address, config->peers_port, peer_transport);
     if (!peerServer->open(config->peers_ca, config->peers_certificate, config->peers_key) ||
-        !core->cluster_tls_set(config->peers_ca, config->peers_certificate, config->peers_key)) {
+        !core->cluster_tls_set(config->peers_ca, config->peers_certificate, config->peers_key, peer_transport)) {
       logger->error("Cannot start the inter-node listener (peers)");
       datastore->close();
       return -4;

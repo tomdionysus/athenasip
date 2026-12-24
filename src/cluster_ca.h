@@ -14,7 +14,7 @@
 // signed.
 //
 // One directory holds ca.key and ca.crt, then <node>.key and <node>.crt per node. Keys are
-// EC P-256, readable by their owner only. The CA lasts ten years and a node certificate
+// ML-DSA-65, readable by their owner only. The CA lasts ten years and a node certificate
 // two; renew by issuing again with replace.
 namespace athenasip::ca {
 

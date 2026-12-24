@@ -49,6 +49,14 @@ std::string own_rsa(boost::asio::ssl::context& context);
 // what reports that.
 std::string rsa_in_file(const std::string& path, bool signatures = false);
 
+// The cluster's certificates are ML-DSA-65 only (the maintainer, 2026-12-24). Empty when every certificate in a PEM
+// file has an ML-DSA-65 key and signature; otherwise the first that has not, and what it has. A file that cannot be
+// read answers empty, as rsa_in_file does.
+std::string not_cluster_grade(const std::string& path);
+// What an operator does about one.
+inline constexpr const char* kClusterGradeAdvice =
+    "the cluster's certificates are ML-DSA-65 only: make a new CA with athenasip --ca-init and each node's certificate from it with --ca-node";
+
 using VerifyCallback = std::function<bool(bool, boost::asio::ssl::verify_context&)>;
 // The chain fails at any certificate whose key is RSA, after `inner` (the host name check, typically) has passed it.
 // With `allow_rsa`, `inner` alone.

@@ -39,7 +39,8 @@ node can reach. Each node needs to reach:
 ## 2. Certificates
 
 Nodes talk SIP to each other over mutual TLS, with a certificate authority the cluster
-makes for itself. On one machine:
+makes for itself. Its certificates are ML-DSA-65; a cluster made by 0.14 or earlier has P-256
+ones and needs new ([Certificates](certificates.md#moving-a-cluster-from-p-256)). On one machine:
 
 ```sh
 athenasip --ca-init

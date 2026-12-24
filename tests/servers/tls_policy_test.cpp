@@ -27,6 +27,7 @@
 #include <string>
 
 #include "../mocks/logger_mock.h"
+#include "cluster_ca.h"
 #include "servers/tls_context.h"
 
 using namespace athenasip;
@@ -40,7 +41,7 @@ std::string ec_cert() { return source("tls/snakeoil.cer"); }
 std::string ec_key() { return source("tls/snakeoil.key"); }
 std::string rsa_cert() { return source("tls/rsa-test.cer"); }
 std::string rsa_key() { return source("tls/rsa-test.key"); }
-std::string ca() { return source("tls/ca/snakeca.crt"); }
+std::string ca_cert() { return source("tls/ca/snakeca.crt"); }
 
 using KeyPtr = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
 using CertPtr = std::unique_ptr<X509, decltype(&X509_free)>;
@@ -145,7 +146,7 @@ void plain_server(ssl::context& context, const std::string& cert, const std::str
 // The node's own client, as its push, Redis, MQTT and trunk clients make one.
 void node_client(ssl::context& context) {
   tls::harden(context);
-  context.load_verify_file(ca());
+  context.load_verify_file(ca_cert());
   context.set_verify_mode(ssl::verify_peer);
 }
 
@@ -177,6 +178,23 @@ TEST(TlsPolicyTest, AListenerRefusesAChainSignedWithRsa) {
   EXPECT_TRUE(tls::rsa_in_file(ec_cert(), true).empty());
 }
 
+// A cluster file holds ML-DSA-65 and nothing else (Decisions, 2026-12-24): the first certificate that is not is named,
+// with what it is, and RSA is named as refused. A file that cannot be read is left to whatever loads it.
+TEST(TlsPolicyTest, AClusterFileThatIsNotMlDsa65IsNamed) {
+  const auto root = std::filesystem::temp_directory_path() / ("athenasip-cluster-file-" + std::to_string(::getpid()));
+  ASSERT_TRUE(athenasip::ca::init(root.string()).ok);
+  ASSERT_TRUE(athenasip::ca::issue_node(root.string(), "node-a", {}).ok);
+
+  EXPECT_EQ(tls::not_cluster_grade((root / "ca.crt").string()), "");
+  EXPECT_EQ(tls::not_cluster_grade((root / "node-a.crt").string()), "");
+  EXPECT_NE(tls::not_cluster_grade(ec_cert()).find("EC key"), std::string::npos) << tls::not_cluster_grade(ec_cert());
+  EXPECT_NE(tls::not_cluster_grade(rsa_cert()).find("RSA is refused"), std::string::npos) << tls::not_cluster_grade(rsa_cert());
+  EXPECT_EQ(tls::not_cluster_grade((root / "missing.crt").string()), "");
+
+  std::error_code ignored;
+  std::filesystem::remove_all(root, ignored);
+}
+
 // The cluster's authority is never RSA, so mutual TLS will not trust one.
 TEST(TlsPolicyTest, MutualTlsRefusesAnRsaAuthority) {
   auto logger = std::make_shared<MockLogger>();
@@ -185,7 +203,7 @@ TEST(TlsPolicyTest, MutualTlsRefusesAnRsaAuthority) {
   EXPECT_FALSE(servers::require_peer_certificates(logger, rsa, rsa_cert()));
 
   ssl::context ec(ssl::context::tls_server);
-  EXPECT_TRUE(servers::require_peer_certificates(logger, ec, ca()));
+  EXPECT_TRUE(servers::require_peer_certificates(logger, ec, ca_cert()));
 }
 
 // A peer presenting an RSA certificate is refused, even one the cluster's authority signed.
@@ -194,17 +212,17 @@ TEST(TlsPolicyTest, MutualTlsRefusesAPeerWithAnRsaCertificate) {
 
   ssl::context server(ssl::context::tls_server);
   ASSERT_TRUE(servers::load_tls_certificates(logger, server, ec_cert(), ec_key()));
-  ASSERT_TRUE(servers::require_peer_certificates(logger, server, ca()));
+  ASSERT_TRUE(servers::require_peer_certificates(logger, server, ca_cert()));
 
   ssl::context rsa_peer(ssl::context::tls_client);
   plain_server(rsa_peer, rsa_cert(), rsa_key());
-  rsa_peer.load_verify_file(ca());
+  rsa_peer.load_verify_file(ca_cert());
   rsa_peer.set_verify_mode(ssl::verify_peer);
   EXPECT_FALSE(handshake(server, rsa_peer).ok());
 
   ssl::context ec_peer(ssl::context::tls_client);
   plain_server(ec_peer, ec_cert(), ec_key());
-  ec_peer.load_verify_file(ca());
+  ec_peer.load_verify_file(ca_cert());
   ec_peer.set_verify_mode(ssl::verify_peer);
   EXPECT_TRUE(handshake(server, ec_peer).ok());
 }
@@ -216,16 +234,14 @@ TEST(TlsPolicyTest, AClientRefusesAnRsaServer) {
   ssl::context client(ssl::context::tls_client);
   node_client(client);
 
-  const auto refused = handshake(rsa_server, client, [](auto& stream) {
-    stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost")));
-  });
+  const auto refused =
+      handshake(rsa_server, client, [](auto& stream) { stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost"))); });
   EXPECT_FALSE(refused.ok());
 
   ssl::context ec_server(ssl::context::tls_server);
   plain_server(ec_server, ec_cert(), ec_key());
-  const auto accepted = handshake(ec_server, client, [](auto& stream) {
-    stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost")));
-  });
+  const auto accepted =
+      handshake(ec_server, client, [](auto& stream) { stream.set_verify_callback(tls::refusing_rsa(ssl::host_name_verification("localhost"))); });
   EXPECT_TRUE(accepted.ok()) << accepted.client.message();
 }
 

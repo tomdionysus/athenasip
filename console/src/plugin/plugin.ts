@@ -1,6 +1,7 @@
 import type { Plugin } from 'tir-admin-ui/contract';
 import styles from '../styles.css?inline';
 import { mountAdmin } from './mount';
+import { atOurRootSize } from './remSizes';
 
 /** AthenaSIP's screens as a Tir Admin plugin; see `docs/console-plugin.md`. */
 const plugin: Plugin = {
@@ -9,7 +10,7 @@ const plugin: Plugin = {
     fetch: (input, init) => window.fetch(input, init),
     adoptStyles: (target) => {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync(styles);
+      sheet.replaceSync(atOurRootSize(styles));
       target.adoptedStyleSheets = [sheet];
     },
   }),

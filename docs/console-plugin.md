@@ -13,6 +13,9 @@ In the plugin:
 - The sections and every link are under the path the console gives, and every request goes to the
   node's origin.
 - Dialogues are drawn inside the plugin's shadow root, with the focus kept in them.
+- Sizes are those of the node's own page. That page sets `html` to 87.5% and the console does not, so the
+  plugin scales every `rem` in its styles by that (`console/src/plugin/remSizes.ts`). A `rem` in an inline
+  style is not scaled: put it in the stylesheets.
 - Where a SIP WebSocket must be guessed, it is the node's host, not the console's.
 
 `npm run build` in `console/` builds the page, then the plugin into the same directory:

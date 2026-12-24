@@ -229,7 +229,7 @@ export function SubscribersScreen({ api }: { api: AdminApi }) {
           )}
         </div>
 
-        <label className="field" style={{ maxWidth: '22rem' }}>
+        <label className="field realm-choice">
           <span>Realm</span>
           <select value={realm} onChange={(event) => setParams(event.target.value ? { realm: event.target.value } : {})}>
             <option value="">Choose a realm</option>

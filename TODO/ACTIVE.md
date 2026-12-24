@@ -9,8 +9,8 @@ update them as files move.
 **Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `e1f85f1` (run 51526804985), which holds Boost.MQTT5 and the stand-in
-  node. The run on `c66b6da`, the DTMF merge, is to be read once when it ends.
+- State: hosted CI passed in full on `636938a` (run 51548679481), which holds the DTMF merge and the cluster
+  callee check. The run on `c66b6da` was cancelled by that push.
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`
@@ -43,12 +43,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   and retried for ever, 175 MB of log in a minute; now it logs why and exits 1, as for `http.tls`. (b) Every
   accept loop (admin, TCP, TLS, WebSocket) retried at once after an error; now it waits 100 ms
   (`src/servers/accept_pause.h`). `PeerServer` uses Dannan's listener, not looked at. Seen red on
-  jupiter (2026-12-24): all six `AcceptErrorTest` cases fail without the fix. The fixed tree is still building
-  there (`build/flows/listener-build.sh`, output `build/flows/listener-build.out`, container
-  `athenasip-listeners`), paused at 11:11Z for another session's reservation: queue for one core on jupiter
-  alone (the build lives there), `docker unpause`, let it finish. Wanted: the six and the suite pass, and the
-  second of two nodes on one admin port exits 1. Then record, merge, push, release the claim, and remove
+  jupiter (2026-12-24): all six `AcceptErrorTest` cases fail without the fix. The fixed tree is building there
+  under a claim until 13:44Z (one core; container `athenasip-listeners`; output `build/flows/listener-build.out`),
+  and is paused at 13:42Z if it has not ended (`build/flows/listener-pause.out` says `ended` or `paused`). If
+  paused: release, queue for jupiter alone (the build lives there), `docker unpause`. Do not edit
+  `build/listeners` meanwhile. Wanted: the six and the suite pass (last count 1744 passed, 5 skipped, so 1750),
+  and the second of two nodes on one admin port exits 1. Then record, merge, push, release the claim, and remove
   `/root/athenasip-silence` there, `build/flows/listener-red` here and both worktrees' branches.
+- Next in hand: the push scenario, read for and designed, nothing written (Smaller, unblocked).
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -821,6 +823,21 @@ Unblocked since the console moved into this repository (2026-11-20):
       node's POST 201 after checking TTL, Urgency and the VAPID header, opens a new flow, registers
       again and must be sent the INVITE down it. Alice's `invite_bye.xml` is the caller. A second run
       that never wakes must give her 480 after `push.timeout`.
+      Found by reading (2026-12-24), for whoever writes it:
+      - Config: `push:` with `urls: ["webpush://"]`, a short `timeout` (1 to 30) and `webpush:`
+        `vapid_private_key`, `subject`, `ca_file`, `allow_private_destinations: true`. `run.sh` appends it to the
+        configuration it renders, so builtin, rtpengine and `--lua` all have it. Both keys and the certificate are
+        P-256, made in the run with `openssl`; the certificate needs the push address as an IP subjectAltName.
+      - The binding must ask for `push.refresh` + 60 seconds at least (240 by default), or it is a 423;
+        `register_message` in `test/interop/smoke.py` defaults to 60, and has no argument for parameters inside
+        the Contact URI, which the pn-* ones are.
+      - The 200 to REGISTER must carry `Feature-Caps: *;+sip.pns="webpush";+sip.vapid="<key>"` (RFC 8599 5.4,
+        12), and the `k` of the VAPID header (RFC 8292 3) must be that key.
+      - The POST must have TTL (RFC 8030 5.2), `Urgency: high`, no body, and a token whose `aud` is the push
+        server's origin, port included. Python's standard library cannot check ES256: `openssl dgst -verify` can.
+      - The woken client's Contact has a new port; the node matches it by the pn-* parameters (RFC 8599 5.3).
+      - Alice's 480 needs a scenario of its own: `invite_timeout.xml` with 480 for 408.
+      - Not checked: whether the URI parser undoes the percent-encoding `pn-prid` needs to hold a URL.
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
 - [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
 

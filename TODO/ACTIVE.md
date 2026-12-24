@@ -19,6 +19,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - With Tir Admin: the stand-in node is on `develop` (`npm run build && npm run stand-in`,
   `docs/console-plugin.md`); its session mounts our module against it in Chromium, Firefox and WebKit and
   reports back. We have not mounted it in a browser ourselves.
+  First trial (2026-12-24, module at `89761ba`, headless, stand-in node and sign-on): 8 of 8 steps in
+  Chromium and Firefox, 7 of 8 in WebKit, where no navigation link appeared for 8 s on one load; cause
+  unknown, machine shared. Change nothing until its session has rerun that step with timings, and the
+  390 px step in WebKit and Firefox. Not checked: that a change goes through after the step-up.
 - Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more.

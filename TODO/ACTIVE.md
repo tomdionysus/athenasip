@@ -767,7 +767,10 @@ Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
       (2026-12-24): `block DTMF` alone withholds event packets but still plays the events to the INFO
       phone as tones. `DTMF-security: silence` is taken from the offer but silences only what leaves the
       delay buffer (rtpengine 12.5.1.31, `codec.c`, `__buffer_delay_frame`), so it does nothing without
-      `delay-buffer`; that the two together work is to be proved. No scenario
+      `delay-buffer`. A new call's offer applies the buffer to the offering end's media before it has any
+      (`call_interfaces.c`: the block comes before `monologue_offer_answer`), so when the INFO end answers the
+      engine sends a `block DTMF` command naming the offering end. Both are written, 40 ms of buffer, and are
+      to be proved by the suite and the scenario. No scenario
       yet covers a caller on `info` told of the callee's key presses, or tones towards `info`.
 
 ### The console (`console/`, its own plan in `console/TODO/ACTIVE.md`)

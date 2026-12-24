@@ -199,5 +199,8 @@ Also check:
 - At startup, `'cluster' needs ca, cert and key: athenasip --ca-init and --ca-node make
   them (docs/certificates.md)` means a file is not named under `cluster`, and
   `Cannot load the cluster certificates` that one cannot be read.
+- `the cluster's certificates are ML-DSA-65 only` means a certificate is from an older
+  AthenaSIP, whose cluster keys were P-256, or was made by hand with another key. Make a
+  new CA and certificates: [Moving a cluster from P-256](certificates.md#moving-a-cluster-from-p-256).
 
 [Running a cluster](clustering.md) is the setup from the start.

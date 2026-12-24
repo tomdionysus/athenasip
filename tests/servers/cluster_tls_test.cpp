@@ -162,14 +162,27 @@ TEST(ClusterTlsTest, APeerWithoutOneIsRefused) {
 }
 
 // The inter-node listener never serves RSA (Decisions, 2026-11-30): an RSA certificate is refused when it opens,
-// and the reason is said.
+// and the reason is said, whether it is the node's own under a sound CA or the CA itself.
 TEST(ClusterTlsTest, TheInterNodeListenerRefusesAnRsaCertificate) {
-  CoreFixture f;
   PeerTransportFixture peers;
-  const std::string tls = std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/";
-  auto server = std::make_shared<servers::PeerServer>(f.logger, f.core, "127.0.0.1", 0, peers.transport);
-  EXPECT_FALSE(server->open(tls + "ca/snakeca.crt", tls + "rsa-test.cer", tls + "rsa-test.key"));
-  EXPECT_NE(f.logger->text().find("RSA is refused"), std::string::npos) << f.logger->text();
+  Certificates certificates;
+  const std::string rsa = std::string(ATHENA_TEST_SOURCE_DIR) + "/tls/rsa-test";
+  const auto cluster = [&certificates](const std::string& name) { return certificates.file(certificates.cluster, name); };
+
+  const auto refusal = [&peers](const std::string& ca, const std::string& certificate, const std::string& key) {
+    CoreFixture f;
+    auto server = std::make_shared<servers::PeerServer>(f.logger, f.core, "127.0.0.1", 0, peers.transport);
+    EXPECT_FALSE(server->open(ca, certificate, key));
+    return f.logger->text();
+  };
+
+  const auto own = refusal(cluster("ca.crt"), rsa + ".cer", rsa + ".key");
+  EXPECT_NE(own.find("peers.tls.certificate"), std::string::npos) << own;
+  EXPECT_NE(own.find("RSA is refused"), std::string::npos) << own;
+
+  const auto authority = refusal(rsa + ".cer", cluster("node-a.crt"), cluster("node-a.key"));
+  EXPECT_NE(authority.find("peers.tls.ca"), std::string::npos) << authority;
+  EXPECT_NE(authority.find("RSA is refused"), std::string::npos) << authority;
 }
 
 // Nor anything else that is not ML-DSA-65 (Decisions, 2026-12-24): a cluster made before that is told by name, at the

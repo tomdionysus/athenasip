@@ -13,7 +13,8 @@ tools/ci.sh e2e        # run.sh and cluster.sh, each also --lua, and trunk.sh
 The step keeps each pass's logs in `build-ci-e2e/<pass>/`. By hand, a harness wants a node
 binary (`build-ci-release/athenasip`, then `build/athenasip`, or `ATHENASIP_BIN`, with
 `ATHENASIP_LIBRARY` for a `libdannan` not installed), `curl`, and for `cluster.sh`
-`redis-server` and `mosquitto`. `run.sh` and `cluster.sh` want `python3` too.
+`redis-server` and `mosquitto`. `run.sh` and `cluster.sh` want `python3` too, and
+`run.sh` `openssl`.
 
 ```
 test/e2e/run.sh                 # every scenario, one node, built-in relay
@@ -62,7 +63,9 @@ route back to.
 
 The node starts with `--add-user`, which creates the administrator `e2e-admin`. `run.sh`
 signs in as it and provisions the realm `example.com` and subscribers `alice`, `bob`,
-`carol` and `dave` over the admin API.
+`carol`, `dave`, `erin` and `fay` over the admin API. It adds a `push:` section to the node's
+configuration, with a VAPID key and a certificate for the callee's push service made for the
+run (`openssl`).
 
 | Scenario | What it proves | Reference |
 |---|---|---|
@@ -82,6 +85,8 @@ signs in as it and provisions the realm `example.com` and subscribers `alice`, `
 | `dtmf-*-heard` | What `dtmf.py` heard at the callee's media port: audio, and exactly the digits expected, in the way expected and no other | |
 | `delayed-offer` | An INVITE with no body: the offer comes in the 200 and the answer in the ACK, and the node anchors both | RFC 3261 13.2.1; RFC 3264 5 |
 | `hold-resume` | Two re-INVITEs in the dialog: hold offers `sendonly` and is answered `recvonly`, resume offers `sendrecv`, and the direction survives the relay | RFC 3264 8.4; RFC 6337 5.3; RFC 3261 12.2.1.1 |
+| `push-wakes` | Fay's phone registers for Web Push and drops its connection; Alice's call sends one push, signed with the key the registration was given, and is held; the phone registers again over a new connection and the call is completed there (`push_callee.py`, which is the phone and the push service) | RFC 8599 5.3, 5.6, 12; RFC 8030 5; RFC 8292 |
+| `push-never-wakes` | The same, but the phone stays asleep: Alice is held for `push.timeout` and then told 480, after one push | RFC 8599 5.6.2 |
 | `presence` | A PUBLISH is given an entity tag and refreshed by it with no body; a SUBSCRIBE to the publisher's own presence is sent what it published; Expires: 0 ends the subscription with a final NOTIFY and then removes the publication | RFC 3903 4, 6; RFC 3856; RFC 6665 4.1.2.3, 4.2.1.2 |
 | `blf`, `blf-call` | Carol's BLF key for Bob (the watcher, `E2E_NET`22) is sent Bob's line as free, then confirmed while Alice calls him, then free again when the call ends | RFC 4235 3.7.1, 4.1 |
 | `invite-timeout` | An unanswered INVITE is retransmitted, gives up at timer B, and the caller is told 408 | RFC 3261 17.1.1.2 |

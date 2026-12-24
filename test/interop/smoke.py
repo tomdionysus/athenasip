@@ -71,7 +71,7 @@ def status_of(message):
     return int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
 
 
-def register_message(args, transport, branch, call_id, cseq, local, authorization=None, expires=60, contact_parameters="", supported=None):
+def register_message(args, transport, branch, call_id, cseq, local, authorization=None, expires=60, contact_parameters="", supported=None, uri_parameters=""):
     via_transport = {"udp": "UDP", "tcp": "TCP", "tls": "TLS", "ws": "WS"}[transport]
     contact_transport = "" if transport == "udp" else f";transport={transport}"
 
@@ -82,7 +82,7 @@ def register_message(args, transport, branch, call_id, cseq, local, authorizatio
         f"To: <sip:{args.user}@{args.realm}>",
         f"Call-ID: {call_id}",
         f"CSeq: {cseq} REGISTER",
-        f"Contact: <sip:{args.user}@{local}{contact_transport}>{contact_parameters}",
+        f"Contact: <sip:{args.user}@{local}{contact_transport}{uri_parameters}>{contact_parameters}",
         "Max-Forwards: 70",
         f"Expires: {expires}",
     ]

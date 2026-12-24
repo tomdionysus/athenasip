@@ -150,6 +150,29 @@ if [ "${ENGINE}" = "rtpengine" ]; then
   done
 fi
 
+# Web Push, to a push service the callee runs itself (push_callee.py): the configuration again
+# with a push section, and the keys made for the run. A binding of a client that is asleep is
+# pushed to, and its call held for PUSH_TIMEOUT.
+PUSH_TIMEOUT=5
+PUSH_DIR="${E2E_ROOT}/${E2E_WORK}/push"
+mkdir -p "${PUSH_DIR}"
+openssl ecparam -name prime256v1 -genkey -noout -out "${PUSH_DIR}/vapid.pem"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj "/CN=e2e push service" \
+  -addext "subjectAltName=IP:${UAS}" -keyout "${PUSH_DIR}/service.key" -out "${PUSH_DIR}/service.pem" 2>/dev/null
+cp "${CONFIG}/config.yaml" "${PUSH_DIR}/config.yaml"
+cat >>"${PUSH_DIR}/config.yaml" <<EOF
+
+push:
+  urls: ["webpush://"]
+  timeout: ${PUSH_TIMEOUT}
+  webpush:
+    vapid_private_key: "${PUSH_DIR}/vapid.pem"
+    subject: "mailto:e2e@example.com"
+    ca_file: "${PUSH_DIR}/service.pem"
+    allow_private_destinations: true
+EOF
+CONFIG="${PUSH_DIR}"
+
 echo "Starting the node..."
 echo "Node: ${ATHENASIP_BIN}, media engine: ${ENGINE}, policy: ${POLICY}"
 # On memory://, --add-user creates the administrator and carries on serving. The
@@ -181,6 +204,8 @@ api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"carol","passwor
 api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"dave","password":"dave-secret","behaviour":{"dtmf":"info"}}' >/dev/null
 # Erin's takes them as tones in the audio.
 api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"erin","password":"erin-secret","behaviour":{"dtmf":"inband"}}' >/dev/null
+# Fay's phone sleeps, and is woken by push.
+api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"fay","password":"fay-secret"}' >/dev/null
 
 # One end only: a scenario that registers and asserts on what came back.
 #
@@ -500,6 +525,59 @@ if [ "${ENGINE}" = "rtpengine" ]; then
       ;;
   esac
 fi
+
+# Alice calls Fay, whose phone is asleep: run_push <name> <caller's scenario> [push_callee.py argument...]
+run_push() {
+  name="$1"
+  uac_scenario="$2"
+  shift 2
+
+  case "${name}" in
+    *${FILTER}*) ;;
+    *) return 0 ;;
+  esac
+
+  echo "  ${name}"
+
+  allocate_port
+  dereg_port="${next_port}"
+  allocate_port
+  uac_port="${next_port}"
+
+  # The bindings of the run before are for the same phone, and each would be pushed to.
+  sipp "${UAS}" \
+    -sf /e2e/scenarios/deregister.xml -inf /e2e/fay.csv -au fay -ap fay-secret \
+    -p "${dereg_port}" -cid_str "${name}-uas-dereg-%u-%p@%s" \
+    -m 1 -r 1 -timeout 20s -timeout_error \
+    -nostdin "${NODE}:5060" >"${RESULTS}/${name}-uas-deregister.log" 2>&1 || true
+
+  service_start "${name}-callee" python3 test/e2e/push_callee.py --host "${NODE}" --bind "${UAS}" \
+    --user fay --password fay-secret --certificate "${PUSH_DIR}/service.pem" --key "${PUSH_DIR}/service.key" "$@"
+  for _ in $(seq 1 20); do
+    grep -q '^ready' "${RESULTS}/${name}-callee.log" 2>/dev/null && break
+    sleep 0.5
+  done
+
+  called=0
+  register_caller alice-to-fay.csv alice "${uac_port}" "${NODE}" "${RESULTS}/${name}-uac-register.log" &&
+    sipp "${UAC}" \
+      -sf "/e2e/scenarios/${uac_scenario}" -inf /e2e/alice-to-fay.csv -au alice -ap alice-secret \
+      -p "${uac_port}" -cid_str "${name}-%u-%p@%s" \
+      -m 1 -r 1 -timeout 30s -timeout_error \
+      -trace_err -error_file "/results/${name}.err" \
+      -nostdin "${NODE}:5060" >"${RESULTS}/${name}.log" 2>&1 || called=1
+
+  if service_wait "${name}-callee" && [ "${called}" -eq 0 ]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    failures="${failures} ${name}"
+    echo "    failed - see ${RESULTS}/${name}.log and ${RESULTS}/${name}-callee.log"
+  fi
+}
+
+run_push push-wakes      invite_bye.xml
+run_push push-never-wakes invite_push_unanswered.xml --never-wake
 
 # Presence (RFC 3903, RFC 3856): publish, refresh, watch what was published, and remove it.
 run_one presence presence_publish.xml carol.csv carol carol-secret 30s

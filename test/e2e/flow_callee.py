@@ -131,6 +131,7 @@ class Flow:
         if status_of(registered) != 200:
             print(f"REGISTER was refused: {status_of(registered)}", flush=True)
             return False
+        self.registered = registered
 
         print(f"registered flow {self.reg_id} with {self.args.host} over {self.args.transport} from {self.stream.local()}", flush=True)
         return True

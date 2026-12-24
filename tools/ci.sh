@@ -37,7 +37,7 @@ deps() {
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends build-essential ca-certificates clang cmake curl git lcov libgtest-dev \
     libgmock-dev libboost-dev libboost-thread-dev liblua5.4-dev libnghttp2-dev libssl-dev libyaml-cpp-dev mosquitto \
-    pkg-config python3 redis-server rtpengine-daemon sip-tester >/dev/null
+    openssl pkg-config python3 redis-server rtpengine-daemon sip-tester >/dev/null
 }
 
 check() {
@@ -103,7 +103,7 @@ suite() {
 # The sipp harness, sipp run natively (test/e2e/host.sh), against the node the release step built. Each pass's logs are
 # kept in build-ci-e2e/<pass>.
 e2e() {
-  for tool in sipp curl redis-server mosquitto python3 rtpengine; do
+  for tool in sipp curl openssl redis-server mosquitto python3 rtpengine; do
     command -v "$tool" >/dev/null || { echo "ci.sh: $tool is missing; run 'tools/ci.sh deps' or install it" >&2; return 1; }
   done
   [ -x "$ROOT/build-ci-release/athenasip" ] || { echo "ci.sh: no node; run 'tools/ci.sh release' first" >&2; return 1; }

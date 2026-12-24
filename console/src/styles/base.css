@@ -4,6 +4,7 @@ html { font-size: 87.5%; }
 html, body, #root { min-height: 100%; margin: 0; }
 body, :host {
   min-width: 320px;
+  font-size: 1rem;
   font-family: 'Roboto Variable', Roboto, ui-sans-serif, system-ui, sans-serif;
   font-synthesis: none;
   color: var(--text);
@@ -32,6 +33,8 @@ code, pre, .mono { font-family: Menlo, Monaco, Consolas, 'Ubuntu Mono', monospac
 }
 .app-shell > main { position: relative; z-index: 1; flex: 1 1 auto; display: flex; flex-direction: column; }
 main { padding: 1rem 3vw 4rem; }
+
+.realm-choice { max-width: 22rem; }
 
 /* Navigation ----------------------------------------------------------- */
 .topbar, .section-nav-slot {

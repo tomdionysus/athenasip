@@ -751,6 +751,21 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
         `src/core.cpp:531-539` (connector), `src/cli_check.cpp:120-131` (the same connector for `--check`);
         `CMakeLists.txt:118`, `127` and `187-191`, `tools/ci.sh:31` and `38`, the Dockerfile, `debian/`,
         `.github/workflows/codeql.yml`, `docs/compiling.md`, and `docs/certificates.md` if the keys change.
+      - How it is to be written (2026-12-24): `main.cpp` makes the `SteadyTimeSource` and the
+        `crypto::openssl::StandardSuite`, and hands the time and the suite's TLS algorithms to `PeerServer`,
+        `Core::cluster_tls_set` and `cli::check`. A check beside `rsa_in_file` in
+        `src/servers/tls_policy.cpp` names the first certificate in a cluster file whose key or signature is not
+        ML-DSA-65; the listener, the connector, `--check` (the CA, the node's certificate and each peer) and
+        `issue_node`, on an old `ca.key`, use it. Tests first: `tests/cluster_ca_test.cpp`,
+        `tests/servers/cluster_tls_test.cpp`, `tests/servers/tls_policy_test.cpp`.
+      - `harden()`'s signature list (`src/servers/tls_policy.cpp:27`) is ECDSA and EdDSA, so a client-facing
+        listener cannot serve an ML-DSA certificate. That stays: clients need a public authority's. The tests that
+        borrow the cluster CA for such a listener (`tests/api/admin_tls_test.cpp:40`, and `CarrierFixture` and
+        `node-x` in `tests/servers/cluster_tls_test.cpp`) need an EC authority of their own.
+      - Open: where hosted CI, `ci.sh deps` and the Dockerfile get the Boost 1.92.0 package, which was not in the
+        apt repository when last looked at. See how Dannan 0.15.0's own `tools/ci.sh` does it.
+      - Docs owed with it: `docs/certificates.md` (No RSA, What is made, and moving an existing cluster to a new CA),
+        `docs/compiling.md`, `docs/testing.md`, `test/e2e/README.md`.
       - The wire change and the restart of a whole cluster together concern Dannan nodes; AthenaSIP
         runs none yet, only the listener and the connector.
       - Listeners take PROXY protocol v2 since 0.13.0 (`ListenerConfig::proxies`): look at it before

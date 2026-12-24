@@ -47,7 +47,8 @@ class AdminAPI {
   // start(). Returns false, and adds no listener, when the certificate or port cannot be had.
   bool tls_enable(const std::string& bind_address, unsigned short port, const std::string& cert, const std::string& key);
 
-  void start();
+  // False, and nothing runs, when the plain listener could not be opened.
+  bool start();
   void stop();
 
   // The port being listened on, which differs from the configured one when that was zero.

@@ -294,13 +294,14 @@ std::uint16_t AdminAPI::tls_port() const {
   return ec ? 0 : endpoint.port();
 }
 
-void AdminAPI::start() {
+bool AdminAPI::start() {
   _logger->debug("Starting AdminAPI server...");
   _do_accept();
   if (_tls_context) _do_accept_tls();
   _thread = std::make_shared<std::thread>([this]() { _io_context.run(); });
   _logger->info("Listening on " + _bind_address + ":" + std::to_string(_port));
   if (_tls_context) _logger->info("Listening for HTTPS on " + _tls_bind_address + ":" + std::to_string(tls_port()));
+  return true;
 }
 
 void AdminAPI::stop() {

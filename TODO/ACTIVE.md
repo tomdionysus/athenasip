@@ -37,13 +37,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - In progress: the DTMF scenarios on `feature/dtmf-scenarios` (worktree `build/dtmf`). Their first run
   found the conversions wrong (DTMF, every flavour, below); the tests (`2bc6027`), the fix (`ace3759`)
   and a scenario more (`b8ca968`) are committed. Built on neptune 2026-12-24: two of the new tests failed
-  against the old engine code, and with the fix the suite passed, 1743 and 5 skipped. `dtmf-e2e.sh` then gave
-  2 of 2 with the builtin relay and 6 of 8 with rtpengine; the controls and full passes did not run. Both
-  causes are known and changed, not yet built or run: tones leaked to an INFO phone (`DTMF-security:
-  silence`), and the callee scenario insisted on payload type 101 where rtpengine offered 96. Next, on any
-  free machine, a claim per step: the new `DTMF-security` expectations failing against the engine code as
-  it was before this change, then the whole suite with it; `dtmf-e2e.sh` (every DTMF scenario, two controls
-  that must fail, the three full passes); then record, merge to `develop`, push.
+  against the old engine code, and with the fix the suite passed, 1743 and 5 skipped. `DTMF-security:
+  silence` (`d037c82`, its test `b49d48a`) went red then green on jupiter the same day, suite 1743 and 5
+  skipped again. The scenarios then gave 2 of 2 with the builtin relay and 7 of 8 with rtpengine: an INFO
+  phone still hears a key press as a tone (below), so the controls and full passes have not run. Next, one
+  core on any free machine, a claim per step: a `delay-buffer` beside `silence`, its test red then green and
+  the suite; `dtmf-e2e.sh` (every DTMF scenario, two controls that must fail, the three full passes); then
+  record, merge to `develop`, push. The built tree is on jupiter, `/root/athenasip-silence`; copies to
+  remove when done: `/root/athenasip-plugin` on jupiter, neptune and mars, `/root/athenasip-dtmf` on jupiter.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
@@ -751,7 +752,7 @@ Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
       `dtmf-events` passes. `test/e2e/dtmf.py` writes the captures sipp plays and listens at the
       callee's media port, sipp having no way to assert on RTP. Left to run after the fixes: the two
       controls that must fail, and the three `run.sh` passes in full.
-- [ ] **Found by them (2026-12-24); fixed in `apply_dtmf`, proved against rtpengine only for events to tones**
+- [ ] **Found by them (2026-12-24); fixed in `apply_dtmf`, proved against rtpengine for events to tones and INFO to events**
       (`src/media/rtpengine_media_engine.cpp`), from rtpengine 12.5's ng documentation:
       - INFO to events: the offer onward from an `info` leg had no telephone-event, so the far end heard
         only tones. It is offered now (`codec transcode`), unless the far leg is set to `inband`.
@@ -764,7 +765,9 @@ Built 2026-10-26 (`COMPLETED.md`) and unit-proven only. Left:
 - [ ] Each conversion against a real rtpengine and a phone: an INFO phone to the carrier's
       voicemail, and the carrier's events to an INFO phone. Seen in rtpengine's log and the scenario
       (2026-12-24): `block DTMF` alone withholds event packets but still plays the events to the INFO
-      phone as tones; by its source `DTMF-security: silence` stops both, which is to be proved. No scenario
+      phone as tones. `DTMF-security: silence` is taken from the offer but silences only what leaves the
+      delay buffer (rtpengine 12.5.1.31, `codec.c`, `__buffer_delay_frame`), so it does nothing without
+      `delay-buffer`; that the two together work is to be proved. No scenario
       yet covers a caller on `info` told of the callee's key presses, or tones towards `info`.
 
 ### The console (`console/`, its own plan in `console/TODO/ACTIVE.md`)

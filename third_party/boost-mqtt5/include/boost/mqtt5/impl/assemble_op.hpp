@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2023-2025 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
+// Copyright (c) 2023-2026 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -128,6 +128,9 @@ public:
         on_read, error_code ec, size_t bytes_read,
         CompletionCondition cc
     ) {
+        if (!_svc.is_open())
+            return complete(asio::error::operation_aborted, 0, {}, {});
+
         if (ec == asio::error::try_again) {
             _svc.update_session_state();
             _svc._async_sender.resend();
@@ -204,8 +207,8 @@ private:
     duration compute_read_timeout() const {
         auto negotiated_ka = _svc.negotiated_keep_alive();
         return negotiated_ka ?
-            std::chrono::milliseconds(3 * negotiated_ka * 1000 / 2) :
-            duration((std::numeric_limits<duration::rep>::max)());
+            duration(std::chrono::milliseconds(3 * negotiated_ka * 1000 / 2)) :
+            (duration::max)();
     }
 
     static bool valid_header(uint8_t control_byte) {
@@ -238,8 +241,10 @@ private:
             code != control_code_e::disconnect;
 
         if (is_reply) {
-            auto packet_id = decoders::decode_packet_id(first).value();
-            _svc._replies.dispatch(error_code {}, code, packet_id, first, last);
+            auto packet_id = decoders::decode_packet_id(first, last);
+            if (!packet_id)
+                return complete(client::error::malformed_packet, 0, {}, {});
+            _svc._replies.dispatch(error_code {}, code, *packet_id, first, last);
             return perform(asio::transfer_at_least(0));
         }
 

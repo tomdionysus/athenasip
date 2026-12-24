@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2023-2025 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
+// Copyright (c) 2023-2026 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -161,6 +161,15 @@ public:
             auto handler, self_type& self, const BufferType& buffer,
             serial_num_t serial_num, unsigned flags
         ) {
+            if (!self._svc.is_open())
+                return asio::post(
+                    self._svc.get_executor(),
+                    asio::prepend(
+                        std::move(handler),
+                        error_code(asio::error::operation_aborted)
+                    )
+                );
+
             self._write_queue.emplace_back(
                 asio::buffer(buffer), serial_num, flags, std::move(handler)
             );
@@ -217,17 +226,11 @@ public:
             return resend();
         }
 
-        if (ec == asio::error::no_recovery)
-            _svc.cancel();
-
         // errors, if any, are propagated to ops
         for (auto& op : write_queue)
             op.complete(ec);
 
-        if (
-            ec == asio::error::operation_aborted ||
-            ec == asio::error::no_recovery
-        )
+        if (ec == asio::error::operation_aborted)
             return;
 
         do_write();

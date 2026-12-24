@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2023-2025 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
+// Copyright (c) 2023-2026 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -266,8 +266,8 @@ private:
 
     receive_channel _rec_channel;
 
-    asio::steady_timer _ping_timer;
-    asio::steady_timer _sentry_timer;
+    timer_type _ping_timer;
+    timer_type _sentry_timer;
 
     client_service(const client_service& other) :
         _executor(other._executor),
@@ -282,6 +282,7 @@ private:
         _sentry_timer(_executor)
     {
         _stream.clone_endpoints(other._stream);
+        _rec_channel.close();
     }
 
 public:
@@ -300,7 +301,9 @@ public:
         _rec_channel(ex, (std::numeric_limits<size_t>::max)()),
         _ping_timer(ex),
         _sentry_timer(ex)
-    {}
+    {
+        _rec_channel.close();
+    }
 
     executor_type get_executor() const noexcept {
         return _executor;
@@ -355,6 +358,11 @@ public:
             .value_or(_stream_context.mqtt_context().keep_alive);
     }
 
+    size_t max_packet_size() const {
+        return connack_property(prop::maximum_packet_size)
+            .value_or(default_max_send_size);
+    }
+
     void keep_alive(uint16_t seconds) {
         if (!is_open())
             _stream_context.mqtt_context().keep_alive = seconds;
@@ -398,6 +406,10 @@ public:
 
     bool is_open() const {
         return _stream.is_open();
+    }
+
+    bool was_connected() const {
+        return _stream.was_connected();
     }
 
     template <typename CompletionToken>
@@ -508,8 +520,29 @@ public:
     decltype(auto) async_wait_reply(
         control_code_e code, uint16_t packet_id, CompletionToken&& token
     ) {
-        return _replies.async_wait_reply(
-            code, packet_id, std::forward<CompletionToken>(token)
+        using Signature = void (error_code, byte_citer, byte_citer);
+
+        auto initiation = [](
+            auto handler, self_type& self,
+            control_code_e code, uint16_t packet_id
+        ) {
+            if (!self.is_open())
+                return asio::post(
+                    self._executor,
+                    asio::prepend(
+                        std::move(handler),
+                        error_code(asio::error::operation_aborted),
+                        byte_citer {}, byte_citer {}
+                    )
+                );
+
+            self._replies.async_wait_reply(
+                code, packet_id, std::move(handler)
+            );
+        };
+
+        return asio::async_initiate<CompletionToken, Signature>(
+            initiation, token, std::ref(*this), code, packet_id
         );
     }
 

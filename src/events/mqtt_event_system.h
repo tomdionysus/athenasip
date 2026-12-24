@@ -10,9 +10,9 @@
 #include <boost/asio/executor_work_guard.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/ssl.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <boost/asio/strand.hpp>
-#include <boost/asio/ssl.hpp>
 #include <boost/mqtt5.hpp>
 #include <boost/mqtt5/ssl.hpp>
 #include <cstdint>
@@ -32,6 +32,13 @@
 #include "../plugins/plugin.h"
 #include "../types/url.h"
 #include "event_system.h"
+
+// boost.mqtt5's own reading of a broker list stops at the '[' of an IPv6 address, and drops that broker and all after
+// it. This one reads the list the driver writes. Declared before the client is used, as a specialisation must be.
+namespace boost::mqtt5::detail {
+template <>
+void endpoints<noop_logger>::brokers(std::string hosts, uint16_t default_port);
+}  // namespace boost::mqtt5::detail
 
 namespace athenasip::events {
 

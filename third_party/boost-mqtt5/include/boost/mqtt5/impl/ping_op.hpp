@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2023-2025 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
+// Copyright (c) 2023-2026 Ivica Siladic, Bruno Iljazovic, Korina Simicevic
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE or copy at http://www.boost.org/LICENSE_1_0.txt)
@@ -16,6 +16,7 @@
 #include <boost/asio/consign.hpp>
 #include <boost/asio/error.hpp>
 #include <boost/asio/prepend.hpp>
+#include <boost/asio/recycling_allocator.hpp>
 
 #include <chrono>
 #include <limits>
@@ -46,9 +47,9 @@ public:
     ping_op& operator=(ping_op&&) noexcept = default;
     ping_op& operator=(const ping_op&) = delete;
 
-    using allocator_type = asio::associated_allocator_t<handler_type>;
+    using allocator_type = asio::recycling_allocator<void>;
     allocator_type get_allocator() const noexcept {
-        return asio::get_associated_allocator(_handler);
+        return allocator_type {};
     }
 
     using executor_type = typename client_service::executor_type;
@@ -96,7 +97,7 @@ private:
         auto negotiated_ka = _svc_ptr->negotiated_keep_alive();
         return negotiated_ka ?
             std::chrono::seconds(negotiated_ka) :
-            duration((std::numeric_limits<duration::rep>::max)());
+            (duration::max)();
     }
 
     void complete() {

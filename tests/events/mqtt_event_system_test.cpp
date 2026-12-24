@@ -7,8 +7,11 @@
 #include "events/mqtt_event_system.h"
 
 #include <gtest/gtest.h>
+#include <yaml-cpp/yaml.h>
 
+#include <array>
 #include <atomic>
+#include <boost/asio.hpp>
 #include <chrono>
 #include <cstdlib>
 #include <memory>
@@ -16,8 +19,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-#include <yaml-cpp/yaml.h>
 
 #include "../helpers/sync_event_system_helper.h"
 #include "../mocks/logger_mock.h"
@@ -94,6 +95,30 @@ bool eventually(Received& received, std::size_t count, std::chrono::milliseconds
 // A fixed wait, for asserting that nothing arrived.
 void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(400)); }
 
+// The first bytes the driver sends to a listener of the test's own at <address>, or nothing if it never comes. The
+// listener does not answer, so the driver gives up at its connect timeout.
+std::string first_bytes_sent_to(boost::asio::io_context& io, boost::asio::ip::tcp::acceptor& listener, const std::string& url) {
+  auto events = std::make_shared<MQTTEventSystem>(std::make_shared<MockLogger>(), std::make_shared<types::URL>(url + "/?connect_timeout_ms=1500"));
+  SyncEventSystem bus(events);
+
+  boost::asio::ip::tcp::socket peer(io);
+  std::array<char, 16384> buffer{};
+  std::string first;
+  listener.async_accept(peer, [&](boost::system::error_code failed) {
+    if (failed) return;
+    peer.async_read_some(boost::asio::buffer(buffer), [&](boost::system::error_code, std::size_t size) {
+      first.assign(buffer.data(), size);
+      io.stop();
+    });
+  });
+
+  std::thread connecting([&bus]() { bus.connect(); });
+  io.run_for(std::chrono::seconds(3));
+  connecting.join();
+  bus.close();
+  return first;
+}
+
 #define SKIP_WITHOUT_BROKER(bus)                                                               \
   if ((bus) == nullptr) {                                                                      \
     GTEST_SKIP() << "set ATHENA_TEST_MQTT_URL to a broker to run the MQTT event system tests"; \
@@ -141,6 +166,46 @@ TEST(MqttEventSystemTest, AListOfBrokersMovesPastOneThatDoesNotAnswer) {
   EXPECT_TRUE(eventually(received, 1));
 
   bus.close();
+}
+
+// RFC 3986 3.2.2: an IPv6 host is written in brackets.
+TEST(MqttEventSystemTest, ABrokerIsReachedAtItsIpv6Address) {
+  using boost::asio::ip::tcp;
+  boost::asio::io_context io;
+  tcp::acceptor listener(io);
+  boost::system::error_code failed;
+  listener.open(tcp::v6(), failed);
+  if (!failed) listener.bind({boost::asio::ip::address_v6::loopback(), 0}, failed);
+  if (failed) GTEST_SKIP() << "no IPv6 loopback here: " << failed.message();
+  listener.listen();
+
+  const auto sent = first_bytes_sent_to(io, listener, "mqtt://[::1]:" + std::to_string(listener.local_endpoint().port()));
+
+  // MQTT 5 section 3.1.1: CONNECT, packet type 1.
+  ASSERT_FALSE(sent.empty());
+  EXPECT_EQ(static_cast<unsigned char>(sent.front()), 0x10);
+}
+
+// Needs no IPv6: port 1 is refused or unreachable, and the broker after it is still tried.
+TEST(MqttEventSystemTest, AnIpv6BrokerInAListDoesNotHideTheOnesAfterIt) {
+  using boost::asio::ip::tcp;
+  boost::asio::io_context io;
+  tcp::acceptor listener(io, {boost::asio::ip::address_v4::loopback(), 0});
+
+  EXPECT_FALSE(first_bytes_sent_to(io, listener, "mqtt://[::1]:1,127.0.0.1:" + std::to_string(listener.local_endpoint().port())).empty());
+}
+
+// RFC 6066 section 3: "Literal IPv4 and IPv6 addresses are not permitted" as a server name.
+TEST(MqttEventSystemTest, TlsToAnAddressSendsNoServerName) {
+  using boost::asio::ip::tcp;
+  boost::asio::io_context io;
+  tcp::acceptor listener(io, {boost::asio::ip::address_v4::loopback(), 0});
+
+  const auto hello = first_bytes_sent_to(io, listener, "mqtts://127.0.0.1:" + std::to_string(listener.local_endpoint().port()));
+
+  ASSERT_FALSE(hello.empty());
+  EXPECT_EQ(hello.front(), 0x16);  // a TLS handshake record
+  EXPECT_EQ(hello.find("127.0.0.1"), std::string::npos);
 }
 
 TEST(MqttEventSystemTest, ConnectsAndReportsConnected) {

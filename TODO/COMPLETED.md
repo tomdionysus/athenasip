@@ -4574,3 +4574,24 @@ Gate on jupiter, one core, trixie container, with the binary of the listener fix
 of 34 (26 before). `--lua` was not run whole. Controls, each failing as it must: the push service answering 500
 (0 of 2), a phone that never wakes given to `push-wakes`, a wrong VAPID key (0 of 2), no `dtmf_events` (the four
 INFOs missing), and Dave set to `inband` (his end hears the 5 in all four calls, so its silence otherwise counts).
+
+## Dannan 0.15.0, Boost 1.92.0 and ML-DSA-65 cluster certificates (2026-12-24)
+
+For the next minor release. Dannan's listener and connector now take the time source and the crypto suite's algorithms
+from `main.cpp`. Boost comes from the stack's `dannan-boost1.92-dev`, whose MQTT5 replaces the copy in `third_party/`
+(removed). The cluster's CA and node certificates are ML-DSA-65 only (the maintainer's decision of this date): `--ca-init`
+and `--ca-node` make nothing else, and the listener, the connector and `--check` name the file and the fault for anything
+else. A cluster made before this needs a new CA and certificates before it upgrades (`docs/certificates.md`). TLS to
+phones, browsers and trunks is unchanged. `detail::IoThread` can be stopped and joined, and `main.cpp` does so before the
+peer clock goes, since the Core's end closes its peer flows on that thread.
+
+Gate on jupiter, one core, trixie container, with a Redis and a broker that also listens on TLS: release 1761 passed, 3
+skipped, of 1764. The skips are the system resolver and the two conference tests that need the Lua scripts, which
+`PolicyEquivalenceTest` runs. The two MQTT over TLS tests, skipped in earlier gates, ran. The run before had one failure:
+`TheInterNodeListenerRefusesAnRsaCertificate` paired the RSA certificate with an EC CA, now refused first; it uses a sound
+CA now, and tries an RSA CA as well. The new tests were not seen red against the old code. Not run: the e2e harnesses, the
+Dockerfile, and the sanitizers (hosted CI's).
+
+Two things that went wrong on the way: the build ran on corvus-neptune without a claim for up to 27 minutes, its claim
+gone early for a reason not known; and `docker save` briefly filled that machine's 16 GB Docker disk (`docker export`
+piped over ssh needs no space there).

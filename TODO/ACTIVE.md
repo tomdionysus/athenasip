@@ -14,7 +14,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
-  The repin to 0.15.0 and `dannan::config` do not depend on it.
+  `dannan::config` does not depend on it; `../dannan/docs/upgrading.md` lists what 0.16.0 changes.
 - Tir Admin's session mounted our module (`89761ba`) headless against the stand-in node and sign-on
   (2026-12-24, reported by it; we have not mounted it ourselves): all 8 steps pass in Chromium, Firefox and
   WebKit, and at 390 px all 13 sections fit in Firefox and WebKit. Nothing to change. WebKit's one slow load
@@ -40,16 +40,15 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (Do not prefer nodes, below), rsync the tree and run `release` first.
 - The node audit is with the coordinating session (Any number of nodes, below), which sequences its fixes with
   the maintainer: no code for them until then. What landed on 2026-12-24 is in `TODO/COMPLETED.md`.
-- In progress: the repin to Dannan `0.15.0` with Boost 1.92.0, on `feature/dannan-0.15` (worktree
-  `build/dtmf`): the tests, `src/`, the build files and the docs are written. `tools/ci.sh deps`, Dannan 0.15.0 and our core library
-  build in a clean trixie container (corvus-neptune, 2026-12-24); two name clashes are fixed (`7cc3d9e`), and the rest of
-  the build and the suite run on jupiter from a copy of that tree (`build/flows/repin-suite.sh`, its log beside it).
-  Next: the suite green, then the merge into `develop` and the record; then remove `/root/athenasip-repin`, the container
-  and image `athenasip-repin` from jupiter, neptune and corvus-mars. The release notes owe a migration note: every cluster makes a new CA and certificates before
-  the upgrade (`docs/certificates.md`, Moving a cluster from P-256); node-b and node-c get theirs with their deploys.
-  `main.cpp` stops and joins the global io_context's thread before the peer clock goes (`detail::IoThreadStop`), since
-  the Core's end closes its peer flows on that thread. The cluster CA becomes ML-DSA-65 only (Decisions, 2026-12-24). Nothing in it waits on the maintainer.
-- Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`, after that repin,
+- The repin to Dannan `0.15.0`, Boost 1.92.0 and ML-DSA-65-only cluster certificates is on `develop` (`9e5c620`,
+  2026-12-24, in `TODO/COMPLETED.md`), for the next minor. Owed before that release: the migration note in
+  `debian/changelog` and the release notes (every cluster makes a new CA and certificates first, all nodes in one window;
+  `docs/certificates.md`, Moving a cluster from P-256), the Dockerfile built once, the e2e harnesses and the minor
+  release's matrix. node-b and node-c get their new certificates with their deploys. Hosted CI on it: not read yet.
+- On jupiter, kept for the next builds: `/root/athenasip-repin` and the image `athenasip-repin:deps` (trixie with Boost
+  1.92.0, Redis and a broker), run by `build/flows/repin-suite.sh`, which gives the broker a TLS listener too. Remove both
+  when `dannan::config` has landed.
+- Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`,
   at AthenaSIP's next minor; its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
   `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
@@ -62,7 +61,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 
 The stack: AthenaSIP is one of the Cluster Stack's projects (Decisions, 2026-11-20), and
 `TODO/2026-11-20-stack-integration.md` is the plan for what it takes from Dannan, Dagda, Lir,
-Mimir and Lugh. Dannan is pinned at `0.12.3` (no RSA anywhere, as AthenaSIP); SIP between nodes
+Mimir and Lugh. Dannan is pinned at `0.15.0` on `develop`, `0.12.3` in the last release (no RSA anywhere, as AthenaSIP); SIP between nodes
 runs over its listener under `peers:`. In the stack AthenaSIP uses Dagda and Dannan in-process
 for storage and messaging, every existing backend staying (Decisions, 2026-11-23); those drivers
 wait on a Dagda built on the Dannan we pin (its changelog puts 0.8.0 on Dannan 0.14.x; its move to
@@ -721,16 +720,6 @@ told before either machine is touched.
 
 From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and nobody else.
 
-- [ ] **The stack's Boost 1.92.0** (decided 2026-11-24, at AthenaSIP's proposal): Dannan builds
-      and ships the headers, MQTT5 included, as the stack's own package beside Debian's 1.83 in the
-      apt repository, in Dannan 0.14.0 (mid-December), with Dagda following. Boost types are in
-      Dannan's public API, so every project repins together. AthenaSIP then moves onto that
-      Dannan, drops `third_party/boost-mqtt5`, and changes its Build-Depends, `tools/ci.sh deps`
-      and the Dockerfile to the stack's package. Staged 2026-12-02 (from Dannan's session):
-      `dannan-boost1.92-dev_1.92.0-1_all.deb` in `../dannan-boost/build-deb/`, headers and CMake
-      config under `/opt/dannan/boost-1.92.0`, used with `find_package(Boost 1.92.0 EXACT CONFIG
-      REQUIRED COMPONENTS headers)` and `-DBoost_ROOT=/opt/dannan/boost-1.92.0`; not yet in the apt
-      repository. AthenaSIP takes it with the Dannan 0.14.0 repin, at its next minor release.
 - [ ] `RtpengineMediaEngineTest.ConnectSucceedsWhileAnyEngineAnswers` aborted once in the full
       suite on a build machine (2026-11-23, "terminate called without an active exception", which
       is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
@@ -746,42 +735,8 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       with the broker stopped, and read the MQTT driver's failed-connect path for a thread or
       timer left running.
 
-- [ ] **The repin to Dannan 0.15.0** (release notes read 2026-12-22; from 0.12.3, at the next minor):
-      - The API breaks where a root now passes ports and a crypto suite: `StreamListener`,
-        `StreamConnector`, and `dns::ResolverOptions` (`time`, `entropy` and `files` required).
-        Ours are in `src/core.cpp`, `src/cli_check.cpp` and `src/servers/peer_server.cpp`.
-      - OpenSSL 3.5 or later (Debian 13 has it), and Boost 1.92.0 from the item above.
-      - Decoders are lenient by default since 0.13.0: any of Dannan's that reads what a client sends
-        asks for `Strictness::canonical` or `MalformedEscape::refuse`.
-      - The suite refuses classical cryptography unless a connection asks, under a named
-        `crypto::Relaxation` that WARNs at each handshake. Ours is classical throughout: `--ca-init` and
-        `--ca-node` make P-256 keys signed with ECDSA (`src/cluster_ca.cpp:43`), so `peers:` does not
-        start on 0.15.0 without a change. Decided 2026-12-24 (Decisions): ML-DSA-65 only, no Relaxation.
-      - Sites to change, read 2026-12-24: `src/servers/peer_server.cpp:41-51` (listener),
-        `src/core.cpp:531-539` (connector), `src/cli_check.cpp:120-131` (the same connector for `--check`);
-        `CMakeLists.txt:118`, `127` and `187-191`, `tools/ci.sh:31` and `38`, the Dockerfile, `debian/`,
-        `.github/workflows/codeql.yml`, `docs/compiling.md`, and `docs/certificates.md` if the keys change.
-      - How it is to be written (2026-12-24): `main.cpp` makes the `SteadyTimeSource` and the
-        `crypto::openssl::StandardSuite`, and hands the time and the suite's TLS algorithms to `PeerServer`,
-        `Core::cluster_tls_set` and `cli::check`. A check beside `rsa_in_file` in
-        `src/servers/tls_policy.cpp` names the first certificate in a cluster file whose key or signature is not
-        ML-DSA-65; the listener, the connector, `--check` (the CA, the node's certificate and each peer) and
-        `issue_node`, on an old `ca.key`, use it. Tests first: `tests/cluster_ca_test.cpp`,
-        `tests/servers/cluster_tls_test.cpp`, `tests/servers/tls_policy_test.cpp`.
-      - `harden()`'s signature list (`src/servers/tls_policy.cpp:27`) is ECDSA and EdDSA, so a client-facing
-        listener cannot serve an ML-DSA certificate. That stays: clients need a public authority's. The tests that
-        borrow the cluster CA for such a listener (`tests/api/admin_tls_test.cpp:40`, and `CarrierFixture` and
-        `node-x` in `tests/servers/cluster_tls_test.cpp`) need an EC authority of their own.
-      - The Boost 1.92.0 package comes from Dannan's own `tools/ci.sh boost` at the pinned tag, which builds it from
-        `dannan-boost`'s tag and installs it: `ci.sh deps` and the Dockerfile clone Dannan first and run that step
-        (`install-debs <tag>` does Dannan's packages too).
-      - Docs owed with it: `docs/certificates.md` (No RSA, What is made, and moving an existing cluster to a new CA),
-        `docs/compiling.md`, `docs/testing.md`, `test/e2e/README.md`.
-      - The wire change and the restart of a whole cluster together concern Dannan nodes; AthenaSIP
-        runs none yet, only the listener and the connector.
-      - Listeners take PROXY protocol v2 since 0.13.0 (`ListenerConfig::proxies`): look at it before
-        writing our own (Found setting up node-b).
-      - 0.16.0 is in progress; `../dannan/docs/upgrading.md` lists what it changes.
+- [ ] `TLSServer::require_peer_certificates` looks unused since the peer listener moved to Dannan (only tests call the
+      `tls_context.h` helper), and its cluster wording is stale: confirm, then remove it on its own.
 - [ ] For the in-process drivers' design (Dagda's notes): a majority commit and a lease need a majority
       of the active nodes, so a cluster of two needs both up. node-b and node-c alone would stop
       taking leases when either is down.
@@ -797,7 +752,8 @@ integration plan has it). Later, each gated in that document: Lugh sign-in; the 
       (asked of the maintainer, not yet answered: Waiting on the maintainer, 3). Behind HAProxy
       every connection comes from HAProxy, so the per-source API limits are shared by everyone,
       and SIP over `wss://athenasip.com/ws` on 443 would put every browser behind one address
-      for the Digest guessing bans.
+      for the Digest guessing bans. Dannan's listeners take it since 0.13.0
+      (`ListenerConfig::proxies`): look at that before writing our own.
 
 ### Left from the external review (2026-10-25)
 

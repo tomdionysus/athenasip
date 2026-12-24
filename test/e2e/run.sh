@@ -301,14 +301,22 @@ run_pair() {
       -m 1 -r 1 -timeout "${timeout}" -timeout_error \
       -trace_err -error_file "/results/${name}.err" \
       -nostdin "${NODE}:5060" >"${RESULTS}/${name}.log" 2>&1; then
-    passed=$((passed + 1))
+    # The callee checks things the caller cannot see, so the pair passes only if it finished its scenario too.
+    # uas_silent.xml never answers: there is nothing for it to finish.
+    if [ "${uas_scenario}" = "uas_silent.xml" ] || sipp_wait "athenasip-e2e-uas-${name}" "${RESULTS}/${name}-uas.log"; then
+      passed=$((passed + 1))
+    else
+      failed=$((failed + 1))
+      failures="${failures} ${name}"
+      echo "    failed at the callee - see ${RESULTS}/${name}-uas.log"
+    fi
   else
     failed=$((failed + 1))
     failures="${failures} ${name}"
     echo "    failed - see ${RESULTS}/${name}.log"
   fi
 
-  sipp_stop "athenasip-e2e-uas-${name}" "${RESULTS}/${name}-uas.log"
+  [ -f "${RESULTS}/${name}-uas.log" ] || sipp_stop "athenasip-e2e-uas-${name}" "${RESULTS}/${name}-uas.log"
 }
 
 # A media scenario passes whether or not the engine relayed the call, because declined

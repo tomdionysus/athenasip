@@ -38,25 +38,15 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   2026-12-24).
 - Done: `cluster.sh` counts the callee (`TODO/COMPLETED.md`, 2026-12-24).
 - Done: the TLS group lists, none of ours to mend (`TODO/COMPLETED.md`, 2026-12-24).
-- In progress, on `feature/listener-errors` (worktree `build/listeners`; tests `f81c4cb`, then the fix), not
-  merged: two faults of the server the cluster run showed. (a) A node whose admin port was taken said "Listening"
-  and retried for ever, 175 MB of log in a minute; now it logs why and exits 1, as for `http.tls`. (b) Every
-  accept loop (admin, TCP, TLS, WebSocket) retried at once after an error; now it waits 100 ms
-  (`src/servers/accept_pause.h`). `PeerServer` uses Dannan's listener, not looked at. Seen red on
-  jupiter (2026-12-24): all six `AcceptErrorTest` cases fail without the fix. The fixed tree is building there
-  under a claim until 13:44Z (one core; container `athenasip-listeners`; output `build/flows/listener-build.out`),
-  and is paused at 13:42Z if it has not ended (`build/flows/listener-pause.out` says `ended` or `paused`). If
-  paused: release, queue for jupiter alone (the build lives there), `docker unpause`. Do not edit
-  `build/listeners` meanwhile. Wanted: the six and the suite pass (last count 1744 passed, 5 skipped, so 1750),
-  and the second of two nodes on one admin port exits 1. Then record, merge, push, release the claim, and remove
-  `/root/athenasip-silence` there, `build/flows/listener-red` here and both worktrees' branches.
-- In progress, on `feature/push-scenario` (worktree `build/dtmf`), written 2026-12-24 and not yet run:
-  `push-wakes` and `push-never-wakes` in `run.sh`, with `push_callee.py` and `invite_push_unanswered.xml`. No node
-  source changed, so it needs no build of its own: when the listener build ends, rsync `test/` and `tools/` from
-  `build/dtmf` to `/root/athenasip-silence/src/` on jupiter (before that tree is removed) and, in the trixie
-  container after `tools/ci.sh deps`, run `run.sh push`, `--lua push` and `--rtpengine push`, then `run.sh` whole
-  (18 before, 20 expected). Controls that must fail: `--push-status 500` given to both; `push-wakes` with
-  `--never-wake`; the callee told a wrong VAPID key. Then record, merge, push.
+- Done: a listener that cannot open or accept (`TODO/COMPLETED.md`, 2026-12-24).
+- In progress: `feature/push-scenario` (worktree `build/dtmf`; `push-wakes`, `push-never-wakes`) and, on top of it,
+  `feature/dtmf-directions` (worktree `build/directions`; tones towards `info`, and a caller on `info` told of the
+  callee's events and tones). Neither changes the node's source. Both are running on jupiter from `build/directions`,
+  with the binary in `/root/athenasip-silence`, by `build/flows/push-e2e.sh` (container `athenasip-push-e2e`, claim
+  until 13:10Z, output `build/flows/push-e2e.out`). Wanted: `push` 2 of 2 with each of builtin, `--lua` and
+  `--rtpengine`; the passes named `control-*` failing; `run.sh` whole 20, `--rtpengine` whole 34. Then record, merge,
+  push, release the claim, and remove `/root/athenasip-silence` there, `build/flows/listener-red` here, and the
+  worktrees and branches that are merged.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and

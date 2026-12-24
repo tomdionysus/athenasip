@@ -4542,3 +4542,14 @@ Measured on jupiter with OpenSSL 3.5.10's own server and client, not an AthenaSI
 an X25519 share and offering the hybrid (`-groups "*X25519:X25519MLKEM768"`): the default list and the `/` form gave
 X25519MLKEM768, the `:` form X25519. Not looked at: the listener between nodes, which is Dannan's, and the live
 hosts' own configs.
+
+## A listener that cannot open or accept (2026-12-24)
+
+Two faults the cluster scenarios showed. A node whose admin port was taken said "Listening" and retried for ever,
+175 MB of log in a minute: `AdminAPI::start()` and `Core::admin_start()` now say whether the listener opened, and
+the node logs why and exits 1, as it did already for `http.tls`. And every accept loop (admin, TCP, TLS, WebSocket)
+retried at once after an error, which is a spin when the process is out of descriptors: it waits 100 ms now
+(`src/servers/accept_pause.h`). `PeerServer` uses Dannan's listener, not looked at.
+
+Gate on jupiter, one core, trixie container: all six `AcceptErrorTest` cases failed without the fix; with it they
+passed, then the suite, 1750 passed, 5 skipped (1744 before). The second of two nodes on one admin port exited 1.

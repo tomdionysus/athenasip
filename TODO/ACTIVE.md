@@ -16,12 +16,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - In progress: `feature/mqtt5` (worktree `build/mqtt5`): Boost.MQTT5 1.93.0 vendored (committed there,
-  `develop` merged in) and, on top and uncommitted, the IPv6 broker (Next). No test of either has run. A wait for 2 cores on
-  any machine for 3 hours is queued (`build/flows/wait-mqtt5.out`). One run serves both, by
-  `build/flows/mqtt5.sh`: a cold build without the IPv6 fix, whose suite must fail only the new IPv6 and
-  server-name tests (the check on 1.93.0), then the fix, an incremental build and the suite once more. After
-  the rsync, touch the vendored headers there (rsync keeps old dates); extend the claim before it ends. Then
-  release, merge, record, push.
+  `develop` merged in) and, on top and uncommitted, the IPv6 broker (Next). No test of either has run. Cores
+  granted on corvus-jupiter at 05:16Z were given back a minute later to a priority session; a wait for 2 cores
+  for 75 minutes is queued (`build/flows/wait-mqtt5.out`). `/root/athenasip-plugin` there holds everything:
+  `src` (the plugin run's built tree with this branch's changes copied in by content, so the build is
+  incremental), `sizes`, and the scripts `mqtt5.sh` and `sizes.sh`. On another machine, copy that folder over
+  first, keeping dates. `mqtt5.sh` builds without the IPv6 fix and runs the MQTT tests, of which only the
+  IPv6 and server-name ones may fail, then puts the fix in and runs the suite once. Then release, commit,
+  merge, record, push.
 - In progress: `feature/plugin-sizes` (worktree `build/plugin-sizes`), committed there and untested. Our page
   sets `html` to 87.5% and Tir Admin's console leaves it at 100% (its session's reading of its CSS, not
   measured), so the plugin would be drawn about 14% too large; the plugin now scales every `rem`. Run

@@ -165,7 +165,8 @@ When both legs agree, key presses pass through: RFC 4733 events with the media, 
 either engine (proved through rtpengine from a WebRTC phone to a carrier's voicemail), INFO
 forwarded as any request in a dialog is. When they differ, the node asks rtpengine to
 convert: events to tones and tones to events are rtpengine's DTMF transcoding, which puts
-the call's audio through its transcoder; an INFO from a leg set to `info` is answered by
+the call's audio through its transcoder; a leg that offers events is answered with them
+whatever the far leg takes, as it may not send them otherwise (RFC 3264 section 6.1); an INFO from a leg set to `info` is answered by
 the node and played into the media by rtpengine, as events or tones, whichever the far
 leg takes; and the events or tones rtpengine hears on a leg become INFO towards a leg set
 to `info`, when `media.rtpengine.dtmf_events` names an address rtpengine can send them to

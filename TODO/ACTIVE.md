@@ -35,10 +35,12 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   /e2e.sh` (the copy on jupiter is gone); but take whichever machine is free
   (Do not prefer nodes, below), rsync the tree and run `release` first.
 - The node audit is with the coordinating session (Any number of nodes, below), which sequences its fixes with
-  the maintainer: no code for them until then. Nothing else is in progress; what landed on 2026-12-24 is in
-  `TODO/COMPLETED.md`.
-- Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config` with the repin to
-  Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its
+  the maintainer: no code for them until then. What landed on 2026-12-24 is in `TODO/COMPLETED.md`.
+- In progress: the repin to Dannan `0.15.0` with Boost 1.92.0, on `feature/dannan-0.15` (worktree
+  `build/dtmf`), nothing edited or built yet. Notes and sites to change are in The stack, now; the kind of key the
+  cluster CA makes waits on the maintainer, the rest does not.
+- Next, in order: (1) the harness items left (The harnesses, below); (2) `dannan::config`, after that repin,
+  at AthenaSIP's next minor; its
   `Setting::Kind::node` and `Settings::document()` carry the plugin sections and
   `http.api.ice_servers` that 0.12.3's reader cannot, and the setting list can be generated from
   `src/config_schema.cpp`; (3) the rest of Next.
@@ -734,8 +736,16 @@ From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and 
       - OpenSSL 3.5 or later (Debian 13 has it), and Boost 1.92.0 from the item above.
       - Decoders are lenient by default since 0.13.0: any of Dannan's that reads what a client sends
         asks for `Strictness::canonical` or `MalformedEscape::refuse`.
-      - The suite refuses classical cryptography unless a connection asks: the `peers:` listener's
-        certificates and its peers' are ours, so see what they are before choosing.
+      - The suite refuses classical cryptography unless a connection asks, under a named
+        `crypto::Relaxation` that WARNs at each handshake. Ours is classical throughout: `--ca-init` and
+        `--ca-node` make P-256 keys signed with ECDSA (`src/cluster_ca.cpp:43`), so `peers:` does not
+        start on 0.15.0 without a change. Open question for the maintainer, since the P-256 is a
+        decision (2026-11-30): recommended, new CAs and node certificates are ML-DSA-65 (the stack's), and
+        P-256 ones already issued are taken under a Relaxation until they are reissued.
+      - Sites to change, read 2026-12-24: `src/servers/peer_server.cpp:41-51` (listener),
+        `src/core.cpp:531-539` (connector), `src/cli_check.cpp:120-131` (the same connector for `--check`);
+        `CMakeLists.txt:118`, `127` and `187-191`, `tools/ci.sh:31` and `38`, the Dockerfile, `debian/`,
+        `.github/workflows/codeql.yml`, `docs/compiling.md`, and `docs/certificates.md` if the keys change.
       - The wire change and the restart of a whole cluster together concern Dannan nodes; AthenaSIP
         runs none yet, only the listener and the connector.
       - Listeners take PROXY protocol v2 since 0.13.0 (`ListenerConfig::proxies`): look at it before

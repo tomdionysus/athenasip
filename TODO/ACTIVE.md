@@ -9,9 +9,8 @@ update them as files move.
 **Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `483d384` (run 51514367613). The run on `286eff1` was cancelled by
-  the next push with nothing failed; the run on `e1f85f1` (51526804985), which holds Boost.MQTT5 and the
-  stand-in node, is to be read when it ends.
+- State: hosted CI passed in full on `e1f85f1` (run 51526804985), which holds Boost.MQTT5 and the stand-in
+  node. The run on `c66b6da`, the DTMF merge, is to be read once when it ends.
 - Done: the Tir Admin plugin's first step, merged into `develop` (`TODO/COMPLETED.md`, 2026-12-24). Its
   second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on Lugh (The console).
 - Done: Boost.MQTT5 1.93.0, the IPv6 broker and the plugin's sizes, merged into `develop`

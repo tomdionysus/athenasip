@@ -627,7 +627,11 @@ int main(int argc, char* argv[]) {
 
     adminAPI->middlewares.push_back(api::AdminAPI::send_404_end());
     core->admin_register(adminAPI);
-    core->admin_start();
+    if (!core->admin_start()) {
+      logger->error("Could not start the HTTP listener on " + config->http_address + ":" + std::to_string(config->http_port));
+      datastore->close();
+      return 1;
+    }
   }
 
   // SIP listeners.

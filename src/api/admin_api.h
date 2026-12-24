@@ -79,10 +79,13 @@ class AdminAPI {
   unsigned short _port;
   net::io_context _io_context;
   tcp::acceptor _acceptor;
+  net::steady_timer _accept_pause{_io_context};
+  bool _listening = false;
   std::shared_ptr<std::thread> _thread;
 
   std::shared_ptr<net::ssl::context> _tls_context;
   tcp::acceptor _tls_acceptor;
+  net::steady_timer _tls_accept_pause{_io_context};
   std::string _tls_bind_address;
 
   static bool _listen(tcp::acceptor& acceptor, const std::string& bind_address, unsigned short port, athenasip::loggers::Logger& logger);

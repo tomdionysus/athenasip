@@ -7,6 +7,7 @@
 #include "tls_server.h"
 
 #include "../channel.h"
+#include "accept_pause.h"
 #include "tls_context.h"
 
 using namespace athenasip;
@@ -65,37 +66,39 @@ void TLSServer::start_accept() {
 void TLSServer::_handle_accept(const boost::system::error_code& error, std::shared_ptr<ip::tcp::socket> socket) {
   if (error) {
     _logger->error("Incoming Connection Accept Error: " + error.message());
-  } else {
-    auto ssl_socket = std::make_shared<ssl::stream<ip::tcp::socket>>(std::move(*socket), ctx);
-    auto deadline = std::make_shared<boost::asio::steady_timer>(_io_context);
-
-    deadline->expires_after(kHandshakeDeadline);
-    deadline->async_wait([ssl_socket](const boost::system::error_code& ec) {
-      if (ec == boost::asio::error::operation_aborted) return;
-      boost::system::error_code ignored;
-      ssl_socket->lowest_layer().close(ignored);
-    });
-
-    ssl_socket->async_handshake(ssl::stream_base::server, [this, ssl_socket, deadline](const boost::system::error_code& ec) {
-      deadline->cancel();
-
-      boost::system::error_code ignored;
-      const auto remote = ssl_socket->lowest_layer().remote_endpoint(ignored);
-      const auto name = remote.address().to_string() + ":" + std::to_string(remote.port());
-
-      if (ec) {
-        _logger->info("TLS handshake with " + name + " failed - " + ec.message());
-        ssl_socket->lowest_layer().close(ignored);
-        return;
-      }
-
-      std::shared_ptr<Connection> connection = std::make_shared<TLSConnection>(ssl_socket, true, _cluster);
-      auto channel = std::make_shared<Channel>(_logger->base_logger(), _core, connection);
-      _logger->info("Incoming TLS Connection Accepted: " + name + (connection->peer_identity().empty() ? "" : ", node " + connection->peer_identity()));
-
-      channel->start();
-    });
+    accept_after_pause(_accept_pause, [this]() { start_accept(); });
+    return;
   }
+
+  auto ssl_socket = std::make_shared<ssl::stream<ip::tcp::socket>>(std::move(*socket), ctx);
+  auto deadline = std::make_shared<boost::asio::steady_timer>(_io_context);
+
+  deadline->expires_after(kHandshakeDeadline);
+  deadline->async_wait([ssl_socket](const boost::system::error_code& ec) {
+    if (ec == boost::asio::error::operation_aborted) return;
+    boost::system::error_code ignored;
+    ssl_socket->lowest_layer().close(ignored);
+  });
+
+  ssl_socket->async_handshake(ssl::stream_base::server, [this, ssl_socket, deadline](const boost::system::error_code& ec) {
+    deadline->cancel();
+
+    boost::system::error_code ignored;
+    const auto remote = ssl_socket->lowest_layer().remote_endpoint(ignored);
+    const auto name = remote.address().to_string() + ":" + std::to_string(remote.port());
+
+    if (ec) {
+      _logger->info("TLS handshake with " + name + " failed - " + ec.message());
+      ssl_socket->lowest_layer().close(ignored);
+      return;
+    }
+
+    std::shared_ptr<Connection> connection = std::make_shared<TLSConnection>(ssl_socket, true, _cluster);
+    auto channel = std::make_shared<Channel>(_logger->base_logger(), _core, connection);
+    _logger->info("Incoming TLS Connection Accepted: " + name + (connection->peer_identity().empty() ? "" : ", node " + connection->peer_identity()));
+
+    channel->start();
+  });
 
   start_accept();
 }

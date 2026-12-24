@@ -10,6 +10,7 @@
 #include <boost/bind/bind.hpp>
 #include <utility>
 
+#include "accept_pause.h"
 #include "tls_context.h"
 #include "websocket_httpsession.h"
 
@@ -57,18 +58,20 @@ void WebsocketServer::start_accept() {
 }
 
 void WebsocketServer::_handle_accept(const boost::system::error_code& error, std::shared_ptr<boost::asio::ip::tcp::socket> socket) {
-  if (!error) {
-    boost::system::error_code gone;
-    auto remote = socket->remote_endpoint(gone);
-    _logger->debug("Incoming Connection " + remote.address().to_string() + ":" + std::to_string(remote.port()));
-
-    if (_tls) {
-      _start_tls_session(std::move(socket));
-    } else {
-      std::make_shared<WebsocketHTTPSession>(_logger->base_logger(), _core, std::move(socket), "ws")->start();
-    }
-  } else {
+  if (error) {
     _logger->error("Incoming Connection Accept Error: " + error.message());
+    accept_after_pause(_accept_pause, [this]() { start_accept(); });
+    return;
+  }
+
+  boost::system::error_code gone;
+  auto remote = socket->remote_endpoint(gone);
+  _logger->debug("Incoming Connection " + remote.address().to_string() + ":" + std::to_string(remote.port()));
+
+  if (_tls) {
+    _start_tls_session(std::move(socket));
+  } else {
+    std::make_shared<WebsocketHTTPSession>(_logger->base_logger(), _core, std::move(socket), "ws")->start();
   }
 
   boost::asio::post(_io_context, [this]() { start_accept(); });

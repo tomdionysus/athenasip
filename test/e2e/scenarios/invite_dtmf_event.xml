@@ -95,6 +95,8 @@
     <action>
       <!-- The answer names the relay too, not the callee. -->
       <ereg regexp="c=IN IP4 [0-9]+\.[0-9]+\.[0-9]+\.(10|30|31)[^0-9]" search_in="body" check_it="true" assign_to="anchored"/>
+      <!-- Without this in the answer the caller may not send events at all (RFC 3264 6.1), whatever the callee takes. -->
+      <ereg regexp="a=rtpmap:101 telephone-event/8000" search_in="body" check_it="true" assign_to="accepted"/>
     </action>
   </recv>
 
@@ -141,6 +143,6 @@
 
   <recv response="200" crlf="true"/>
 
-  <Reference variables="anchored"/>
+  <Reference variables="anchored,accepted"/>
 
 </scenario>

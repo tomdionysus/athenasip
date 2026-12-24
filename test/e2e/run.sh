@@ -5,7 +5,7 @@
 # Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 # Licensed under the GNU GPLv3 – see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
-# The end-to-end harness. Brings up one node, provisions a realm and four subscribers
+# The end-to-end harness. Brings up one node, provisions a realm and its subscribers
 # over the admin API, and runs each sipp scenario against it. The node runs as a process
 # on a loopback address of its own; sipp and rtpengine run as processes where they are
 # installed and from their images otherwise (host.sh), so a build machine runs it with
@@ -179,6 +179,8 @@ api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"bob","password"
 api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"carol","password":"carol-secret"}' >/dev/null
 # Dave's phone sends its key presses as SIP INFO, which only a setting can say (docs/behaviour.md, dtmf).
 api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"dave","password":"dave-secret","behaviour":{"dtmf":"info"}}' >/dev/null
+# Erin's takes them as tones in the audio.
+api -X POST "${API}/realms/example.com/subscribers" -d '{"user":"erin","password":"erin-secret","behaviour":{"dtmf":"inband"}}' >/dev/null
 
 # One end only: a scenario that registers and asserts on what came back.
 #
@@ -385,7 +387,9 @@ assert_media_relayed() {
 }
 
 # A pair whose callee's media goes to dtmf.py, which must hear audio and exactly these digits:
-# run_dtmf <digits> <run_pair arguments>. sipp cannot assert on what is in the RTP.
+# run_dtmf <digits> <run_pair arguments>, as telephone-events unless HEARD_AS is tones. sipp cannot assert on
+# what is in the RTP.
+HEARD_AS="events"
 EAR_PORT=7078
 
 run_dtmf() {
@@ -398,7 +402,7 @@ run_dtmf() {
     *) return 0 ;;
   esac
 
-  service_start "${dtmf_name}-ear" python3 test/e2e/dtmf.py listen "${UAS}" "${EAR_PORT}" "${digits}"
+  service_start "${dtmf_name}-ear" python3 test/e2e/dtmf.py listen "${UAS}" "${EAR_PORT}" "${HEARD_AS}" "${digits}"
   UAS_KEYS="-key ear_port ${EAR_PORT}"
   run_pair "$@"
   UAS_KEYS=""
@@ -436,6 +440,9 @@ run_dtmf 5 dtmf-events uas_dtmf_event.xml bob.csv bob invite_dtmf_event.xml alic
 if [ "${ENGINE}" = "rtpengine" ]; then
   run_dtmf 5  dtmf-info-to-events uas_dtmf_event.xml bob.csv  bob  invite_dtmf_info.xml  dave.csv          dave  30s
   run_dtmf "" dtmf-events-to-info uas_dtmf_info.xml  dave.csv dave invite_dtmf_event.xml alice-to-dave.csv alice 30s
+  HEARD_AS="tones"
+  run_dtmf 5  dtmf-events-to-tones uas_dtmf_tone.xml erin.csv erin invite_dtmf_event.xml alice-to-erin.csv alice 30s
+  HEARD_AS="events"
 fi
 
 # The node ends a call over the admin API: both ends must be sent a BYE. Asked until the

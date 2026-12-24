@@ -10,9 +10,12 @@
 #   dtmf.py capture <file> [digit]                  writes a capture for sipp's play_pcap_audio: three seconds of
 #                                                   PCMA silence, with one RFC 4733 event after the first when a
 #                                                   digit is given
-#   dtmf.py listen <address> <port> [digits]        takes RTP until SIGTERM, then exits 0 if audio came and the
-#                                                   events heard were exactly those digits (none when not given)
+#   dtmf.py listen <address> <port> <events|tones> [digits]
+#                                                   takes RTP until SIGTERM, then exits 0 if audio came and exactly
+#                                                   those digits (none when not given) were heard that way, and none
+#                                                   the other
 
+import math
 import signal
 import socket
 import struct
@@ -22,6 +25,8 @@ PCMA = 8
 EVENT = 101  # telephone-event's payload type in every description the scenarios send
 DIGITS = "0123456789*#ABCD"  # RFC 4733 3.2: the event codes 0 to 15
 FRAME = 160  # 20 ms at 8000 Hz
+ROWS, COLUMNS = (697, 770, 852, 941), (1209, 1336, 1477, 1633)  # ITU-T Q.23, in Hz
+KEYS = "123A456B789C*0#D"
 
 
 def rtp_stream(digit):
@@ -59,7 +64,34 @@ def capture(path, digit=""):
     return 0
 
 
-def listen(address, port, expected=""):
+def linear(byte):
+    """One A-law byte as a linear sample (ITU-T G.711)."""
+    byte ^= 0x55
+    value, segment = (byte & 0x0F) << 4, (byte & 0x70) >> 4
+    value = value + 8 if segment == 0 else (value + 0x108) << (segment - 1)
+    return value if byte & 0x80 else -value
+
+
+def tone(payload):
+    """The key whose two tones carry most of this audio, or None."""
+    samples = [linear(byte) for byte in payload]
+    power = sum(sample * sample for sample in samples)
+    if len(samples) < FRAME or power / len(samples) < 100 * 100:
+        return None
+
+    def share(hz):
+        turn = 2 * math.pi * hz / 8000
+        real = sum(sample * math.cos(turn * i) for i, sample in enumerate(samples))
+        imaginary = sum(sample * math.sin(turn * i) for i, sample in enumerate(samples))
+        return 2 * (real * real + imaginary * imaginary) / (len(samples) * power)
+
+    rows, columns = [share(hz) for hz in ROWS], [share(hz) for hz in COLUMNS]
+    if max(rows) < 0.3 or max(columns) < 0.3:
+        return None
+    return KEYS[4 * rows.index(max(rows)) + columns.index(max(columns))]
+
+
+def listen(address, port, heard_as, expected=""):
     stopped = False
 
     def stop(*_):
@@ -70,7 +102,7 @@ def listen(address, port, expected=""):
     listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     listener.bind((address, int(port)))
     listener.settimeout(0.2)
-    packets, events = {}, {}
+    packets, events, tones, sounding = {}, {}, "", None
     while not stopped:
         try:
             data = listener.recv(2048)
@@ -83,9 +115,15 @@ def listen(address, port, expected=""):
         # One event is all the packets of one timestamp.
         if payload_type == EVENT and len(payload) >= 4 and payload[0] < len(DIGITS):
             events.setdefault(data[4:12], DIGITS[payload[0]])
-    heard = "".join(events.values())
-    print(f"packets by payload type {packets}; events heard '{heard}', expected '{expected}'", flush=True)
-    return 0 if packets.get(PCMA) and heard == expected else 1
+        if payload_type == PCMA:
+            key = tone(payload)
+            if key and key != sounding:
+                tones += key
+            sounding = key
+    heard = {"events": "".join(events.values()), "tones": tones}
+    wanted = {"events": "", "tones": "", heard_as: expected}
+    print(f"packets by payload type {packets}; heard {heard}, expected {wanted}", flush=True)
+    return 0 if packets.get(PCMA) and heard == wanted else 1
 
 
 if __name__ == "__main__":

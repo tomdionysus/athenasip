@@ -78,7 +78,8 @@ signs in as it and provisions the realm `example.com` and subscribers `alice`, `
 | `dtmf-events` | A telephone-event pressed by the caller arrives at the callee as one, through either engine | RFC 4733 2.5 |
 | `dtmf-info-to-events` | With `--rtpengine`: Dave, set to `dtmf: info`, presses a key as SIP INFO; the node answers it and the callee hears a telephone-event | RFC 6086 4; RFC 4733 |
 | `dtmf-events-to-info` | With `--rtpengine`: the caller's telephone-event reaches Dave as an INFO, and not in his audio as well | |
-| `dtmf-*-heard` | What `dtmf.py` heard at the callee's media port: audio, and exactly the digits expected | |
+| `dtmf-events-to-tones` | With `--rtpengine`: the caller is answered with telephone-event although Erin, set to `dtmf: inband`, is not offered it, and Erin hears the tones | RFC 3264 6.1; ITU-T Q.23 |
+| `dtmf-*-heard` | What `dtmf.py` heard at the callee's media port: audio, and exactly the digits expected, in the way expected and no other | |
 | `delayed-offer` | An INVITE with no body: the offer comes in the 200 and the answer in the ACK, and the node anchors both | RFC 3261 13.2.1; RFC 3264 5 |
 | `hold-resume` | Two re-INVITEs in the dialog: hold offers `sendonly` and is answered `recvonly`, resume offers `sendrecv`, and the direction survives the relay | RFC 3264 8.4; RFC 6337 5.3; RFC 3261 12.2.1.1 |
 | `presence` | A PUBLISH is given an entity tag and refreshed by it with no body; a SUBSCRIBE to the publisher's own presence is sent what it published; Expires: 0 ends the subscription with a final NOTIFY and then removes the publication | RFC 3903 4, 6; RFC 3856; RFC 6665 4.1.2.3, 4.2.1.2 |

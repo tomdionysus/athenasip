@@ -24,7 +24,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   session when it does, and it mounts the module again.
 - Waits on the maintainer: deploying the router fix to node-b.
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
-  job, and the notice comes only with this session's next tool call: look at the claim before starting more.
+  job, and the notice comes only with this session's next tool call: look at the claim before starting more. A job that outlives its claim runs on without one (the listener
+  build did, 09:25Z to 10:46Z on 2026-12-24): give a long job an honest `until`, or stop it at that time.
 - The harnesses are on the build cluster, with no Docker: `tools/ci.sh e2e`, after
   `tools/ci.sh release`, in the trixie container, runs `run.sh` (18), `--lua` (18),
   `--rtpengine` (26), `trunk.sh` (4), `cluster.sh` (22) and `cluster.sh --lua` (22), all passing
@@ -36,13 +37,17 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Done: the DTMF scenarios and the conversions they found wrong, merged into `develop` (`TODO/COMPLETED.md`,
   2026-12-24).
 - Done: `cluster.sh` counts the callee (`TODO/COMPLETED.md`, 2026-12-24).
+- Done: the TLS group lists, none of ours to mend (`TODO/COMPLETED.md`, 2026-12-24).
 - In progress, on `feature/listener-errors` (worktree `build/listeners`; tests `f81c4cb`, then the fix), not
   merged: two faults of the server the cluster run showed. (a) A node whose admin port was taken said "Listening"
   and retried for ever, 175 MB of log in a minute; now it logs why and exits 1, as for `http.tls`. (b) Every
   accept loop (admin, TCP, TLS, WebSocket) retried at once after an error; now it waits 100 ms
-  (`src/servers/accept_pause.h`). `PeerServer` uses Dannan's listener, not looked at. Running on jupiter:
-  `build/flows/listener-build.sh`, the tests without the fix, then with it, the suite, and two nodes on one admin
-  port; output `build/flows/listener-build.out`. Then record, merge, push, release jupiter, and remove
+  (`src/servers/accept_pause.h`). `PeerServer` uses Dannan's listener, not looked at. Seen red on
+  jupiter (2026-12-24): all six `AcceptErrorTest` cases fail without the fix. The fixed tree is still building
+  there (`build/flows/listener-build.sh`, output `build/flows/listener-build.out`, container
+  `athenasip-listeners`), paused at 11:11Z for another session's reservation: queue for one core on jupiter
+  alone (the build lives there), `docker unpause`, let it finish. Wanted: the six and the suite pass, and the
+  second of two nodes on one admin port exits 1. Then record, merge, push, release the claim, and remove
   `/root/athenasip-silence` there, `build/flows/listener-red` here and both worktrees' branches.
 - Then, in order: (1) the other harness items; (2) `dannan::config` with the repin to
   Dannan `0.15.0`, at AthenaSIP's next minor (The stack, now: what the release notes ask of us); its

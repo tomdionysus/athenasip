@@ -590,11 +590,14 @@ session's order with the maintainer:
 - [ ] Losing the bus: peers go stale after three status intervals, and neither `Core::_orphan_sweep`
       (`src/core.cpp:1746`) nor `Notifier::_take_over` (`src/notifier.cpp:201`) checks that the bus is up. By
       reading, a node cut off from the bus but not the store could close the records of live, unanchored calls.
-      Not reproduced: a failing test first. Waits on no other project.
+      Not reproduced, and not to be until it is sequenced (it looks first, the coordinating session agrees);
+      then a failing test first. Waits on no other project.
 - [ ] Leaving: no drain found (`src/main.cpp:712`); calls being set up are lost. Waits on no other project.
 - [ ] The store: `redis://` is one connection to one host (`src/datastores/redis_datastore.cpp:177`), so a node adds
-      neither copies nor capacity. The `dagda://` driver, or Mimir, over data spread on subsets of nodes: waits on
-      Dannan 0.17.0's placement. Not written over a map copied whole to every node.
+      neither copies nor capacity. The `dagda://` driver, or Mimir, over data spread on subsets of nodes. Held until
+      Dagda's own audit shows which of its stores meet the rule: the coordinating session says its objects already
+      live on sets of three, and its registers and leases may still be held by every node. It need not all wait on
+      Dannan 0.17.0, which adds Dannan choosing placement itself.
 - [ ] The key layout: multi-key `EVAL` and `MGET`, and one set for every call (`athena:index:calls`). Designed with
       the driver.
 - [ ] Joining: a hand-set `sip.node_id`, and a certificate made by hand with the one CA key. Dannan's Admission

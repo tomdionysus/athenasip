@@ -292,7 +292,7 @@ int main(int argc, char* argv[]) {
   const dannan::crypto::openssl::StandardSuite peer_suite;
   const servers::PeerTransport peer_transport{&peer_time, peer_suite.suite().tls};
   // The Core's end closes its flows to peers on the global io_context's thread, which reads that clock.
-  const detail::IoThreadStop io_stopped(detail::global_io_thread());
+  const athenasip::detail::IoThreadStop io_stopped(athenasip::detail::global_io_thread());
 
   // --check tries each thing the node needs, with drivers of its own, and exits.
   if (options.check) {

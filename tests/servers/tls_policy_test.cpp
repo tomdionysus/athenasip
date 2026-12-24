@@ -41,7 +41,7 @@ std::string ec_cert() { return source("tls/snakeoil.cer"); }
 std::string ec_key() { return source("tls/snakeoil.key"); }
 std::string rsa_cert() { return source("tls/rsa-test.cer"); }
 std::string rsa_key() { return source("tls/rsa-test.key"); }
-std::string ca() { return source("tls/ca/snakeca.crt"); }
+std::string ca_cert() { return source("tls/ca/snakeca.crt"); }
 
 using KeyPtr = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
 using CertPtr = std::unique_ptr<X509, decltype(&X509_free)>;
@@ -146,7 +146,7 @@ void plain_server(ssl::context& context, const std::string& cert, const std::str
 // The node's own client, as its push, Redis, MQTT and trunk clients make one.
 void node_client(ssl::context& context) {
   tls::harden(context);
-  context.load_verify_file(ca());
+  context.load_verify_file(ca_cert());
   context.set_verify_mode(ssl::verify_peer);
 }
 
@@ -203,7 +203,7 @@ TEST(TlsPolicyTest, MutualTlsRefusesAnRsaAuthority) {
   EXPECT_FALSE(servers::require_peer_certificates(logger, rsa, rsa_cert()));
 
   ssl::context ec(ssl::context::tls_server);
-  EXPECT_TRUE(servers::require_peer_certificates(logger, ec, ca()));
+  EXPECT_TRUE(servers::require_peer_certificates(logger, ec, ca_cert()));
 }
 
 // A peer presenting an RSA certificate is refused, even one the cluster's authority signed.
@@ -212,17 +212,17 @@ TEST(TlsPolicyTest, MutualTlsRefusesAPeerWithAnRsaCertificate) {
 
   ssl::context server(ssl::context::tls_server);
   ASSERT_TRUE(servers::load_tls_certificates(logger, server, ec_cert(), ec_key()));
-  ASSERT_TRUE(servers::require_peer_certificates(logger, server, ca()));
+  ASSERT_TRUE(servers::require_peer_certificates(logger, server, ca_cert()));
 
   ssl::context rsa_peer(ssl::context::tls_client);
   plain_server(rsa_peer, rsa_cert(), rsa_key());
-  rsa_peer.load_verify_file(ca());
+  rsa_peer.load_verify_file(ca_cert());
   rsa_peer.set_verify_mode(ssl::verify_peer);
   EXPECT_FALSE(handshake(server, rsa_peer).ok());
 
   ssl::context ec_peer(ssl::context::tls_client);
   plain_server(ec_peer, ec_cert(), ec_key());
-  ec_peer.load_verify_file(ca());
+  ec_peer.load_verify_file(ca_cert());
   ec_peer.set_verify_mode(ssl::verify_peer);
   EXPECT_TRUE(handshake(server, ec_peer).ok());
 }

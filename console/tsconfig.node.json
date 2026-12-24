@@ -10,5 +10,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["vite.config.ts", "vite.plugin.config.ts", "playwright.config.ts", "e2e"]
+  "include": ["vite.config.ts", "vite.plugin.config.ts", "vite.standin.config.ts", "playwright.config.ts", "e2e"]
 }

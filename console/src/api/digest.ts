@@ -5,6 +5,8 @@
  * over plain http answers with MD5.
  */
 
+import { readChallenges } from './challenge';
+
 export interface DigestChallenge {
   realm: string;
   nonce: string;
@@ -25,41 +27,9 @@ export type DigestHashes = Partial<Record<string, (text: string) => Promise<stri
  * other schemes are skipped.
  */
 export function parseChallenges(header: string): DigestChallenge[] {
-  const challenges: Array<Record<string, string>> = [];
-  let current: Record<string, string> | undefined;
-  let at = 0;
-  const token = /[A-Za-z0-9!#$%&'*+.^_`|~-]+/y;
-  while (at < header.length) {
-    while (at < header.length && /[\s,]/.test(header[at])) at += 1;
-    token.lastIndex = at;
-    const name = token.exec(header)?.[0];
-    if (!name) { at += 1; continue; }
-    at += name.length;
-    while (header[at] === ' ' || header[at] === '\t') at += 1;
-    if (header[at] !== '=') {
-      current = name.toLowerCase() === 'digest' ? {} : undefined;
-      if (current) challenges.push(current);
-      continue;
-    }
-    at += 1;
-    while (header[at] === ' ' || header[at] === '\t') at += 1;
-    let value = '';
-    if (header[at] === '"') {
-      at += 1;
-      while (at < header.length && header[at] !== '"') {
-        if (header[at] === '\\') at += 1;
-        value += header[at] ?? '';
-        at += 1;
-      }
-      at += 1;
-    } else {
-      token.lastIndex = at;
-      value = token.exec(header)?.[0] ?? '';
-      at += value.length;
-    }
-    if (current) current[name.toLowerCase()] = value;
-  }
-  return challenges
+  return readChallenges(header)
+    .filter(({ scheme }) => scheme === 'digest')
+    .map(({ params }) => params)
     .filter((params) => params.realm !== undefined && params.nonce !== undefined)
     .map((params) => ({
       realm: params.realm,

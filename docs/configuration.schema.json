@@ -1115,6 +1115,14 @@
           "minimum": 0,
           "maximum": 65535
         },
+        "allowed_origins": {
+          "description": "The web origins whose pages may call the API and read the files (CORS), such as https://console.example.com, for a console served elsewhere. Exactly as a browser sends them: no path, no default port, no *. Empty allows none; the node's own page needs no entry.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
         "tls": {
           "description": "An HTTPS listener beside the plain one. Browsers give the microphone only to a secure page.",
           "type": "object",

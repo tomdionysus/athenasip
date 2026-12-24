@@ -1,4 +1,5 @@
 import type { AdminApi } from './AdminApi';
+import { stepUp } from './challenge';
 import { authorization, digestHashes, parseChallenges } from './digest';
 import { ApiError } from './errors';
 import type {
@@ -33,8 +34,8 @@ export interface HttpAdminApiOptions {
    * serves this bundle and the API, and a dev server proxies `/api`.
    */
   baseUrl?: string;
-  /** Read on every request, so a new token is picked up. */
-  token?: () => string | undefined;
+  /** Asked on every request, so a new token is picked up. A rejection is the request's. */
+  token?: () => string | undefined | Promise<string | undefined>;
   /**
    * Called with every 401 on the session's own requests, before the request
    * rejects, so the shell can end the session whichever screen asked.
@@ -67,7 +68,7 @@ interface RequestOptions {
  */
 export class HttpAdminApi implements AdminApi {
   private readonly baseUrl: string;
-  private readonly token: () => string | undefined;
+  private readonly token: () => string | undefined | Promise<string | undefined>;
   private readonly onUnauthorized: (error: ApiError) => void;
   private readonly onForbidden: (error: ApiError) => void;
   private readonly http: typeof globalThis.fetch;
@@ -83,7 +84,7 @@ export class HttpAdminApi implements AdminApi {
 
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    const token = options.token === undefined ? this.token() : options.token;
+    const token = options.token === undefined ? await this.token() : options.token;
     if (token) headers.Authorization = `Bearer ${token}`;
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -261,5 +262,5 @@ async function describeFailure(response: Response): Promise<ApiError> {
     // Not the envelope: keep the status line.
   }
   const retry = Number(response.headers.get('Retry-After'));
-  return new ApiError(message, response.status, code, Number.isFinite(retry) && retry > 0 ? retry : undefined);
+  return new ApiError(message, response.status, code, Number.isFinite(retry) && retry > 0 ? retry : undefined, stepUp(response.headers.get('WWW-Authenticate') ?? ''));
 }

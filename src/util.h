@@ -48,6 +48,10 @@ class Util {
 
   // RFC 3261 25.1: user = 1*( unreserved / escaped / user-unreserved ), as a subscriber's user part is written.
   static bool is_sip_user(const std::string& user);
+
+  // A web origin as a browser serialises it (RFC 6454 6.2): http or https, "://", a host in lower case, and a port
+  // only where it is not the scheme's default. Nothing after it, not even a slash.
+  static bool is_web_origin(const std::string& origin);
   static std::string to_iso8601(const std::chrono::system_clock::time_point& tp);
   static std::string to_iso8601(const std::time_t& t);
   static std::size_t hash_combine(std::size_t seed, std::size_t hash_value);

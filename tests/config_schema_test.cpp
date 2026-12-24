@@ -76,7 +76,7 @@ void put(YAML::Node& root, const std::string& key, const YAML::Node& value) {
 }
 
 // A value for the setting that is valid and is not its default. Lists get a prefix, which is what sip.localnet
-// needs and the others take as it comes.
+// needs and the others take as it comes, but for the origins, which are checked.
 YAML::Node sample(const Setting& setting) {
   switch (setting.type) {
     case Setting::Type::Boolean:
@@ -96,7 +96,7 @@ YAML::Node sample(const Setting& setting) {
       return YAML::Node(setting.fallback);
     case Setting::Type::List: {
       YAML::Node values(YAML::NodeType::Sequence);
-      values.push_back("10.9.8.0/24");
+      values.push_back(setting.key == "http.allowed_origins" ? "https://console.example.com" : "10.9.8.0/24");
       return values;
     }
     default:

@@ -374,6 +374,7 @@ The admin API, the console and the file server. No section, no listener.
 |---|---|---|---|
 | `http.address` | text | `127.0.0.1` | The address plain HTTP binds. Loopback unless set, since it carries passwords and session tokens in clear; a node warns when it binds any other without TLS. |
 | `http.port` | integer, 0 to 65535 | required | The port to bind. |
+| `http.allowed_origins` | list | `[]` | The web origins whose pages may call the API and read the files (CORS), such as https://console.example.com, for a console served elsewhere. Exactly as a browser sends them: no path, no default port, no *. Empty allows none; the node's own page needs no entry. |
 
 ### `http.tls`
 

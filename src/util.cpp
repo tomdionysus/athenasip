@@ -130,6 +130,28 @@ bool Util::is_realm_name(const std::string& name) {
   }
 }
 
+bool Util::is_web_origin(const std::string& origin) {
+  const bool secure = origin.rfind("https://", 0) == 0;
+  if (!secure && origin.rfind("http://", 0) != 0) return false;
+
+  std::string host = origin.substr(secure ? 8 : 7);
+
+  // The colon before a port is the last one, and outside the brackets of an IPv6 address.
+  const auto bracket = host.rfind(']');
+  const auto colon = host.rfind(':');
+  if (colon != std::string::npos && (bracket == std::string::npos || colon > bracket)) {
+    const auto port = host.substr(colon + 1);
+    if (port.empty() || port.size() > 5 || port.front() == '0' || port.find_first_not_of("0123456789") != std::string::npos) return false;
+    if (std::stoi(port) > 65535 || port == (secure ? "443" : "80")) return false;
+    host.erase(colon);
+  }
+
+  if (host.size() > 2 && host.front() == '[' && host.back() == ']') {
+    return host.find_first_not_of("0123456789abcdef:.", 1) == host.size() - 1;
+  }
+  return host == to_lower(host) && is_realm_name(host);
+}
+
 bool Util::is_sip_user(const std::string& user) {
   if (user.empty()) return false;
 

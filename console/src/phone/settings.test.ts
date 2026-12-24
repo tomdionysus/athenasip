@@ -14,6 +14,14 @@ describe('phone settings', () => {
     expect(loadSettings(storage)).toEqual({ uri: 'sip:1001@10.101.1.20', socket: 'wss://10.101.1.20:8089', microphone: 'mic-2' });
   });
 
+  it("keeps one cluster's settings from another's, as two plugins in one console share their storage", () => {
+    const storage = memory();
+    saveSettings({ uri: 'sip:1001@a.example.com', socket: 'wss://a.example.com:8089' }, storage, 'a');
+    expect(loadSettings(storage, 'b')).toEqual({});
+    expect(loadSettings(storage)).toEqual({});
+    expect(loadSettings(storage, 'a')).toEqual({ uri: 'sip:1001@a.example.com', socket: 'wss://a.example.com:8089' });
+  });
+
   it('works from nothing when storage is missing, refuses, or holds rubbish', () => {
     expect(loadSettings(undefined)).toEqual({});
     expect(loadSettings({ getItem: () => { throw new Error('denied'); } })).toEqual({});

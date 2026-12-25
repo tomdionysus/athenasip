@@ -4666,3 +4666,17 @@ Red on jupiter against the old code: five files failed, two of them only because
 assertions were not seen failing one by one; the tests of the in-memory node's rules (`FakeAdminApi.trunks.test.ts`) and the
 stand-in's were written after the code. Green there: 322 passed of 322 in 40 files, the types and both builds. Not looked at
 in a browser, nor tried against a real node.
+
+### Attributes on realms and subscribers in the console (2026-12-25)
+
+`75ad4cd`. A realm's `attributes` are edited in its dialogue, and a subscriber's when it is added or from
+an Attributes button on its row, as one JSON object. The node replaces them whole when given, so the
+console sends them only when they were changed. A node that does not report them would drop them, so
+the field is not offered on a record without them; adding a record always offers it, since there is no
+record to tell by. The trunk's field and its rule for what changed are shared (`components/attributes.ts`).
+The fake no longer refuses a subscriber update that gives nothing, as the real API does not.
+
+Tests first, on jupiter: 5 failed and 47 passed of 52 in the three files named; the other three
+new tests pass either way, as they say what must not be shown or sent. After the change 134 of 134 in the 13
+files named, and the whole console suite once: 330 of 330 in 40 files, with types and both builds. Not
+looked at in a browser, nor tried against a real node.

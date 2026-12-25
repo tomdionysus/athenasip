@@ -178,7 +178,8 @@ class MQTTEventSystem final : public EventSystem, public std::enable_shared_from
   // for ever, so without a bound a wrong broker address would hang startup.
   std::uint32_t _connect_timeout_ms = 5000;
 
-  asio::io_context _mqtt_io_context;
+  // Shared with the thread that runs it, which may outlive this driver by the end of one handler.
+  std::shared_ptr<asio::io_context> _mqtt_io_context;
   MQTTStrand _mqtt_strand;
   std::optional<MQTTWorkGuard> _mqtt_work_guard;
   Client _client;
@@ -211,7 +212,9 @@ class MQTTEventSystem final : public EventSystem, public std::enable_shared_from
   void apply_url(std::shared_ptr<types::URL> url);
   void await_broker(plugins::Executor on, plugins::StatusHandler handler);
   void configure_client();
-  void run_mqtt_io_context();
+
+  // The client's thread. It touches nothing of the driver's once run() returns, since the driver may be gone.
+  static void run_mqtt_io_context(std::shared_ptr<asio::io_context> io_context, std::shared_ptr<loggers::Logger> logger);
   void close_without_callback() noexcept;
 
   // Stops the client and its thread. Safe to call twice, and safe from the client's

@@ -14,6 +14,7 @@
 #include <boost/asio.hpp>
 #include <chrono>
 #include <cstdlib>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -141,6 +142,28 @@ TEST(MqttEventSystemTest, ConnectFailsWhenNoBrokerIsThere) {
   EXPECT_FALSE(bus.is_connected());
 
   bus.close();
+}
+
+// An owner may let go of a driver whose connect failed without calling close(). The driver's own thread then holds the
+// last reference and destroys it. The logger is the last thing let go, so its end says the driver and its thread ended.
+TEST(MqttEventSystemTest, ADriverLetGoWhileItsConnectFailsEndsCleanly) {
+  auto logger = std::make_shared<MockLogger>();
+  auto events = std::make_shared<MQTTEventSystem>(logger, std::make_shared<types::URL>("mqtt://127.0.0.1:1/?connect_timeout_ms=200"));
+
+  auto answer = std::make_shared<std::promise<plugins::Status>>();
+  auto answered = answer->get_future();
+  events->connect(detail::get_global_io_context().get_executor(), [answer](plugins::Status status) { answer->set_value(std::move(status)); });
+
+  std::weak_ptr<MockLogger> held = logger;
+  events.reset();
+  logger.reset();
+
+  ASSERT_EQ(answered.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+  EXPECT_FALSE(answered.get().ok);
+
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (!held.expired() && std::chrono::steady_clock::now() < deadline) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  EXPECT_TRUE(held.expired()) << "the driver is still there";
 }
 
 // mqtt:// takes a list of brokers, host:port pairs separated by commas, and moves to the next when one does not answer,

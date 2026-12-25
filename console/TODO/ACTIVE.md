@@ -160,6 +160,24 @@ Not reopened without asking the maintainer.
       `retry: 5000`. Needs `view-cluster-status` and the Bearer header, so fetch with a
       streaming reader, not `EventSource`. 503 `too_many_streams` past 32 per node: fall back
       to polling.
+      In progress on `feature/console-events`. The design, and why:
+      - `AdminApi.watchEvents` reads one stream until it ends: `HttpAdminApi` over `fetch`, with
+        the session's 401 and 403 handling; `FakeAdminApi` and the stand-in node serve it too.
+      - One stream per console, shared by its screens and held only while one is watching, since
+        a node serves 32. It reconnects after the `retry` time.
+      - An event is a signal to read again, never the state: the payloads are not the API's
+        objects, and a missed event is gone. A screen reads again shortly after a matching
+        event, many events making one reading, and once whenever the stream opens.
+      - With no stream (503, a dropped connection, no provider) a screen polls. With one, it
+        still reads now and then, in case an event was lost.
+      - Calls keeps its 2 s reading while a relayed call is live: events carry no media counters,
+        and the one-way audio warning compares two readings.
+      - `calls/#` covers the cluster and `/calls` this node, so another node's call costs a
+        reading that shows nothing new.
+      - Overview follows `nodes/+/status` and `subscribers/+/status`, Registrations
+        `subscribers/+/status`, Trunks `trunks/#`. Not `nodes/#`: its channel and transaction
+        topics are far too many. No event says a binding expired or was removed except
+        `presence/+/changed`, so the first two follow that as well.
 - [ ] The cluster entry from `/nodes` on Overview.
 - [ ] Match legs to participants, once the node fills `participant`.
 - [ ] The media engine's settings, once the server exposes them.

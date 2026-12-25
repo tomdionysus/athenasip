@@ -13,7 +13,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   fixes), run 51712222300: read it once when it ends, and only then push again, since a push cancels the run in progress.
 - Merged to `develop` after that, not pushed: the console's policy flag, its Trunks page, attributes on realms and
   subscribers, the trunk per leg with ended calls on Calls, and the Hang up button there.
-- In progress: nothing. Next is `GET /events` in place of polling in the console (`console/TODO/ACTIVE.md`, Live view).
+- In progress: `GET /events` in place of polling in the console, on `feature/console-events`. The design is settled
+  (`console/TODO/ACTIVE.md`, Live view); no code yet. Tests first, then red and green on the cluster.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).

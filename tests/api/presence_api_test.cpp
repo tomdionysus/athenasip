@@ -20,6 +20,7 @@
 #include <string>
 #include <thread>
 
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/proxy_fixture_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "api/admin_api.h"
@@ -42,6 +43,7 @@ struct PresenceApiFixture : ProxyFixture {
   std::shared_ptr<api::AdminAPI> admin;
   std::shared_ptr<api::Router> router;
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
   std::shared_ptr<api::Sessions> sessions;
   std::shared_ptr<api::PresenceAPI> presence;
 
@@ -119,6 +121,7 @@ struct PresenceApiFixture : ProxyFixture {
     boost::system::error_code ec;
     http::read(socket, buffer, response, ec);
     socket.close(ec);
+    openapi.expect_described(request, response);
 
     boost::system::error_code parse_ec;
     auto parsed = boost::json::parse(response.body(), parse_ec);

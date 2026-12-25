@@ -12,10 +12,12 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - State: hosted CI passed in full on `075c9c5` (run 51712222300). `develop` is pushed after the console's event stream
   merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
   up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
-- In progress: the client generated from the OpenAPI document (The console, below), on `feature/console-api-types`. Nothing is
-  written yet. Measured: 50 operations, each with an `operationId`, but 18 of the 37 schemas name no `required` fields, so
-  what was generated would be all optional. First the document is put right against what the node sends, with a test that
-  holds the API's answers to it; then the generator.
+- In progress: the client generated from the OpenAPI document (The console, below), on `feature/console-api-types`.
+  Written, not yet compiled or run: `tests/helpers/openapi_document_helper.h`, which checks an answer against
+  `docs/api/openapi.yaml` (status, types, required and undocumented fields), called from the request helper of eleven API
+  suites (not `events_api_test.cpp`, a stream), and a test that every answer's schema names its `required` fields. Next: see
+  them fail on a build machine, then put the document right (18 of its 37 schemas name none; an answer's Trunk and
+  Behaviour need schemas of their own, apart from the requests'), then the generator.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on

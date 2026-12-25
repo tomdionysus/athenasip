@@ -15,6 +15,7 @@
 #include <memory>
 #include <string>
 
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/recording_event_system_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "../helpers/sync_datastore_helper.h"
@@ -48,6 +49,7 @@ struct TrunksFixture {
   std::shared_ptr<api::TrunksAPI> trunks;
   std::shared_ptr<RecordingEventSystem> events = std::make_shared<RecordingEventSystem>();
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
 
   TrunksFixture() {
     datastore = std::make_shared<datastores::MemoryDatastore>(logger, std::make_shared<types::URL>("memory://"));
@@ -91,6 +93,7 @@ struct TrunksFixture {
     boost::system::error_code ec;
     http::read(socket, buffer, response, ec);
     socket.close(ec);
+    openapi.expect_described(request, response);
     return Response{response.result_int(), response.body()};
   }
 

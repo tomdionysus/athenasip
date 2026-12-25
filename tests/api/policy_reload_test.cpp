@@ -18,6 +18,7 @@
 #include <string>
 
 #include "../helpers/core_fixture_helper.h"
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "api/admin_api.h"
 #include "api/calls_api.h"
@@ -38,6 +39,7 @@ struct ReloadFixture : CoreFixture {
   std::shared_ptr<api::Sessions> sessions;
   std::shared_ptr<api::CallsAPI> calls;
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
 
   ReloadFixture() {
     scripts = std::filesystem::temp_directory_path() / ("athenasip-reload-" + std::to_string(::getpid()));
@@ -86,6 +88,7 @@ struct ReloadFixture : CoreFixture {
     boost::system::error_code ec;
     http::read(socket, buffer, response, ec);
     socket.close(ec);
+    openapi.expect_described(request, response);
     return {response.result_int(), response.body()};
   }
 

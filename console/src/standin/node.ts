@@ -1,7 +1,7 @@
 import type { AdminApi } from '../api/AdminApi';
 import { ApiError } from '../api/errors';
 import type {
-  ChangePassword, CreateAdminUser, CreateRealm, CreateSubscriber, UpdateAdminUser, UpdateRealm, UpdateSubscriber,
+  ChangePassword, CreateAdminUser, CreateRealm, CreateSubscriber, CreateTrunk, UpdateAdminUser, UpdateRealm, UpdateSubscriber, UpdateTrunk,
 } from '../api/types';
 
 export interface ServedFile {
@@ -76,6 +76,11 @@ const ROUTES: readonly Route[] = [
   { method: 'GET', path: '/media', answer: (api) => api.mediaEngine() },
   { method: 'GET', path: '/media/reoffers', answer: (api) => api.listMediaReoffers() },
   { method: 'GET', path: '/qualify', answer: (api) => api.listQualifiedClients() },
+
+  { method: 'GET', path: '/trunks', answer: (api) => api.listTrunks() },
+  { method: 'POST', path: '/trunks', answer: async (api, { body }) => api.createTrunk(await body<CreateTrunk>()) },
+  { method: 'PUT', path: '/trunks/*', answer: async (api, { names: [trunk], body }) => api.updateTrunk(trunk, await body<UpdateTrunk>()) },
+  { method: 'DELETE', path: '/trunks/*', answer: (api, { names: [trunk] }) => api.deleteTrunk(trunk) },
 
   { method: 'GET', path: '/users', answer: (api) => api.listUsers() },
   { method: 'POST', path: '/users', answer: async (api, { body }) => api.createUser(await body<CreateAdminUser>()) },

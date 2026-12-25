@@ -36,7 +36,7 @@ user has none.
 | Manage subscribers | Create, change and remove a realm's subscribers. |
 | Manage users | Create, change and remove users and their roles. |
 | Manage cluster | End live calls and reload the routing scripts. No screen uses it yet. |
-| Manage trunks | Create, change and remove trunks and set their passwords. No screen uses it yet. |
+| Manage trunks | Create, change and remove trunks and set their passwords. |
 
 A trunk's password is kept as given, not hashed, so give Manage trunks to as few users as
 possible.
@@ -53,15 +53,15 @@ The node can do more than the console shows. Until it does, use the admin API
 | --- | --- | --- |
 | Routing and authorisation scripts (`lua://`) | The server's [scripting guide](https://github.com/tomdionysus/athenasip/blob/main/docs/scripting.md) | none, on the host |
 | Reloading the scripts | `POST /api/v1/policy/reload`, or `SIGHUP` on each node | Manage cluster |
-| Trunks | `/api/v1/trunks` | Manage trunks |
-| Attributes on a realm, subscriber or trunk | `attributes` on create or update | as for the record |
+| Attributes on a realm or subscriber | `attributes` on create or update | as for the record |
 | Ending a live call | `DELETE /api/v1/calls/{call}` | Manage cluster |
 | The event stream | `GET /api/v1/events` | View cluster status |
 | A subscriber's presence and dialogs | `GET /api/v1/realms/{realm}/subscribers/{user}/presence` | Manage subscribers |
 | Who is watching whom (presence and BLF) | `GET /api/v1/presence/subscriptions` | View cluster status |
 
-The console never sends `attributes`, and the node replaces them only when they are given,
-so changing a realm or subscriber here leaves what a script reads alone.
+The console never sends a realm's or a subscriber's `attributes`, and the node replaces them only
+when they are given, so changing either here leaves what a script reads alone. A trunk's are edited
+on Trunks, and sent only when changed.
 
 ## Rate limits
 

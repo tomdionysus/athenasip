@@ -92,6 +92,9 @@ curl -X POST "$ATHENA_API/trunks" \
 | `numbers` | Your numbers, each to the subscriber it rings |
 | `dtmf` | How the carrier sends key presses, when it is not RFC 4733: `info` or `inband`. Leave it out for a carrier that offers `telephone-event`, which is most. |
 
+The admin console does the same on its Trunks page, under SIP: `prefixes`, `numbers` and the rest go in
+its Attributes field as the same JSON.
+
 [Scripting](../scripting.md#trunks-without-writing-lua) has every attribute: priorities
 between trunks, a number format for carriers that do not take a `+`, service codes, and a
 default for numbers no list names.

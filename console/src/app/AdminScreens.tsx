@@ -15,6 +15,7 @@ import { RegistrationsScreen } from '../screens/RegistrationsScreen';
 import { SecurityScreen, TlsScreen } from '../screens/SecurityScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { SubscribersScreen } from '../screens/SubscribersScreen';
+import { TrunksScreen } from '../screens/TrunksScreen';
 import { UsersScreen } from '../screens/UsersScreen';
 import { pageOptions } from '../softphone/page';
 import { routes } from './routes';
@@ -56,7 +57,9 @@ export function AdminScreens({ api, info, me, callSlot }: {
   const { roles } = info;
   const guard = (needed: readonly Role[], element: ReactNode) => <Require roles={needed} held={roles}>{element}</Require>;
   // The SIP section root redirects to the first screen in it the user may use.
-  const sipHome = can(roles, 'manage-realms') ? routes.realms : can(roles, 'manage-realm-subscribers') ? routes.subscribers : routes.registrations;
+  const sipHome = can(roles, 'manage-realms') ? routes.realms
+    : can(roles, 'manage-realm-subscribers') ? routes.subscribers
+      : can(roles, 'view-cluster-status') || !can(roles, 'manage-trunks') ? routes.registrations : routes.trunks;
   // Once opened, the phone stays mounted for as long as these screens are, so a call outlives a change of screen.
   const onPhone = location.pathname === routes.phone;
   const [phoneOpened, setPhoneOpened] = useState(false);
@@ -75,6 +78,7 @@ export function AdminScreens({ api, info, me, callSlot }: {
           <Route path={routes.realms} element={guard(['manage-realms'], <RealmsScreen api={api} />)} />
           <Route path={routes.subscribers} element={guard(['manage-realm-subscribers'], <SubscribersScreen api={api} />)} />
           <Route path={routes.registrations} element={guard(['view-cluster-status'], <RegistrationsScreen api={api} />)} />
+          <Route path={routes.trunks} element={guard(['manage-trunks'], <TrunksScreen api={api} />)} />
 
           <Route path={routes.calls} element={guard(['view-cluster-status'], <CallsScreen api={api} />)} />
 

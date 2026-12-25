@@ -4653,3 +4653,16 @@ version; a policy without scripts, by its driver.
 Gate on jupiter, one core, `node:26-trixie`: the console's 294 tests passed (8 new), with the types and both builds. Of the
 new tests only the one on the marked node was seen to fail first, against a tree that already held part of the change; it
 was copied while being edited. Not looked at in a browser.
+
+### The console's Trunks page (2026-12-25)
+
+SIP has a Trunks page, `/sip/trunks`, for `manage-trunks` (`console/src/screens/TrunksScreen.tsx`, its rules in
+`console/src/trunks/`): the trunks with their registrations, and add, change and remove. An update sends only the fields that
+changed, so another administrator's change to the rest stands; `attributes` and `inbound_addresses` go whole, as the node
+replaces them. A registration past its `expires_at` is shown as lapsed, not registered. The in-memory node follows
+`src/api/trunks_api.cpp`, and the stand-in node serves the routes. A holder of `manage-trunks` alone lands on Trunks.
+
+Red on jupiter against the old code: five files failed, two of them only because the modules did not exist, so their
+assertions were not seen failing one by one; the tests of the in-memory node's rules (`FakeAdminApi.trunks.test.ts`) and the
+stand-in's were written after the code. Green there: 322 passed of 322 in 40 files, the types and both builds. Not looked at
+in a browser, nor tried against a real node.

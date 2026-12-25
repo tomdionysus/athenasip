@@ -20,7 +20,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The Phone keeps the realm's `outbound.flows` registrations, each to a different node (2026-12-25, in
   `TODO/COMPLETED.md`), merged.
 - In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on
-  `feature/binding-close`. No code yet.
+  `feature/binding-close`. The code is read and the design written there; no code yet.
 - Next, in order: `--print-config` masks its secrets, on a branch of its own (Smaller); the rest of Smaller; then
   Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
@@ -834,6 +834,21 @@ Found by reading, for the console's "the Phone unregisters on tab close" (the ma
 - Decided (Decisions, 2026-12-25): the node removes every binding made over a stream connection when that connection
   closes, except one with push parameters. The store removes it only while it still names that flow and node, in one step,
   so a client that has already come back keeps its new one: an optional call in the plugin contract.
+- The design, from reading the code (2026-12-25), nothing built:
+  - Also kept, as our reading: a binding with a Path. Its connection is the edge proxy's, not the client's, so its closing
+    says nothing of the client. Tell the maintainer of both exceptions (push, Path) when this lands.
+  - `Core::subscriber_register` (`src/core.cpp:242`) notes each binding it stored on its Channel, unless the transport is
+    UDP, or the binding is for push or has a Path. If the channel closed while the write was in flight, it removes the
+    binding at once. `Core::channel_unregister` (`src/core.cpp:360`) removes what the channel noted, has the qualifier
+    forget it, and publishes `presence_changed`, only when the store did remove one.
+  - The contract: an optional `Datastore` call beside `subscriber_unregister` (`src/datastores/datastore.h:222`), given the
+    subscriber, contact, node ID and flow ID. It answers whether it removed the binding. A driver without it answers
+    "does not support", and the binding expires as now. `plugins::API_VERSION` (`src/plugins/plugin.h:27`) goes up by one.
+  - `memory`: compare and erase under its lock. `redis`: read the record, compare node and flow, then delete it and its index
+    entry only if the record is unchanged. `_presence_change`'s script (`src/datastores/redis_datastore.cpp:1759`) already
+    does exactly that, so no new script for Mimir to replay; add the use to `docs/redis-scripts.md`.
+  - A node stopping: `main.cpp:758` closes every channel and `datastore->close()` follows at `main.cpp:772`, so the removals
+    must be waited for, with a limit, before the store closes.
 - [ ] Tests first: the contract's call in `memory` and `redis`, the node's part, presence and the event bus told of it, and
       what a node that is stopping does with its connections.
 - [ ] The docs with it: `docs/how-a-call-works.md`, `docs/configuration.md` (push), `docs/plugins.md`,

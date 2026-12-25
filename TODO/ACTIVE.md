@@ -275,8 +275,10 @@ Dated, and not reopened without asking.
   use the common component library and have compatible styling - there shouldn't be visual or stylistic jarring between
   the different system admins." As that session reads it: the page is a thin shell over the plugin module; no host name in
   settings or tokens and no choice by Host; the look is `tir-admin-ui`'s, and what it lacks is asked of Tir Admin.
-  Then, the same day and relayed: "run-time base path handling and that should be in the common lib", so an admin works under
-  any path prefix as well as at the root, and the library finds the prefix; and "Dark and light", both the library's.
+  Then, the same day and relayed: "No, drop path. Just domain. But - write in such a way as the resulting SPA does not assume
+  it's under the root (relative links etc)". So an admin is served at the root of its own host name, never mounted under a
+  prefix, and yet no code assumes the root (this replaces the same day's earlier answer, prefixes found at run time).
+  And "Dark and light", both the library's.
 - (2026-12-25) **A stranger's refused INVITE is counted, not stored** (the maintainer, relayed by the coordinating
   session): "Count, don't store". An INVITE this node's own policy refuses, from a caller who is not authenticated and
   before it is sent on to anyone, goes into the metrics and a rate-limited log line, not the call history. Busy, no answer
@@ -935,7 +937,7 @@ Unblocked since the console moved into this repository (2026-11-20):
           password) and the sign-in are standalone only, and go with our own password sign-on. `softphone.html` is the
           harness's page, of a screen the plugin has.
         - The name does not matter: nothing chooses by Host, and the console is let in by `http.allowed_origins`. Links start
-          at the root, so a path prefix does not work. Tokens have no `iss` or `aud`. `guessedSocket`
+          at the root, which assumes the root. Tokens have no `iss` or `aud`. `guessedSocket`
           (`console/src/app/surroundings.ts`) guesses the SIP WebSocket from the API's host name. The subscriber's
           client-configuration route shares the admin API's listener.
         - One look: only the contract's types come from `tir-admin-ui`. Our own are the palette, type scale (87.5%, scaled
@@ -957,8 +959,10 @@ Unblocked since the console moved into this repository (2026-11-20):
           returns a bearer token and sets no cookie takes its own origin or one in the configured list. Dannan's kit will
           answer 403 to any other, and we write no check of our own. That session takes our three requests to Tir Admin, and drafts
           the web standard's amendment for the maintainer: nobody else edits it.
-        - Step A also makes every asset, manifest entry, API call, route and link relative or built from the library's base
-          path, and is looked at in both themes (Decisions). It needs the library's release that has them.
+        - Step A also takes out every address that starts at the root (Decisions): assets resolve against the script's own
+          address (`import.meta.url` or the library's helper), API calls are built from `host.apiBase`, the manifest's `entry`
+          and `password` have no leading slash and resolve against the manifest's base, and links go through the router's base.
+          A plain `/x` anywhere is a fault. It is looked at in both themes, so it needs the library's release that has them.
         - When we take Lugh's client (step C): use a Lugh with `902ce5f` or later (key and token sources used after `stop()`),
           and destroy the `RelyingParty` in an `on_stop` step while the io threads still run; Lir found one destroyed after
           its io context was gone (relayed).

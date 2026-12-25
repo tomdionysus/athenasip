@@ -980,7 +980,24 @@ Unblocked since the console moved into this repository (2026-11-20):
              trunks and calls get paths of their own; the routed softphone screen stops reading the harness's query string,
              which stays on `softphone.html`; `site.webmanifest` names its icons where they are not.
           4. The page's router base, API base, assets and icons, and the manifest's `entry`, all from the root today: on the
-             one design Tir Admin and the library owe that session for how the shell is given its base.
+             accepted design, `../tir-admin/build/designs/admin-base.md` (2026-12-25, nothing built yet), the one reference.
+          What the design adds for us, against the code. We serve the page ourselves until step B, so the server's part is
+          ours: its items 1, 2, 6 and 7.
+          - The base is a setting per listener (starts and ends with `/`); the API, the manifest and the page answer under it, and
+            the front door strips nothing. The server fills `%TIR_ADMIN_BASE%` in the page, escaped, `no-cache`, ETag over the filled bytes.
+          - The reserved names are matched on the first segment as sent. On an admin's page the fallback is always on, and nothing else is
+            a file: `public/favicon` goes under `assets/`. A screen's path answers 405 to any method but GET and HEAD, and
+            the base without its last slash redirects. Any other site under `http.files` keeps `http.files.spa`.
+          - `StaticMiddleware` passes on a segment that begins with `~`, which a screen may.
+          - The manifest's `entry` loses its leading slash (`console/vite.plugin.config.ts`, the stand-in and
+            `docs/console-plugin.md`): Tir Admin's console reads the old form in 0.1 and refuses it from 0.2.0. The contract stays 1.
+          - The plugin adds `/api/v1` to `host.apiBase` itself, finds its files by `import.meta.url`, and builds paths with the
+            library's helper. A SIP user named `.` or `..` needs another spelling in an address.
+          - The gate is the library's `checkRouting` (Playwright Test 1.66.1) and its source check, under a base that is not `/`.
+          - Asked of Tir Admin, 2026-12-25: `softphone.html`, the harness's page, is a file at the base, which the design does
+            not allow (we propose a named exception, or serving it outside the admin's build); and `metrics` is not among the
+            reserved names, though we answer `/metrics` at the listener's root.
+          The library is built first, after the trial; ours follows it and node-b's release.
           The plugin's router is on `host.basePath` already. A refresh on our own page asks for the sign-in again, since the
           token is in memory only. The shared host keeps it in `sessionStorage` for the tab, on the maintainer's word (Decisions); our
           own page keeps it in memory until we move onto that host.

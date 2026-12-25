@@ -1,4 +1,4 @@
-import { parseAttributes } from '../trunks/attributes';
+import { parseAttributes } from './attributes';
 
 /** The attributes routing scripts read, edited whole, as the node replaces them whole. */
 export function AttributesField({ value, busy, onChange }: { value: string; busy: boolean; onChange: (value: string) => void }) {
@@ -19,7 +19,7 @@ export function AttributesField({ value, busy, onChange }: { value: string; busy
       </label>
       {problem
         ? <p className="field-hint field-problem">{problem}</p>
-        : <p className="field-hint">Anything a routing script wants to know, in JSON. The node itself reads none of it. Empty for none.</p>}
+        : <p className="field-hint">Anything a routing script wants to know, in JSON. Empty for none.</p>}
     </>
   );
 }

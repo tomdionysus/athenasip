@@ -6,6 +6,8 @@ import type { BehaviourEffective, Realm } from '../api/types';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { usePagination } from '../hooks/usePagination';
 import { useSubmit } from '../hooks/useSubmit';
+import { AttributesField } from '../components/AttributesField';
+import { attributesChange, attributesText, parseAttributes } from '../components/attributes';
 import { ConfirmModal, FormModal } from '../components/Modal';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 import { realmSubscribers } from '../app/routes';
@@ -25,17 +27,20 @@ function RealmDialogue({ api, realm, defaults, onClose, onSaved }: {
 }) {
   const [name, setName] = useState('');
   const [form, setForm] = useState(realm ? policyForm(realm) : DEFAULT_POLICY);
+  const [attributes, setAttributes] = useState(attributesText(realm?.attributes ?? {}));
   const { busy, error, failure, clearError, run } = useSubmit();
   const checked = policySettings(form);
   const problem = 'problem' in checked ? checked.problem : undefined;
+  const takesAttributes = !realm || realm.attributes !== undefined;
   // A taken name belongs beside the name, not in the dialogue's general slot.
   const nameTaken = !realm && isConflict(failure);
 
   const submit = () => {
     if (!('settings' in checked)) return;
+    const settings = { ...checked.settings, ...attributesChange(attributes, realm?.attributes) };
     void run(() => (realm
-      ? api.updateRealm(realm.name, checked.settings)
-      : api.createRealm({ name: name.trim(), ...checked.settings }))).then((saved) => {
+      ? api.updateRealm(realm.name, settings)
+      : api.createRealm({ name: name.trim(), ...settings }))).then((saved) => {
       if (!saved) return;
       onSaved();
       onClose();
@@ -48,7 +53,7 @@ function RealmDialogue({ api, realm, defaults, onClose, onSaved }: {
       title={realm ? `Edit ${realm.name}` : 'Add a realm'}
       submitLabel={realm ? 'Save realm' : 'Add realm'}
       busy={busy}
-      submitDisabled={(!realm && !name.trim()) || Boolean(problem)}
+      submitDisabled={(!realm && !name.trim()) || Boolean(problem) || 'problem' in parseAttributes(attributes)}
       error={nameTaken ? undefined : error}
       onSubmit={submit}
       onCancel={() => { clearError(); onClose(); }}
@@ -77,6 +82,7 @@ function RealmDialogue({ api, realm, defaults, onClose, onSaved }: {
       )}
       <RegistrationFields form={form} defaults={defaults} busy={busy} onChange={setForm} />
       <MediaFields form={form} defaults={defaults} busy={busy} onChange={setForm} />
+      {takesAttributes && <AttributesField value={attributes} busy={busy} onChange={setAttributes} />}
       {problem && <p className="field-hint field-problem" role="status">{problem}</p>}
     </FormModal>
   );

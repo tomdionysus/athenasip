@@ -9,8 +9,8 @@
 The administration console for [AthenaSIP](https://github.com/tomdionysus/athenasip), with
 a browser phone. It is a static React bundle that the SIP server serves beside its admin API.
 
-It needs an AthenaSIP node at 0.9.0 or later, and is tested against 0.12.0. Routing scripts,
-the attributes scripts read off realms and subscribers, and presence are not managed here yet: use the server's admin API and its
+It needs an AthenaSIP node at 0.9.0 or later, and is tested against 0.12.0. Routing scripts
+and presence are not managed here yet: use the server's admin API and its
 [scripting guide](https://github.com/tomdionysus/athenasip/blob/main/docs/scripting.md). See
 [what the console does not manage](docs/configuration.md#what-the-console-does-not-manage).
 

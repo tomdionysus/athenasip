@@ -7,6 +7,8 @@ import { MEDIA_PROFILE_TEXT } from '../realms/policy';
 import { SubscriberMediaField } from '../realms/PolicyFields';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { useSubmit } from '../hooks/useSubmit';
+import { AttributesField } from '../components/AttributesField';
+import { attributesChange, attributesText, parseAttributes } from '../components/attributes';
 import { ConfirmModal, FormModal } from '../components/Modal';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 
@@ -20,11 +22,14 @@ function NewSubscriberDialogue({ api, realm, realmProfile, onClose, onSaved }: {
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState<MediaProfile | null>(null);
+  const [attributes, setAttributes] = useState('');
   const { busy, error, failure, clearError, run } = useSubmit();
   const taken = isConflict(failure);
 
   const submit = () => {
-    void run(() => api.createSubscriber(realm, { user: user.trim(), password, behaviour: { media_profile: profile } })).then((saved) => {
+    void run(() => api.createSubscriber(realm, {
+      user: user.trim(), password, behaviour: { media_profile: profile }, ...attributesChange(attributes),
+    })).then((saved) => {
       if (!saved) return;
       onSaved();
       onClose();
@@ -37,7 +42,7 @@ function NewSubscriberDialogue({ api, realm, realmProfile, onClose, onSaved }: {
       title={`Add a subscriber to ${realm}`}
       submitLabel="Add subscriber"
       busy={busy}
-      submitDisabled={!user.trim() || !password}
+      submitDisabled={!user.trim() || !password || 'problem' in parseAttributes(attributes)}
       error={taken ? undefined : error}
       onSubmit={submit}
       onCancel={() => { clearError(); onClose(); }}
@@ -74,6 +79,7 @@ function NewSubscriberDialogue({ api, realm, realmProfile, onClose, onSaved }: {
         stored and cannot be shown again.
       </p>
       <SubscriberMediaField value={profile} realmProfile={realmProfile} busy={busy} onChange={setProfile} />
+      <AttributesField value={attributes} busy={busy} onChange={setAttributes} />
     </FormModal>
   );
 }
@@ -84,9 +90,11 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
   realmProfile?: MediaProfile;
   onChanged: () => void;
 }) {
-  const [dialogue, setDialogue] = useState<'password' | 'media' | 'delete'>();
+  const [dialogue, setDialogue] = useState<'password' | 'media' | 'attributes' | 'delete'>();
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState(subscriber.behaviour.media_profile);
+  const [attributes, setAttributes] = useState('');
+  const changedAttributes = attributesChange(attributes, subscriber.attributes);
   const { busy, error, clearError, run } = useSubmit();
   const close = () => { setPassword(''); clearError(); setDialogue(undefined); };
 
@@ -124,6 +132,16 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
         >
           Media
         </button>
+        {subscriber.attributes && (
+          <button
+            className="secondary-button"
+            type="button"
+            aria-label={`Attributes for ${subscriber.user}`}
+            onClick={() => { setAttributes(attributesText(subscriber.attributes ?? {})); setDialogue('attributes'); }}
+          >
+            Attributes
+          </button>
+        )}
         <button
           className="secondary-button danger-button"
           type="button"
@@ -167,6 +185,19 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
         onCancel={close}
       >
         <SubscriberMediaField value={profile} realmProfile={realmProfile} busy={busy} onChange={setProfile} />
+      </FormModal>
+
+      <FormModal
+        open={dialogue === 'attributes'}
+        title={`Attributes for ${subscriber.user}`}
+        submitLabel="Save attributes"
+        busy={busy}
+        submitDisabled={!changedAttributes.attributes}
+        error={error}
+        onSubmit={() => act(() => api.updateSubscriber(subscriber.realm, subscriber.user, changedAttributes))}
+        onCancel={close}
+      >
+        <AttributesField value={attributes} busy={busy} onChange={setAttributes} />
       </FormModal>
 
       <ConfirmModal

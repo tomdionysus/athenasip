@@ -8,7 +8,7 @@ import { ConfirmModal, FormModal } from '../components/Modal';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { useSubmit } from '../hooks/useSubmit';
-import { parseAttributes } from '../trunks/attributes';
+import { parseAttributes } from '../components/attributes';
 import { createTrunk, describeRegistration, trunkChanges, trunkForm, trunkProblem, type TrunkForm } from '../trunks/trunk';
 
 /** Adds a trunk, or changes the one given. */

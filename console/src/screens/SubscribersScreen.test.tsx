@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeAdminApi } from '../api/FakeAdminApi';
 import { realmSubscribers, routes } from '../app/routes';
 import { SubscribersScreen } from './SubscribersScreen';
@@ -82,6 +82,44 @@ describe('SubscribersScreen', () => {
     fireEvent.click(within(dialogue()).getByRole('button', { name: 'Save media profile' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await api.listSubscribers('example.org'))[0].behaviour.media_profile).toBeNull();
+  });
+
+  it('adds a subscriber with attributes, and edits them whole and alone', async () => {
+    const api = new FakeAdminApi();
+    const update = vi.spyOn(api, 'updateSubscriber');
+    show(realmSubscribers('example.org'), api);
+    const held = async () => (await api.listSubscribers('example.org')).find(({ user }) => user === 'sales')?.attributes;
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a subscriber' }));
+    fireEvent.change(within(dialogue()).getByLabelText('User'), { target: { value: 'sales' } });
+    fireEvent.change(within(dialogue()).getByLabelText('Password'), { target: { value: 'hunter2' } });
+    fireEvent.change(within(dialogue()).getByLabelText('Attributes'), { target: { value: '{"caller_id": "+441632960000"}' } });
+    fireEvent.click(within(dialogue()).getByRole('button', { name: 'Add subscriber' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await held()).toEqual({ caller_id: '+441632960000' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Attributes for sales' }));
+    const field = within(dialogue()).getByLabelText('Attributes') as HTMLTextAreaElement;
+    expect(JSON.parse(field.value)).toEqual({ caller_id: '+441632960000' });
+    const save = within(dialogue()).getByRole('button', { name: 'Save attributes' });
+    // Nothing to save until something is changed, nor while it is not an object.
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(field, { target: { value: '{' } });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(field, { target: { value: '{"caller_id": "+441632960001"}' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(update.mock.calls.map(([, , changes]) => changes)).toEqual([{ attributes: { caller_id: '+441632960001' } }]);
+    expect(await held()).toEqual({ caller_id: '+441632960001' });
+  });
+
+  it('offers no attributes on a subscriber whose node does not report them', async () => {
+    const api = new FakeAdminApi();
+    const list = api.listSubscribers.bind(api);
+    vi.spyOn(api, 'listSubscribers').mockImplementation(async (realm, signal) => (
+      (await list(realm, signal)).map((subscriber) => ({ ...subscriber, attributes: undefined }))));
+    show(realmSubscribers('example.org'), api);
+    expect(await screen.findByRole('button', { name: 'Media for reception' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Attributes for reception' })).toBeNull();
   });
 
   it('says a realm that does not exist does not exist', async () => {

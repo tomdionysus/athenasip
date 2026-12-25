@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Trunk } from '../api/types';
-import { attributesText, parseAttributes } from './attributes';
+import { attributesText, parseAttributes } from '../components/attributes';
 import { createTrunk, describeRegistration, trunkChanges, trunkForm, trunkProblem } from './trunk';
 
 const ACME: Trunk = {

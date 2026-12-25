@@ -1,6 +1,6 @@
-import type { BehaviourEffective, MediaProfile } from '../api/types';
-import { MEDIA_PROFILES, QUALIFY_MAX, QUALIFY_MIN } from '../api/types';
-import { MEDIA_PROFILE_TEXT, describeQualify, type PolicyForm } from './policy';
+import type { BehaviourEffective, DtmfMethod, MediaProfile } from '../api/types';
+import { DTMF_METHODS, MEDIA_PROFILES, QUALIFY_MAX, QUALIFY_MIN } from '../api/types';
+import { DTMF_TEXT, MEDIA_PROFILE_TEXT, describeQualify, type PolicyForm } from './policy';
 
 /** The registration half of a realm's settings. */
 export function RegistrationFields({ form, defaults, busy, onChange }: {
@@ -36,6 +36,24 @@ export function RegistrationFields({ form, defaults, busy, onChange }: {
         the shortest is refused with 423 and told the minimum; zero accepts any. The nonce is the
         one-time value a password challenge is built on, and this is how long one stays good.
       </p>
+      {form.registration_max_bindings !== undefined && (
+        <>
+          <label className="field">
+            <span>Most phones registered at one address</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={form.registration_max_bindings}
+              disabled={busy}
+              onChange={(event) => onChange({ ...form, registration_max_bindings: event.target.value })}
+            />
+          </label>
+          <p className="field-hint">
+            A subscriber may register several phones, and a call to it rings them all. A phone that
+            would go over this is refused with 403; zero is no limit.
+          </p>
+        </>
+      )}
       <label className="field">
         <span>Probe each client every</span>
         <input
@@ -129,7 +147,66 @@ export function MediaFields({ form, defaults, busy, onChange }: {
         Once a phone has sent its own description, the node answers it in its own terms; this
         decides only for one it has not heard from yet.
       </p>
+      {form.dtmf !== undefined && (
+        <DtmfField
+          value={form.dtmf}
+          inherited={defaults.dtmf}
+          inheritLabel={inheritLabel(defaults.dtmf && DTMF_TEXT[defaults.dtmf].label.toLowerCase())}
+          disabled={busy || anchor === false}
+          onChange={(dtmf) => onChange({ ...form, dtmf })}
+        />
+      )}
     </fieldset>
+  );
+}
+
+function DtmfField({ value, inherited, inheritLabel: inheritText, disabled, onChange }: {
+  value: DtmfMethod | null;
+  /** What null comes to, where known. */
+  inherited?: DtmfMethod;
+  inheritLabel: string;
+  disabled: boolean;
+  onChange: (value: DtmfMethod | null) => void;
+}) {
+  const method = value ?? inherited;
+  return (
+    <>
+      <label className="field">
+        <span>Key presses (DTMF)</span>
+        <select
+          value={value ?? ''}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value === '' ? null : event.target.value as DtmfMethod)}
+        >
+          <option value="">{inheritText}</option>
+          {DTMF_METHODS.map((option) => <option key={option} value={option}>{DTMF_TEXT[option].label}</option>)}
+        </select>
+      </label>
+      <p className="field-hint">
+        {method ? `${DTMF_TEXT[method].detail} ` : ''}
+        When the two ends of a relayed call differ, rtpengine converts between them; the builtin
+        engine cannot.
+      </p>
+    </>
+  );
+}
+
+/** How a subscriber's phone sends key presses, overriding its realm's. "Realm default" sends null, which inherits. */
+export function SubscriberDtmfField({ value, realmMethod, busy, onChange }: {
+  value: DtmfMethod | null;
+  /** The realm's effective method, when the realm is known. */
+  realmMethod?: DtmfMethod;
+  busy: boolean;
+  onChange: (value: DtmfMethod | null) => void;
+}) {
+  return (
+    <DtmfField
+      value={value}
+      inherited={realmMethod}
+      inheritLabel={realmMethod ? `Realm default (${DTMF_TEXT[realmMethod].label.toLowerCase()})` : 'Realm default'}
+      disabled={busy}
+      onChange={onChange}
+    />
   );
 }
 

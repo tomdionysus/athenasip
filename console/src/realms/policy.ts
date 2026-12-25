@@ -1,4 +1,4 @@
-import type { BehaviourEffective, MediaProfile, Realm, RealmSettings } from '../api/types';
+import type { BehaviourEffective, DtmfMethod, MediaProfile, Realm, RealmSettings } from '../api/types';
 import { QUALIFY_MAX, QUALIFY_MIN } from '../api/types';
 
 /**
@@ -28,9 +28,34 @@ export const MEDIA_PROFILE_TEXT: Record<MediaProfile, { label: string; detail: s
   },
 };
 
+/** Each way of sending key presses in plain words. `tag` marks a record that has its own. */
+export const DTMF_TEXT: Record<DtmfMethod, { label: string; tag: string; detail: string }> = {
+  auto: {
+    label: 'Automatic',
+    tag: 'Keys automatic',
+    detail: 'Read from what the phone offers: telephone-events when it offers them, otherwise tones in the audio. Never SIP INFO.',
+  },
+  rfc4733: {
+    label: 'Telephone-events (RFC 4733)',
+    tag: 'Keys by RFC 4733',
+    detail: 'Sent beside the audio as RTP events, as most phones and every browser do.',
+  },
+  info: {
+    label: 'SIP INFO',
+    tag: 'Keys by SIP INFO',
+    detail: 'Sent as SIP INFO requests. A phone that does this has to be set to it, as nothing it offers says so.',
+  },
+  inband: {
+    label: 'Tones in the audio',
+    tag: 'Keys as tones',
+    detail: 'Heard in the audio itself, for a phone or gateway that knows no other way.',
+  },
+};
+
 /**
  * A realm's settings as form state: numbers as text, and null for a setting
- * inherited from the server's `behaviour:` section.
+ * inherited from the server's `behaviour:` section. Undefined is a setting the
+ * node is too old to report, which is neither shown nor sent.
  */
 export interface PolicyForm {
   registration_timeout: string;
@@ -41,9 +66,11 @@ export interface PolicyForm {
   /** Empty for the server's. */
   qualify_interval: string;
   rewrite_contact: boolean | null;
+  registration_max_bindings?: string;
+  dtmf?: DtmfMethod | null;
 }
 
-/** A new realm inherits its media settings from the server. */
+/** A new realm inherits its media settings from the server. See `newPolicy`. */
 export const DEFAULT_POLICY: PolicyForm = {
   registration_timeout: '5000',
   registration_minimum: '0',
@@ -54,8 +81,19 @@ export const DEFAULT_POLICY: PolicyForm = {
   rewrite_contact: null,
 };
 
+/** A new realm's form, offering what the node reports of a realm it already has. */
+export function newPolicy(existing?: Realm): PolicyForm {
+  return {
+    ...DEFAULT_POLICY,
+    registration_max_bindings: existing?.registration_max_bindings === undefined ? undefined : '10',
+    dtmf: existing?.behaviour_default.dtmf === undefined ? undefined : null,
+  };
+}
+
 export function policyForm(realm: Realm): PolicyForm {
   return {
+    registration_max_bindings: realm.registration_max_bindings === undefined ? undefined : String(realm.registration_max_bindings),
+    dtmf: realm.behaviour.dtmf,
     registration_timeout: String(realm.registration_timeout),
     registration_minimum: String(realm.registration_minimum),
     nonce_expiry: String(realm.nonce_expiry),
@@ -117,13 +155,21 @@ export function policySettings(form: PolicyForm): { settings: RealmSettings } | 
       return { problem: `Probing has to be 0, for never, or ${QUALIFY_MIN} to ${QUALIFY_MAX} seconds. Leave it empty for the server's.` };
     }
   }
+  const bindingsText = form.registration_max_bindings?.trim();
+  if (bindingsText !== undefined && !/^\d+$/.test(bindingsText)) {
+    return { problem: 'The most phones at one address must be a whole number, or 0 for no limit.' };
+  }
   return {
     settings: {
+      registration_max_bindings: bindingsText === undefined ? undefined : Number(bindingsText),
       registration_timeout: timeout,
       registration_minimum: minimum,
       nonce_expiry: nonce,
       // Null makes a setting inherit the server's.
-      behaviour: { media_anchor: form.media_anchor, media_profile: form.media_profile, qualify_interval: qualify, rewrite_contact: form.rewrite_contact },
+      behaviour: {
+        media_anchor: form.media_anchor, media_profile: form.media_profile, dtmf: form.dtmf,
+        qualify_interval: qualify, rewrite_contact: form.rewrite_contact,
+      },
     },
   };
 }

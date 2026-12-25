@@ -87,6 +87,55 @@ describe('SubscribersScreen', () => {
     expect((await api.listSubscribers('example.org'))[0].behaviour.media_profile).toBeNull();
   });
 
+  it('sets how a subscriber’s phone sends key presses, shows it, and puts it back', async () => {
+    const api = show(realmSubscribers('example.org'));
+    const tags = () => [...screen.getByRole('group', { name: 'reception' }).parentElement!.querySelectorAll('.record-tag')].map((tag) => tag.textContent);
+    const choose = async (value: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Media for reception' }));
+      const select = within(dialogue()).getByLabelText('Key presses (DTMF)');
+      expect(within(select).getByRole('option', { name: 'Realm default (automatic)' })).toBeTruthy();
+      fireEvent.change(select, { target: { value } });
+      fireEvent.click(within(dialogue()).getByRole('button', { name: 'Save media profile' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await choose('info');
+    expect((await api.listSubscribers('example.org'))[0].behaviour).toEqual({ media_profile: null, dtmf: 'info' });
+    await waitFor(() => expect(tags()).toEqual(['Keys by SIP INFO']));
+    await choose('');
+    expect((await api.listSubscribers('example.org'))[0].behaviour.dtmf).toBeNull();
+    await waitFor(() => expect(tags()).toEqual([]));
+  });
+
+  it('adds a subscriber whose phone sends its key presses as tones', async () => {
+    const api = show(realmSubscribers('example.org'));
+    // The new subscriber's form learns what the node takes from the realm.
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a subscriber' }));
+    fireEvent.change(within(dialogue()).getByLabelText('User'), { target: { value: 'sales' } });
+    fireEvent.change(within(dialogue()).getByLabelText('Password'), { target: { value: 'hunter2' } });
+    fireEvent.change(await within(dialogue()).findByLabelText('Key presses (DTMF)'), { target: { value: 'inband' } });
+    fireEvent.click(within(dialogue()).getByRole('button', { name: 'Add subscriber' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await api.listSubscribers('example.org')).find(({ user }) => user === 'sales')?.behaviour.dtmf).toBe('inband');
+  });
+
+  it('neither offers nor sends key presses where the node does not report them', async () => {
+    const api = new FakeAdminApi();
+    const subscribers = api.listSubscribers.bind(api);
+    vi.spyOn(api, 'listSubscribers').mockImplementation(async (realm, signal) => (
+      (await subscribers(realm, signal)).map((subscriber) => ({ ...subscriber, behaviour: { media_profile: subscriber.behaviour.media_profile } }))));
+    const realms = api.listRealms.bind(api);
+    vi.spyOn(api, 'listRealms').mockImplementation(async (signal) => (
+      (await realms(signal)).map((realm) => ({ ...realm, behaviour_effective: { ...realm.behaviour_effective, dtmf: undefined } }))));
+    const update = vi.spyOn(api, 'updateSubscriber');
+    show(realmSubscribers('example.org'), api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Media for reception' }));
+    expect(within(dialogue()).queryByLabelText('Key presses (DTMF)')).toBeNull();
+    fireEvent.change(within(dialogue()).getByLabelText('Media profile'), { target: { value: 'rtp' } });
+    fireEvent.click(within(dialogue()).getByRole('button', { name: 'Save media profile' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(JSON.parse(JSON.stringify(update.mock.calls[0][2]))).toEqual({ behaviour: { media_profile: 'rtp' } });
+  });
+
   it('adds a subscriber with attributes, and edits them whole and alone', async () => {
     const api = new FakeAdminApi();
     const update = vi.spyOn(api, 'updateSubscriber');

@@ -4759,3 +4759,14 @@ looked at in a browser, nor tried against a real node.
   document and a time missing from the test's record. Then the whole suite once: 1780 passed, 3 skipped, of 1783.
   The console on corvus-mars: 398 of 398 in 46 files, with types and the build.
 - Not looked at in a browser, nor tried against a real node.
+
+## The console's key presses and limit on phones (2026-12-25)
+
+- A realm's dialogue has Key presses (DTMF) and Most phones registered at one address; the Media screen and a subscriber's
+  Media and Add dialogues have the first. A subscriber with a method of its own is tagged with it.
+- A field the node does not report is neither shown nor sent. A new realm is judged by one already listed, so the first
+  realm of a node is offered neither until it is edited. `realms/policy.ts` has `newPolicy` for that, and `DTMF_TEXT`.
+- `FakeAdminApi` takes and checks both, as the node does.
+- Gates on jupiter, one core: red, 8 of 92 failed, one for each thing missing (the two tests for an older node passed, as
+  nothing was offered yet); green, 92 of 92, then the whole suite, 408 of 408 in 46 files, with types and the build.
+- Not looked at in a browser, nor tried against a real node.

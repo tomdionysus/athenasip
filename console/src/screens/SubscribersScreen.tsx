@@ -2,9 +2,9 @@ import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AdminApi } from '../api/AdminApi';
 import { isConflict } from '../api/errors';
-import type { Subscriber, MediaProfile } from '../api/types';
-import { MEDIA_PROFILE_TEXT } from '../realms/policy';
-import { SubscriberMediaField } from '../realms/PolicyFields';
+import type { BehaviourEffective, DtmfMethod, Subscriber, MediaProfile } from '../api/types';
+import { DTMF_TEXT, MEDIA_PROFILE_TEXT } from '../realms/policy';
+import { SubscriberDtmfField, SubscriberMediaField } from '../realms/PolicyFields';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { useSubmit } from '../hooks/useSubmit';
 import { AttributesField } from '../components/AttributesField';
@@ -13,13 +13,17 @@ import { ConfirmModal, FormModal } from '../components/Modal';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 import { SubscriberPresence } from './SubscriberPresence';
 
-function NewSubscriberDialogue({ api, realm, realmProfile, onClose, onSaved }: {
+function NewSubscriberDialogue({ api, realm, realmBehaviour, onClose, onSaved }: {
   api: AdminApi;
   realm: string;
-  realmProfile?: MediaProfile;
+  /** What the realm's settings come to, once it is known. */
+  realmBehaviour?: BehaviourEffective;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const [dtmf, setDtmf] = useState<DtmfMethod | null>(null);
+  // A node that reports no method for the realm is too old to take one.
+  const takesDtmf = realmBehaviour?.dtmf !== undefined;
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState<MediaProfile | null>(null);
@@ -29,7 +33,7 @@ function NewSubscriberDialogue({ api, realm, realmProfile, onClose, onSaved }: {
 
   const submit = () => {
     void run(() => api.createSubscriber(realm, {
-      user: user.trim(), password, behaviour: { media_profile: profile }, ...attributesChange(attributes),
+      user: user.trim(), password, behaviour: { media_profile: profile, ...(takesDtmf && { dtmf }) }, ...attributesChange(attributes),
     })).then((saved) => {
       if (!saved) return;
       onSaved();
@@ -79,18 +83,22 @@ function NewSubscriberDialogue({ api, realm, realmProfile, onClose, onSaved }: {
         The node derives the digest (HA1) from it and keeps only that. The password itself is not
         stored and cannot be shown again.
       </p>
-      <SubscriberMediaField value={profile} realmProfile={realmProfile} busy={busy} onChange={setProfile} />
+      <SubscriberMediaField value={profile} realmProfile={realmBehaviour?.media_profile} busy={busy} onChange={setProfile} />
+      {takesDtmf && <SubscriberDtmfField value={dtmf} realmMethod={realmBehaviour.dtmf} busy={busy} onChange={setDtmf} />}
       <AttributesField value={attributes} busy={busy} onChange={setAttributes} />
     </FormModal>
   );
 }
 
-function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
+function SubscriberRow({ api, subscriber, realmBehaviour, onChanged }: {
   api: AdminApi;
   subscriber: Subscriber;
-  realmProfile?: MediaProfile;
+  /** What the realm's settings come to, once it is known. */
+  realmBehaviour?: BehaviourEffective;
   onChanged: () => void;
 }) {
+  /** Undefined where the node does not report it, and then not sent. */
+  const [dtmf, setDtmf] = useState(subscriber.behaviour.dtmf);
   const [dialogue, setDialogue] = useState<'presence' | 'password' | 'media' | 'attributes' | 'delete'>();
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState(subscriber.behaviour.media_profile);
@@ -115,6 +123,7 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
       </div>
       {/* Only the subscriber's own setting: the realm's is on the realm. */}
       {subscriber.behaviour.media_profile && <span className="record-tag">{MEDIA_PROFILE_TEXT[subscriber.behaviour.media_profile].label}</span>}
+      {subscriber.behaviour.dtmf && <span className="record-tag">{DTMF_TEXT[subscriber.behaviour.dtmf].tag}</span>}
       <div className="record-actions">
         <button
           className="secondary-button"
@@ -137,7 +146,7 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
           type="button"
           aria-label={`Media for ${subscriber.user}`}
           // Reset from the subscriber, which a refresh may have changed.
-          onClick={() => { setProfile(subscriber.behaviour.media_profile); setDialogue('media'); }}
+          onClick={() => { setProfile(subscriber.behaviour.media_profile); setDtmf(subscriber.behaviour.dtmf); setDialogue('media'); }}
         >
           Media
         </button>
@@ -192,10 +201,11 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
         submitLabel="Save media profile"
         busy={busy}
         error={error}
-        onSubmit={() => act(() => api.updateSubscriber(subscriber.realm, subscriber.user, { behaviour: { media_profile: profile } }))}
+        onSubmit={() => act(() => api.updateSubscriber(subscriber.realm, subscriber.user, { behaviour: { media_profile: profile, dtmf } }))}
         onCancel={close}
       >
-        <SubscriberMediaField value={profile} realmProfile={realmProfile} busy={busy} onChange={setProfile} />
+        <SubscriberMediaField value={profile} realmProfile={realmBehaviour?.media_profile} busy={busy} onChange={setProfile} />
+        {dtmf !== undefined && <SubscriberDtmfField value={dtmf} realmMethod={realmBehaviour?.dtmf} busy={busy} onChange={setDtmf} />}
       </FormModal>
 
       <FormModal
@@ -248,7 +258,7 @@ export function SubscribersScreen({ api }: { api: AdminApi }) {
   const refresh = result.refresh;
   const onChanged = useCallback(() => refresh(), [refresh]);
   const [adding, setAdding] = useState(false);
-  const realmProfile = realms.value?.find((candidate) => candidate.name === realm)?.behaviour_effective.media_profile;
+  const realmBehaviour = realms.value?.find((candidate) => candidate.name === realm)?.behaviour_effective;
 
   return (
     <>
@@ -293,13 +303,13 @@ export function SubscribersScreen({ api }: { api: AdminApi }) {
             <div className="panel-actions">
               <button className="primary-button" type="button" onClick={() => setAdding(true)}>Add a subscriber</button>
             </div>
-            {adding && <NewSubscriberDialogue api={api} realm={realm} realmProfile={realmProfile} onClose={() => setAdding(false)} onSaved={onChanged} />}
+            {adding && <NewSubscriberDialogue api={api} realm={realm} realmBehaviour={realmBehaviour} onClose={() => setAdding(false)} onSaved={onChanged} />}
             {(result.value ?? []).length === 0 ? (
               <Empty>{realm} has no subscribers yet.</Empty>
             ) : (
               <ul className="record-list">
                 {(result.value ?? []).map((subscriber) => (
-                  <SubscriberRow key={subscriber.user} api={api} subscriber={subscriber} realmProfile={realmProfile} onChanged={onChanged} />
+                  <SubscriberRow key={subscriber.user} api={api} subscriber={subscriber} realmBehaviour={realmBehaviour} onChanged={onChanged} />
                 ))}
               </ul>
             )}

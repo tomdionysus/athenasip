@@ -11,22 +11,23 @@ import { attributesChange, attributesText, parseAttributes } from '../components
 import { ConfirmModal, FormModal } from '../components/Modal';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 import { realmSubscribers } from '../app/routes';
-import { DEFAULT_POLICY, describeBehaviour, describeSeconds, policyForm, policySettings, serverDefaults } from '../realms/policy';
+import { describeBehaviour, describeSeconds, newPolicy, policyForm, policySettings, serverDefaults } from '../realms/policy';
 import { MediaFields, RegistrationFields } from '../realms/PolicyFields';
 
 const PAGE_SIZE = 10;
 
-function RealmDialogue({ api, realm, defaults, onClose, onSaved }: {
+function RealmDialogue({ api, realm, existing, onClose, onSaved }: {
   api: AdminApi;
   /** Absent when creating. A realm cannot be renamed. */
   realm?: Realm;
-  /** The server's media settings; see `serverDefaults`. */
-  defaults: Partial<BehaviourEffective>;
+  /** Any realm of the node's, which shows its defaults and what it can be told. */
+  existing?: Realm;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [name, setName] = useState('');
-  const [form, setForm] = useState(realm ? policyForm(realm) : DEFAULT_POLICY);
+  const defaults: Partial<BehaviourEffective> = serverDefaults(existing);
+  const [form, setForm] = useState(realm ? policyForm(realm) : newPolicy(existing));
   const [attributes, setAttributes] = useState(attributesText(realm?.attributes ?? {}));
   const { busy, error, failure, clearError, run } = useSubmit();
   const checked = policySettings(form);
@@ -168,7 +169,7 @@ function RealmRow({ api, realm, onChanged }: { api: AdminApi; realm: Realm; onCh
         </button>
       </div>
 
-      {dialogue === 'edit' && <RealmDialogue api={api} realm={realm} defaults={serverDefaults(realm)} onClose={close} onSaved={onChanged} />}
+      {dialogue === 'edit' && <RealmDialogue api={api} realm={realm} existing={realm} onClose={close} onSaved={onChanged} />}
       {dialogue === 'delete' && <DeleteRealm api={api} realm={realm} onClose={close} onDeleted={onChanged} />}
     </li>
   );
@@ -213,7 +214,7 @@ export function RealmsScreen({ api }: { api: AdminApi }) {
             <div className="panel-actions">
               <button className="primary-button" type="button" onClick={() => setAdding(true)}>Add a realm</button>
             </div>
-            {adding && <RealmDialogue api={api} defaults={serverDefaults(realms[0])} onClose={() => setAdding(false)} onSaved={onChanged} />}
+            {adding && <RealmDialogue api={api} existing={realms[0]} onClose={() => setAdding(false)} onSaved={onChanged} />}
 
             {realms.length === 0 ? (
               <Empty>No realms yet. Add one, and this node will start answering for that domain.</Empty>

@@ -980,7 +980,7 @@ Unblocked since the console moved into this repository (2026-11-20):
              trunks and calls get paths of their own; the routed softphone screen stops reading the harness's query string,
              which stays on `softphone.html`; `site.webmanifest` names its icons where they are not.
           4. The page's router base, API base, assets and icons, and the manifest's `entry`, all from the root today: on the
-             accepted design, `../tir-admin/build/designs/admin-base.md` (2026-12-25, nothing built yet), the one reference.
+             accepted design, `../tir-admin/docs/admin-base.md` (2026-12-25, nothing built yet), the one reference.
           What the design adds for us, against the code. We serve the page ourselves until step B, so the server's part is
           ours: its items 1, 2, 6 and 7.
           - The base is a setting per listener (starts and ends with `/`); the API, the manifest and the page answer under it, and
@@ -996,9 +996,11 @@ Unblocked since the console moved into this repository (2026-11-20):
           - The gate is the library's `checkRouting` (Playwright Test 1.66.1) and its source check, under a base that is not `/`.
           - Ruled (2026-12-25, relayed by Tir Admin): a route the service registers answers before the fallback, and `metrics` is reserved,
             as `health` and `ready` are.
-          - Not ruled yet, so build nothing on it (G at the end of that file): a name that is only `~` signs followed by nothing,
-            `.` or `..` gets one `~` before it, on screens and in API paths, and our server takes it off. Narrowed on our
-            objection, so `~bob`, a valid SIP user, stays as it is for present callers of `/api/v1`.
+          - Accepted by the coordinating session the same day: a name that is only `~` signs, alone or followed by `.` or `..`, gets
+            one `~` before it, on screens and in API paths, and our server takes it off. `~bob`, a valid SIP user, and `~~x` stay
+            as they are. Our release notes name the change for the API paths it touches.
+          - No page is released or deployed before it follows the design (the maintainer's order, relayed); a change of the
+            API alone may merge to `develop`.
           - `softphone.html`, the harness's page, is a file at the base, which the design does not allow. Our leaning: take it out of the
             admin's build, since a live admin needs no harness; the e2e fixture and `test/interop/browser.sh` then load it from
             its own build, with the same query string.

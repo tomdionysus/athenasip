@@ -279,6 +279,10 @@ Dated, and not reopened without asking.
   it's under the root (relative links etc)". So an admin is served at the root of its own host name, never mounted under a
   prefix, and yet no code assumes the root (this replaces the same day's earlier answer, prefixes found at run time).
   And "Dark and light", both the library's.
+- (2026-12-25) **The shared admin page keeps its token for the tab** (the maintainer, relayed by the coordinating session):
+  "Survive reload, tab only (Recommended)", the option chosen for the standalone host in `tir-admin-ui`, meaning
+  `sessionStorage`. It replaces the console's rule that tokens are in memory only when the console moves onto that host, and
+  not before. Passwords stay in memory only.
 - (2026-12-25) **Admin routing** (the maintainer, relayed by the coordinating session): "Routing for admin interfaces: Proper
   grown up RESTful paths, no amateur-hour hash or query routing, real paths, path base injection (that's what the admin shell
   is for), refreshes work properly, hard linking works properly. No exceptions." As that session reads it: the shell is given
@@ -977,8 +981,8 @@ Unblocked since the console moved into this repository (2026-11-20):
           4. The page's router base, API base, assets and icons, and the manifest's `entry`, all from the root today: on the
              one design Tir Admin and the library owe that session for how the shell is given its base.
           The plugin's router is on `host.basePath` already. A refresh on our own page asks for the sign-in again, since the
-          token is in memory only. The shared host is to keep it in `sessionStorage`, that session says, which our standing rule
-          forbids (`console/TODO/ACTIVE.md`, tokens in memory only): the maintainer decides before we move onto that host.
+          token is in memory only. The shared host keeps it in `sessionStorage` for the tab, on the maintainer's word (Decisions); our
+          own page keeps it in memory until we move onto that host.
           Route constants beginning with `/` are allowed, being relative to the router's base, and so is a query for a list's
           page, filter or sort, but not one that chooses the screen or the resource. It is looked at in both themes, and needs the library's release that has them.
         - When we take Lugh's client (step C): use a Lugh with `902ce5f` or later (key and token sources used after `stop()`),

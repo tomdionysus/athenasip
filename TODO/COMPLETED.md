@@ -4643,3 +4643,13 @@ Gate on jupiter, one core, trixie container, with a Redis and a broker that also
 failed without the fixes (exit 134) and pass with them; release 1778 passed, 3 skipped, of 1781. The two Redis tests then
 moved to the shared scripted server, and the Redis tests alone were run again: 86 passed, none skipped. Not run: the e2e harnesses, the
 Dockerfile and the sanitizers (hosted CI's).
+
+## The console marks a node on a different routing policy (2026-12-25)
+
+Overview shows each node's `policy` from `GET /nodes`, and marks the serving nodes whose scripts are not those most of
+them run, or all of them when no policy has a majority. Scripts are compared by fingerprint, whatever the driver's
+version; a policy without scripts, by its driver.
+
+Gate on jupiter, one core, `node:26-trixie`: the console's 294 tests passed (8 new), with the types and both builds. Of the
+new tests only the one on the marked node was seen to fail first, against a tree that already held part of the change; it
+was copied while being edited. Not looked at in a browser.

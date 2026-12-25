@@ -2,6 +2,12 @@
 
 What exists and works, by release. The commit history has the detail.
 
+## With the server's next minor release
+
+- **A node on a different policy is marked (2026-12-25).** Overview shows each node's routing policy, and marks a node
+  whose scripts are not those most of the serving nodes run; with no majority it marks them all. Nodes that are stopped,
+  down, stale or have reported no policy are left out.
+
 ## 0.4.2 (2026-10-13)
 
 - **No call without a microphone.** On a page that is not a secure context the phone fails a

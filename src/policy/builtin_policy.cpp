@@ -87,18 +87,21 @@ void BuiltinPolicy::authorize(plugins::Executor on, std::shared_ptr<RequestView>
 
     // An unknown caller may not route a request off this node.
     if (request->has_route) {
-      _logger->info("Request from " + caller->to_string() + " routed off this node - 403");
+      const auto line = "Request from " + caller->to_string() + " routed off this node - 403";
+      request->message->header->request_method == "INVITE" ? _logger->debug(line) : _logger->info(line);
       return _complete(on, handler, decided(AuthDecision::reject(403, "Forbidden")));
     }
 
     const auto called = request->message->header->request_uri;
-    host->realm(Util::to_lower(called->host), [this, on, handler, caller, called](plugins::Result<std::shared_ptr<types::Realm>> target) {
+    host->realm(Util::to_lower(called->host), [this, on, handler, request, caller, called](plugins::Result<std::shared_ptr<types::Realm>> target) {
       if (!target.ok) return _complete(on, handler, undecided<AuthDecision>("could not read the realm for " + called->to_string() + " - " + target.error));
 
       // Anybody may call into this node's realms.
       if (target.value) return _complete(on, handler, decided(AuthDecision::accept()));
 
-      _logger->info("Request from " + caller->to_string() + " to " + called->to_string() + ", neither of them here - 403");
+      // The node logs a refused INVITE itself, at a limited rate (Core::call_refused).
+      const auto line = "Request from " + caller->to_string() + " to " + called->to_string() + ", neither of them here - 403";
+      request->message->header->request_method == "INVITE" ? _logger->debug(line) : _logger->info(line);
       _complete(on, handler, decided(AuthDecision::reject(403, "Forbidden")));
     });
   });

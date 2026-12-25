@@ -104,7 +104,8 @@ class SyncDatastore {
   }
 
   bool reoffer_record(const std::string& subscriber, athenasip::media::Profile rejected, std::optional<athenasip::media::Profile> took) {
-    return _status([this, subscriber, rejected, took](auto on, auto handler) { _store->reoffer_record(std::move(on), subscriber, rejected, took, std::move(handler)); });
+    return _status(
+        [this, subscriber, rejected, took](auto on, auto handler) { _store->reoffer_record(std::move(on), subscriber, rejected, took, std::move(handler)); });
   }
 
   std::vector<athenasip::media::Reoffer> reoffer_list() {
@@ -198,7 +199,6 @@ class SyncDatastore {
         [this, subscriber_id](auto on, auto handler) { _store->location_list(std::move(on), subscriber_id, std::move(handler)); });
   }
 
-
   bool call_create(std::shared_ptr<athenasip::Call> call) {
     return _status([this, call](auto on, auto handler) { _store->call_create(std::move(on), call, std::move(handler)); });
   }
@@ -213,6 +213,11 @@ class SyncDatastore {
 
   std::vector<std::shared_ptr<athenasip::Call>> call_list() {
     return _value<std::vector<std::shared_ptr<athenasip::Call>>>([this](auto on, auto handler) { _store->call_list(std::move(on), std::move(handler)); });
+  }
+
+  std::vector<std::shared_ptr<athenasip::Call>> call_history(std::size_t limit) {
+    return _value<std::vector<std::shared_ptr<athenasip::Call>>>(
+        [this, limit](auto on, auto handler) { _store->call_history(std::move(on), limit, std::move(handler)); });
   }
 
   std::vector<std::shared_ptr<athenasip::Call>> call_list_for_subscriber(const std::string& aor) {

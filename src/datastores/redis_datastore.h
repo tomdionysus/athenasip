@@ -120,6 +120,7 @@ class RedisDatastore : public Datastore {
   void call_update(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;
   void call_get(plugins::Executor on, std::string id, plugins::Handler<std::shared_ptr<Call>> handler) override;
   void call_list(plugins::Executor on, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) override;
+  void call_history(plugins::Executor on, std::size_t limit, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) override;
   void call_list_for_subscriber(plugins::Executor on, std::string aor, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) override;
 
   bool supports_presence() const override { return true; }
@@ -138,7 +139,22 @@ class RedisDatastore : public Datastore {
   using StringsCallback = std::function<void(RedisError error, std::vector<std::string> value)>;
   using ValuesCallback = std::function<void(RedisError error, std::vector<std::optional<std::string>> values)>;
 
-  // An index's members and the record each names, read with one SMEMBERS and one MGET. A member whose record
+  // The records some IDs name, read kBatch at a time and handed to `each` as they come with the IDs whose record has
+  // gone, so no one reply grows with the installation.
+  using BatchCallback = std::function<void(std::vector<std::pair<std::string, std::string>> records, std::vector<std::string> gone)>;
+  using DoneCallback = std::function<void(RedisError error)>;
+  static constexpr std::size_t kBatch = 500;
+  struct Reading {
+    std::vector<std::string> ids;
+    std::function<std::string(const std::string&)> key_of;
+    BatchCallback each;
+    DoneCallback done;
+    std::size_t next = 0;
+  };
+  void _read_records(std::vector<std::string> ids, std::function<std::string(const std::string&)> key_of, BatchCallback each, DoneCallback done);
+  void _read_batch(std::shared_ptr<Reading> reading);
+
+  // An index's members and the record each names. A member whose record
   // has gone (it expired) is dropped from the index and not returned.
   using RecordsCallback = std::function<void(RedisError error, std::vector<std::pair<std::string, std::string>> records)>;
   void _read_index(std::string index, std::function<std::string(const std::string&)> key_of, RecordsCallback callback);
@@ -193,6 +209,9 @@ class RedisDatastore : public Datastore {
   static std::string _location_index_key(std::uint64_t subscriber_id);
   static std::string _call_index_key();
 
+  // The calls that are over, by when each ended.
+  static std::string _ended_calls_key();
+
   // The calls not yet closed that a subscriber is on, by call ID: what the dialog package reads.
   static std::string _subscriber_calls_key(const std::string& aor);
 
@@ -217,8 +236,11 @@ class RedisDatastore : public Datastore {
   void _presence_change(PresenceChange change, plugins::Executor on, plugins::StatusHandler handler);
   static std::optional<types::PresenceRecord> _parse_presence(const std::string& value);
 
-  // Brings each subscriber's call index into line with the call: listed while it is open, removed once it is closed.
-  void _index_call_subscribers(const std::shared_ptr<Call>& call, plugins::Executor on, plugins::StatusHandler handler);
+  void _call_write(const std::shared_ptr<Call>& call, bool create, plugins::Executor on, plugins::StatusHandler handler);
+  void _calls_to_history(const std::vector<std::shared_ptr<Call>>& ended);
+  std::vector<std::shared_ptr<Call>> _parse_calls(const std::string& reader, const std::vector<std::pair<std::string, std::string>>& records) const;
+  static std::time_t _ended_at(const Call& call);
+  std::string _history_cutoff() const;
   void _presence_records(std::string index, std::function<std::string(const std::string&)> key_of, std::function<bool(const types::PresenceRecord&)> keep,
                          plugins::Executor on, plugins::Handler<std::vector<types::PresenceRecord>> handler);
   static std::string _user_index_key();

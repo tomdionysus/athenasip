@@ -115,6 +115,11 @@ class Call {
   // engine cannot convert.
   bool dtmf_conversion_warned = false;
 
+  // Whether this node has written the call's record, and whether its policy refused the call before that, which
+  // leaves it without one (Core::call_refused).
+  bool recorded = false;
+  bool refused = false;
+
   // The dialog revision the record was last written with (types::Dialog::revision).
   std::uint64_t dialog_revision = 0;
 

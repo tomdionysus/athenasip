@@ -38,16 +38,19 @@ function std.authorize(request)
   local realm = a.store.realm(from.uri.host:lower())
   if realm then return a.auth.digest{realm = realm} end
 
+  -- The node logs a refused INVITE itself, at a limited rate.
+  local log = request.method == "INVITE" and a.log.debug or a.log.info
+
   -- An unknown caller may not route a request off this node.
   if request.has_route then
-    a.log.info("Request from " .. tostring(from.uri) .. " routed off this node - 403")
+    log("Request from " .. tostring(from.uri) .. " routed off this node - 403")
     return a.auth.reject(403, "Forbidden")
   end
 
   -- Anybody may call into this node's realms.
   if a.store.realm(request.uri.host:lower()) then return a.auth.accept() end
 
-  a.log.info("Request from " .. tostring(from.uri) .. " to " .. tostring(request.uri) .. ", neither of them here - 403")
+  log("Request from " .. tostring(from.uri) .. " to " .. tostring(request.uri) .. ", neither of them here - 403")
   return a.auth.reject(403, "Forbidden")
 end
 

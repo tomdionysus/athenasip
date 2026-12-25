@@ -11,13 +11,35 @@
 namespace athenasip::datastores::resp {
 
 std::optional<Reply> Decoder::next() {
-  auto at = _position;
-  auto reply = _read(at, 0);
-  if (!reply) return std::nullopt;
+  std::uint64_t elements = 0;
+  while (auto reply = _read(elements)) {
+    if (elements > 0) {
+      _open.push_back({std::move(*reply), elements});
+      continue;
+    }
 
-  _position = at;
+    // The value goes into the innermost open array, and an array it completes into the one around that.
+    while (!_open.empty()) {
+      auto& array = _open.back();
+      array.reply.elements.push_back(std::move(*reply));
+      if (--array.remaining > 0) break;
+      *reply = std::move(array.reply);
+      _open.pop_back();
+    }
+    if (!_open.empty()) continue;
 
-  // What has been read is let go of, so a long-lived connection's buffer does not grow without end.
+    _reply_bytes = 0;
+    _reply_elements = 0;
+    _let_go();
+    return reply;
+  }
+
+  _let_go();
+  return std::nullopt;
+}
+
+// What has been read is let go of, so neither a long-lived connection's buffer nor a long reply's grows without end.
+void Decoder::_let_go() {
   if (_position == _buffer.size()) {
     _buffer.clear();
     _position = 0;
@@ -25,7 +47,10 @@ std::optional<Reply> Decoder::next() {
     _buffer.erase(0, _position);
     _position = 0;
   }
-  return reply;
+}
+
+void Decoder::_bound(std::uint64_t bytes) const {
+  if (_reply_bytes + bytes > _limits.max_reply) throw ReplyTooLarge("RESP: a reply over the limit of " + std::to_string(_limits.max_reply) + " bytes");
 }
 
 // One line, up to CRLF, which is not part of it. nullopt while the line is not yet whole; a CR not followed by LF, or
@@ -71,12 +96,12 @@ std::int64_t Decoder::_number(std::string_view text) {
   return value == limit ? std::numeric_limits<std::int64_t>::min() : -static_cast<std::int64_t>(value);
 }
 
-std::optional<Reply> Decoder::_read(std::size_t& at, std::size_t depth) const {
-  if (at >= _buffer.size()) return std::nullopt;
-  if (depth > _limits.max_depth) throw ProtocolError("RESP: arrays nested deeper than " + std::to_string(_limits.max_depth));
+std::optional<Reply> Decoder::_read(std::uint64_t& elements) {
+  elements = 0;
+  if (_position >= _buffer.size()) return std::nullopt;
 
-  const char type = _buffer[at];
-  auto cursor = at + 1;
+  const char type = _buffer[_position];
+  auto cursor = _position + 1;
   const auto line = _line(cursor);
   if (!line) return std::nullopt;
 
@@ -105,10 +130,11 @@ std::optional<Reply> Decoder::_read(std::size_t& at, std::size_t depth) const {
       }
       if (length < 0) throw ProtocolError("RESP: a bulk string of negative length");
       if (static_cast<std::uint64_t>(length) > _limits.max_bulk) {
-        throw ProtocolError("RESP: a bulk string of " + std::to_string(length) + " bytes, over the limit of " + std::to_string(_limits.max_bulk));
+        throw ReplyTooLarge("RESP: a bulk string of " + std::to_string(length) + " bytes, over the limit of " + std::to_string(_limits.max_bulk));
       }
 
       const auto size = static_cast<std::size_t>(length);
+      _bound(cursor - _position + size + 2);
       if (_buffer.size() - cursor < size + 2) return std::nullopt;
       if (_buffer[cursor + size] != '\r' || _buffer[cursor + size + 1] != '\n') throw ProtocolError("RESP: a bulk string longer than its length");
 
@@ -125,17 +151,14 @@ std::optional<Reply> Decoder::_read(std::size_t& at, std::size_t depth) const {
         break;
       }
       if (count < 0) throw ProtocolError("RESP: an array of negative length");
-      if (static_cast<std::uint64_t>(count) > _limits.max_elements) {
-        throw ProtocolError("RESP: an array of " + std::to_string(count) + " elements, over the limit of " + std::to_string(_limits.max_elements));
+      elements = static_cast<std::uint64_t>(count);
+      if (elements > _limits.max_elements - _reply_elements) {
+        throw ReplyTooLarge("RESP: a reply over the limit of " + std::to_string(_limits.max_elements) + " elements");
       }
-      if (depth + 1 > _limits.max_depth) throw ProtocolError("RESP: arrays nested deeper than " + std::to_string(_limits.max_depth));
+      if (_open.size() + 1 > _limits.max_depth) throw ProtocolError("RESP: arrays nested deeper than " + std::to_string(_limits.max_depth));
 
+      _reply_elements += elements;
       reply.type = Reply::Type::Array;
-      for (std::int64_t i = 0; i < count; ++i) {
-        auto element = _read(cursor, depth + 1);
-        if (!element) return std::nullopt;
-        reply.elements.push_back(std::move(*element));
-      }
       break;
     }
 
@@ -143,7 +166,9 @@ std::optional<Reply> Decoder::_read(std::size_t& at, std::size_t depth) const {
       throw ProtocolError(std::string("RESP: no such reply type '") + type + "'");
   }
 
-  at = cursor;
+  _bound(cursor - _position);
+  _reply_bytes += cursor - _position;
+  _position = cursor;
   return reply;
 }
 

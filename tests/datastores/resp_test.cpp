@@ -13,7 +13,9 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace athenasip::datastores::resp;
@@ -133,6 +135,57 @@ TEST(RespTest, AnIncompleteReplyWaitsForTheRest) {
   EXPECT_EQ(reply->text, "hello");
 }
 
+// A reply of megabytes arrives in pieces, and what has been read of it is not read again: after each piece the reader
+// holds no more than the element that is not yet whole, so the bytes it looks at grow with the reply, not its square.
+TEST(RespTest, ALargeArrayIsReadOnceHoweverManyPiecesItComesIn) {
+  const std::size_t elements = 4000;
+  const std::string element = "$1000\r\n" + std::string(1000, 'x') + "\r\n";
+  std::string bytes = "*" + std::to_string(elements) + "\r\n";
+  for (std::size_t i = 0; i < elements; ++i) bytes += element;
+
+  const std::size_t piece = 16 * 1024;
+  Decoder decoder;
+  std::optional<Reply> reply;
+  std::size_t examined = 0;
+  for (std::size_t at = 0; at < bytes.size(); at += piece) {
+    ASSERT_FALSE(reply.has_value()) << "given back before it was whole";
+    decoder.feed(std::string_view(bytes).substr(at, piece));
+    examined += decoder.pending();
+    reply = decoder.next();
+    ASSERT_LT(decoder.pending(), element.size()) << "after " << at + piece << " bytes";
+  }
+
+  ASSERT_TRUE(reply.has_value());
+  EXPECT_EQ(reply->elements.size(), elements);
+  EXPECT_EQ(decoder.pending(), 0u);
+  EXPECT_LT(examined, bytes.size() + bytes.size() / 10);
+}
+
+// The same for arrays within arrays, an empty one among them, and for the reply that follows.
+TEST(RespTest, NestedArraysKeepTheirPlaceBetweenPieces) {
+  const std::string bytes = "*3\r\n*2\r\n$1\r\na\r\n*0\r\n$-1\r\n*1\r\n:9\r\n*0\r\n+next\r\n";
+  Decoder decoder;
+  std::vector<Reply> replies;
+  for (char byte : bytes) {
+    decoder.feed(std::string(1, byte));
+    while (auto reply = decoder.next()) replies.push_back(std::move(*reply));
+    ASSERT_LT(decoder.pending(), 7u) << "no more than one element is held";
+  }
+
+  ASSERT_EQ(replies.size(), 3u);
+  ASSERT_EQ(replies[0].elements.size(), 3u);
+  ASSERT_EQ(replies[0].elements[0].elements.size(), 2u);
+  EXPECT_EQ(replies[0].elements[0].elements[0].text, "a");
+  EXPECT_EQ(replies[0].elements[0].elements[1].type, Reply::Type::Array);
+  EXPECT_TRUE(replies[0].elements[0].elements[1].elements.empty());
+  EXPECT_EQ(replies[0].elements[1].type, Reply::Type::Null);
+  ASSERT_EQ(replies[0].elements[2].elements.size(), 1u);
+  EXPECT_EQ(replies[0].elements[2].elements[0].integer, 9);
+  EXPECT_EQ(replies[1].type, Reply::Type::Array);
+  EXPECT_TRUE(replies[1].elements.empty());
+  EXPECT_EQ(replies[2].text, "next");
+}
+
 namespace {
 
 void expect_refused(const std::string& bytes, const Limits& limits = {}) {
@@ -172,4 +225,47 @@ TEST(RespTest, TheLimitsAreHeld) {
   expect_refused("*3\r\n", limits);                    // an array over the limit
   expect_refused("*1\r\n*1\r\n*1\r\n:1\r\n", limits);  // nested deeper than allowed
   expect_refused("+" + std::string(17, 'a'), limits);  // a line with no end in sight
+}
+
+namespace {
+
+void expect_too_large(const std::string& bytes, const Limits& limits) {
+  Decoder decoder(limits);
+  decoder.feed(bytes);
+  EXPECT_THROW(
+      {
+        while (decoder.next()) {
+        }
+      },
+      ReplyTooLarge)
+      << bytes;
+}
+
+}  // namespace
+
+// Each element within its limit does not make the whole within it: a reply is bounded too, in bytes and in elements,
+// and refused by name as soon as it says it will go over.
+TEST(RespTest, AWholeReplyIsBounded) {
+  Limits limits;
+  limits.max_elements = 4;
+  limits.max_reply = 40;
+
+  expect_too_large("*4\r\n$10\r\n0123456789\r\n$10\r\n0123456789\r\n$10\r\n", limits);  // the third would pass 40 bytes
+  expect_too_large("*2\r\n*2\r\n:1\r\n:2\r\n*2\r\n", limits);                           // six elements in all
+  expect_too_large("*5\r\n", limits);
+  expect_too_large("$41\r\n", limits);
+}
+
+// The bound is on a reply, not on the connection: many that are each within it are all read.
+TEST(RespTest, TheBoundIsForOneReplyAtATime) {
+  Limits limits;
+  limits.max_elements = 2;
+  limits.max_reply = 40;
+  Decoder decoder(limits);
+  for (int i = 0; i < 10; ++i) {
+    decoder.feed("*2\r\n$10\r\n0123456789\r\n:1\r\n");
+    const auto reply = decoder.next();
+    ASSERT_TRUE(reply.has_value()) << i;
+    EXPECT_EQ(reply->elements.size(), 2u);
+  }
 }

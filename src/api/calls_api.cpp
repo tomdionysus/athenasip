@@ -171,20 +171,14 @@ void CallsAPI::_records(RouteContext context) {
     }
   }
 
-  core->datastore->call_list(_executor, [context, limit](plugins::Result<std::vector<std::shared_ptr<Call>>> found) mutable {
+  core->datastore->call_history(_executor, limit, [context](plugins::Result<std::vector<std::shared_ptr<Call>>> found) mutable {
     if (!found.ok) {
       write_error(context.response, http::status::internal_server_error, "datastore_error", found.error);
       return context.done();
     }
 
-    auto& calls = found.value;
-    calls.erase(std::remove_if(calls.begin(), calls.end(), [](const std::shared_ptr<Call>& call) { return !call || call->state != Call::State::Closed; }),
-                calls.end());
-    std::sort(calls.begin(), calls.end(), [](const std::shared_ptr<Call>& a, const std::shared_ptr<Call>& b) { return a->ended_at > b->ended_at; });
-    if (calls.size() > limit) calls.resize(limit);
-
     boost::json::array out;
-    for (const auto& call : calls) out.push_back(_record_json(*call));
+    for (const auto& call : found.value) out.push_back(_record_json(*call));
 
     write_json(context.response, http::status::ok, out);
     context.done();
@@ -275,7 +269,6 @@ void CallsAPI::_conferences(RouteContext context) {
     context.done();
   });
 }
-
 
 void CallsAPI::_conference(RouteContext context) {
   const auto wanted = room_of(context.parameter("uri"));
@@ -647,6 +640,13 @@ void CallsAPI::_metrics(RouteContext context) {
       for (const auto& [key, count] : core->trunk_responses()) {
         body +=
             "athenasip_trunk_responses_total{trunk=\"" + label(key.first) + "\",code=\"" + std::to_string(key.second) + "\"} " + std::to_string(count) + "\n";
+      }
+    }
+
+    if (!core->invites_refused().empty()) {
+      metric(body, "athenasip_invites_refused_total", "counter", "INVITEs from unproven callers refused by this node, by code. They leave no call record.");
+      for (const auto& [code, count] : core->invites_refused()) {
+        body += "athenasip_invites_refused_total{code=\"" + std::to_string(code) + "\"} " + std::to_string(count) + "\n";
       }
     }
 

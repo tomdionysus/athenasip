@@ -115,7 +115,7 @@ on to wherever the other phone's packets actually came from. This is
 
 Alice hangs up. Her phone sends a BYE, which follows the Record-Route through the node to
 Bob, and Bob's 200 comes back the same way. The node releases the media ports, ends the
-call and writes a call record (`GET /api/v1/call-records`).
+call and moves its record to the call history (`GET /api/v1/call-records`).
 
 A phone that loses power sends no BYE. When the call's media stops (`sip.media_timeout`)
 or it reaches `sip.max_call_duration`, the node sends each end a BYE itself and releases

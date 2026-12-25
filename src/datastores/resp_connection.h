@@ -49,6 +49,9 @@ class Connection : public std::enable_shared_from_this<Connection> {
 
     // Requests held while the link is down, beyond which a new one fails at once.
     std::size_t max_waiting = 10000;
+
+    // What one reply may hold.
+    Limits limits;
   };
 
   // A request's answer: one reply per command, or an error with what happened. An error reply from the server is a

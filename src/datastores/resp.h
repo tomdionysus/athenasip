@@ -86,16 +86,23 @@ class Request {
 
 // What the reader will hold for one reply, so a server, or whatever is posing as one, cannot make it hold more.
 struct Limits {
-  std::size_t max_bulk = 64 * 1024 * 1024;  // a record is never more than a few kilobytes
-  std::size_t max_elements = 1 << 20;       // SMEMBERS and MGET of a large index
-  std::size_t max_depth = 8;                // the driver's replies nest one level
-  std::size_t max_line = 64 * 1024;         // a simple string, an error or a length
+  std::size_t max_bulk = 64 * 1024 * 1024;   // a record is never more than a few kilobytes
+  std::size_t max_elements = 1 << 20;        // SMEMBERS and MGET of a large index
+  std::size_t max_depth = 8;                 // the driver's replies nest one level
+  std::size_t max_line = 64 * 1024;          // a simple string, an error or a length
+  std::size_t max_reply = 64 * 1024 * 1024;  // all of one reply, as it is sent
 };
 
 // The bytes are not RESP2, or exceed the limits. The connection is out of step and is dropped.
 class ProtocolError : public std::runtime_error {
  public:
   using std::runtime_error::runtime_error;
+};
+
+// The reply is more than the reader will hold. It may be good RESP; the connection is dropped all the same.
+class ReplyTooLarge : public ProtocolError {
+ public:
+  using ProtocolError::ProtocolError;
 };
 
 // Fed whatever arrived; gives back each reply once it is whole. Throws ProtocolError on bytes it cannot read, after
@@ -111,14 +118,28 @@ class Decoder {
   std::size_t pending() const { return _buffer.size() - _position; }
 
  private:
-  // Reads one reply starting at `at`, advancing it past the reply; nullopt when the bytes so far end before it does.
-  std::optional<Reply> _read(std::size_t& at, std::size_t depth) const;
+  // An array whose elements are still arriving.
+  struct Open {
+    Reply reply;
+    std::uint64_t remaining = 0;
+  };
+
+  // Reads one value and moves past it; nullopt when the bytes so far end before it does. An array's elements are not
+  // part of its value: `elements` says how many follow.
+  std::optional<Reply> _read(std::uint64_t& elements);
+  void _bound(std::uint64_t bytes) const;
+  void _let_go();
   std::optional<std::string_view> _line(std::size_t& at) const;
   static std::int64_t _number(std::string_view text);
 
   Limits _limits;
   std::string _buffer;
   std::size_t _position = 0;
+
+  // The reply being read. What has arrived of it is kept here, so no byte of it is read twice.
+  std::vector<Open> _open;
+  std::uint64_t _reply_bytes = 0;
+  std::uint64_t _reply_elements = 0;
 };
 
 }  // namespace athenasip::datastores::resp

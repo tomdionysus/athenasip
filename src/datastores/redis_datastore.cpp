@@ -1000,43 +1000,70 @@ void RedisDatastore::location_list(plugins::Executor on, std::uint64_t subscribe
 
 void RedisDatastore::call_create(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) {
   if (!call || call->id.empty()) return _complete(on, handler, plugins::Status::failure("call_create: no call"));
-
-  const auto id = call->id;
-  const auto index = _call_index_key();
-
-  _async_set(_call_key(id), _serialise_call(call), [this, on, handler, id, index, call](RedisError error, bool ok) mutable {
-    if (error || !ok) return _complete(on, handler, plugins::Status::failure(error ? error.message() : "call_create: SET failed"));
-
-    _async_sadd(index, id, [this, on, handler, call](RedisError error, bool) mutable {
-      if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
-      _index_call_subscribers(call, on, handler);
-    });
-  });
+  _call_write(call, true, std::move(on), std::move(handler));
 }
 
 void RedisDatastore::call_update(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) {
   if (!call || call->id.empty()) return _complete(on, handler, plugins::Status::failure("call_update: no call"));
+  _call_write(call, false, std::move(on), std::move(handler));
+}
 
-  const auto key = _call_key(call->id);
+// The record and every index that names it in one script: a node that died, or was answered late, between two commands
+// would leave a record nothing lists and nothing removes. The record goes first, so a server with no memory left
+// refuses the whole of it. An ended call is kept for the retention period.
+void RedisDatastore::_call_write(const std::shared_ptr<Call>& call, bool create, plugins::Executor on, plugins::StatusHandler handler) {
+  static constexpr const char* kCall = R"lua(
+    if ARGV[3] == '0' and redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+    local closed = ARGV[4] ~= ''
+    if closed and ARGV[5] ~= '0' then
+      redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[5])
+    else
+      redis.call('SET', KEYS[1], ARGV[2])
+    end
+    if closed then
+      redis.call('SREM', KEYS[2], ARGV[1])
+      redis.call('ZADD', KEYS[3], ARGV[4], ARGV[1])
+      redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', ARGV[6])
+    else
+      redis.call('SADD', KEYS[2], ARGV[1])
+      redis.call('ZREM', KEYS[3], ARGV[1])
+    end
+    for i = 4, #KEYS do
+      redis.call(closed and 'SREM' or 'SADD', KEYS[i], ARGV[1])
+    end
+    return 1
+  )lua";
+
+  std::vector<std::string> keys{_call_key(call->id), _call_index_key(), _ended_calls_key()};
+  for (const auto& participant : call->participants) {
+    if (!participant.subscriber.empty()) keys.push_back(_subscriber_calls_key(participant.subscriber));
+  }
+
+  std::vector<std::string> args{kCall, std::to_string(keys.size())};
+  args.insert(args.end(), keys.begin(), keys.end());
+  args.push_back(call->id);
+  args.push_back(_serialise_call(call));
+  args.push_back(create ? "1" : "0");
+  args.push_back(call->state == Call::State::Closed ? std::to_string(_ended_at(*call)) : "");
+  args.push_back(std::to_string(_call_retention));
+  args.push_back(_history_cutoff());
+
+  resp::Request request;
+  request.push_range("EVAL", args);
+
   const auto id = call->id;
-  const auto body = _serialise_call(call);
-  const bool ended = call->state == Call::State::Closed;
-
-  _async_exists(key, [this, on, handler, key, id, body, ended, call](RedisError error, bool exists) mutable {
+  _async_integer("EVAL", std::move(request), [this, on, handler, id](RedisError error, std::int64_t written) mutable {
     if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
-    if (!exists) return _complete(on, handler, plugins::Status::failure("call_update: " + id + " does not exist"));
-
-    auto written = [this, on, handler, call](RedisError error, bool ok) mutable {
-      if (error || !ok) return _complete(on, handler, plugins::Status::failure(error ? error.message() : "call_update: SET failed"));
-      _index_call_subscribers(call, on, handler);
-    };
-
-    // An ended call is a record kept for the retention period. call_list removes its id
-    // from the index once it has expired.
-    if (ended && _call_retention != 0) return _async_set_ex(key, body, std::chrono::seconds(_call_retention), std::move(written));
-
-    _async_set(key, body, std::move(written));
+    if (written == 0) return _complete(on, handler, plugins::Status::failure("call_update: " + id + " does not exist"));
+    _complete(on, handler, plugins::Status::success());
   });
+}
+
+std::time_t RedisDatastore::_ended_at(const Call& call) { return call.ended_at != 0 ? call.ended_at : std::time(nullptr); }
+
+// The lowest score still within the retention, as a sorted set's range takes it.
+std::string RedisDatastore::_history_cutoff() const {
+  return _call_retention == 0 ? "-inf" : "(" + std::to_string(std::time(nullptr) - static_cast<std::time_t>(_call_retention));
 }
 
 plugins::Settings RedisDatastore::settings() {
@@ -1073,21 +1100,95 @@ void RedisDatastore::call_get(plugins::Executor on, std::string id, plugins::Han
 void RedisDatastore::call_list(plugins::Executor on, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) {
   using Answer = plugins::Result<std::vector<std::shared_ptr<Call>>>;
 
-  _read_index(
-      _call_index_key(), [](const std::string& id) { return _call_key(id); },
-      [this, on, handler](RedisError error, std::vector<std::pair<std::string, std::string>> records) mutable {
-        if (error) return _complete(on, handler, Answer::failure(error.message()));
+  _async_smembers(_call_index_key(), [this, on, handler](RedisError error, std::vector<std::string> ids) mutable {
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
 
-        std::vector<std::shared_ptr<Call>> calls;
-        for (const auto& [id, value] : records) {
-          try {
-            calls.push_back(_parse_call(value));
-          } catch (const std::exception& ex) {
-            _logger->error("call_list: skipping " + id + ": " + std::string(ex.what()));
+    auto calls = std::make_shared<std::vector<std::shared_ptr<Call>>>();
+    _read_records(
+        std::move(ids), [](const std::string& id) { return _call_key(id); },
+        [this, calls](std::vector<std::pair<std::string, std::string>> records, std::vector<std::string> gone) {
+          for (const auto& id : gone) _async_srem(_call_index_key(), id, [](RedisError, bool) {});
+
+          std::vector<std::shared_ptr<Call>> ended;
+          for (const auto& call : _parse_calls("call_list", records)) (call->state == Call::State::Closed ? ended : *calls).push_back(call);
+          _calls_to_history(ended);
+        },
+        [this, on, handler, calls](RedisError error) mutable {
+          if (error) return _complete(on, handler, Answer::failure(error.message()));
+          _complete(on, handler, Answer::success(std::move(*calls)));
+        });
+  });
+}
+
+// Before contract 25 an ended call stayed in the open index until its record expired.
+// ZADD goes first: a server with no memory left refuses it, and the call then stays where it was.
+void RedisDatastore::_calls_to_history(const std::vector<std::shared_ptr<Call>>& ended) {
+  static constexpr const char* kMove = R"lua(
+    for i = 1, #ARGV, 2 do
+      if redis.call('SISMEMBER', KEYS[1], ARGV[i]) == 1 then
+        redis.call('ZADD', KEYS[2], ARGV[i + 1], ARGV[i])
+        redis.call('SREM', KEYS[1], ARGV[i])
+      end
+    end
+    return #ARGV / 2
+  )lua";
+
+  if (ended.empty()) return;
+
+  std::vector<std::string> args{kMove, "2", _call_index_key(), _ended_calls_key()};
+  for (const auto& call : ended) {
+    args.push_back(call->id);
+    args.push_back(std::to_string(_ended_at(*call)));
+  }
+
+  resp::Request request;
+  request.push_range("EVAL", args);
+  _async_integer("EVAL", std::move(request), [this](RedisError error, std::int64_t) {
+    if (error) _logger->warn("Could not move ended calls to the history - " + error.message());
+  });
+}
+
+void RedisDatastore::call_history(plugins::Executor on, std::size_t limit, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) {
+  using Answer = plugins::Result<std::vector<std::shared_ptr<Call>>>;
+  if (limit == 0) return _complete(on, handler, Answer::success({}));
+
+  resp::Request request;
+  request.push("ZREVRANGEBYSCORE", _ended_calls_key(), "+inf", _history_cutoff(), "LIMIT", "0", std::to_string(limit));
+  _async_strings("ZREVRANGEBYSCORE", std::move(request), [this, on, handler](RedisError error, std::vector<std::string> ids) mutable {
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
+
+    auto calls = std::make_shared<std::vector<std::shared_ptr<Call>>>();
+    _read_records(
+        std::move(ids), [](const std::string& id) { return _call_key(id); },
+        [this, calls](std::vector<std::pair<std::string, std::string>> records, std::vector<std::string> gone) {
+          if (!gone.empty()) {
+            gone.insert(gone.begin(), _ended_calls_key());
+            resp::Request drop;
+            drop.push_range("ZREM", gone);
+            _async_integer("ZREM", std::move(drop), [](RedisError, std::int64_t) {});
           }
-        }
-        _complete(on, handler, Answer::success(std::move(calls)));
-      });
+          for (auto& call : _parse_calls("call_history", records)) {
+            if (call->state == Call::State::Closed) calls->push_back(std::move(call));
+          }
+        },
+        [this, on, handler, calls](RedisError error) mutable {
+          if (error) return _complete(on, handler, Answer::failure(error.message()));
+          _complete(on, handler, Answer::success(std::move(*calls)));
+        });
+  });
+}
+
+std::vector<std::shared_ptr<Call>> RedisDatastore::_parse_calls(const std::string& reader,
+                                                                const std::vector<std::pair<std::string, std::string>>& records) const {
+  std::vector<std::shared_ptr<Call>> calls;
+  for (const auto& [id, value] : records) {
+    try {
+      calls.push_back(_parse_call(value));
+    } catch (const std::exception& ex) {
+      _logger->error(reader + ": skipping " + id + ": " + std::string(ex.what()));
+    }
+  }
+  return calls;
 }
 
 void RedisDatastore::_async_sadd(std::string key, std::string member, BoolCallback callback) {
@@ -1577,23 +1678,49 @@ void RedisDatastore::_read_index(std::string index, std::function<std::string(co
   _async_smembers(index, [this, index, key_of = std::move(key_of), callback = std::move(callback)](RedisError error, std::vector<std::string> members) mutable {
     if (error) return callback(std::move(error), {});
 
-    std::vector<std::string> keys;
-    keys.reserve(members.size());
-    for (const auto& member : members) keys.push_back(key_of(member));
+    auto all = std::make_shared<std::vector<std::pair<std::string, std::string>>>();
+    _read_records(
+        std::move(members), std::move(key_of),
+        [this, index, all](std::vector<std::pair<std::string, std::string>> records, std::vector<std::string> gone) {
+          for (const auto& member : gone) _async_srem(index, member, [](RedisError, bool) {});
+          std::move(records.begin(), records.end(), std::back_inserter(*all));
+        },
+        [all, callback = std::move(callback)](RedisError error) mutable {
+          if (error) return callback(std::move(error), {});
+          callback(RedisError{}, std::move(*all));
+        });
+  });
+}
 
-    _async_mget(keys, [this, index, members, callback = std::move(callback)](RedisError error, std::vector<std::optional<std::string>> values) mutable {
-      if (error) return callback(std::move(error), {});
+void RedisDatastore::_read_records(std::vector<std::string> ids, std::function<std::string(const std::string&)> key_of, BatchCallback each, DoneCallback done) {
+  _read_batch(std::make_shared<Reading>(Reading{std::move(ids), std::move(key_of), std::move(each), std::move(done)}));
+}
 
-      std::vector<std::pair<std::string, std::string>> records;
-      for (std::size_t i = 0; i < members.size() && i < values.size(); ++i) {
-        if (values[i]) {
-          records.emplace_back(members[i], std::move(*values[i]));
-        } else {
-          _async_srem(index, members[i], [](RedisError, bool) {});
-        }
+void RedisDatastore::_read_batch(std::shared_ptr<Reading> reading) {
+  if (reading->next >= reading->ids.size()) return reading->done(RedisError{});
+
+  const auto from = reading->next;
+  const auto to = std::min(from + kBatch, reading->ids.size());
+  reading->next = to;
+
+  std::vector<std::string> keys;
+  keys.reserve(to - from);
+  for (auto i = from; i < to; ++i) keys.push_back(reading->key_of(reading->ids[i]));
+
+  _async_mget(std::move(keys), [this, reading, from, to](RedisError error, std::vector<std::optional<std::string>> values) mutable {
+    if (error) return reading->done(std::move(error));
+
+    std::vector<std::pair<std::string, std::string>> records;
+    std::vector<std::string> gone;
+    for (auto i = from; i < to && i - from < values.size(); ++i) {
+      if (auto& value = values[i - from]) {
+        records.emplace_back(std::move(reading->ids[i]), std::move(*value));
+      } else {
+        gone.push_back(std::move(reading->ids[i]));
       }
-      callback(RedisError{}, std::move(records));
-    });
+    }
+    reading->each(std::move(records), std::move(gone));
+    _read_batch(std::move(reading));
   });
 }
 
@@ -1608,6 +1735,8 @@ std::string RedisDatastore::_subscriber_index_key(const std::string& realm_name)
 std::string RedisDatastore::_location_index_key(std::uint64_t subscriber_id) { return "athena:index:locations:" + std::to_string(subscriber_id); }
 
 std::string RedisDatastore::_call_index_key() { return "athena:index:calls"; }
+
+std::string RedisDatastore::_ended_calls_key() { return "athena:index:calls:ended"; }
 
 std::string RedisDatastore::_subscriber_calls_key(const std::string& aor) { return "athena:index:subscriber-calls:" + aor; }
 
@@ -1653,35 +1782,6 @@ std::string RedisDatastore::_duration_ms(std::chrono::high_resolution_clock::tim
   oss << std::fixed << std::setprecision(3)
       << static_cast<double>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - start).count()) / 1000.0;
   return oss.str();
-}
-
-// One script for each subscriber on the call, so the index cannot be left half written by a node dying midway.
-void RedisDatastore::_index_call_subscribers(const std::shared_ptr<Call>& call, plugins::Executor on, plugins::StatusHandler handler) {
-  static constexpr const char* kIndex = R"lua(
-    for _, key in ipairs(KEYS) do
-      if ARGV[2] == '1' then redis.call('SADD', key, ARGV[1]) else redis.call('SREM', key, ARGV[1]) end
-    end
-    return #KEYS
-  )lua";
-
-  std::vector<std::string> keys;
-  for (const auto& participant : call->participants) {
-    if (!participant.subscriber.empty()) keys.push_back(_subscriber_calls_key(participant.subscriber));
-  }
-  if (keys.empty()) return _complete(on, handler, plugins::Status::success());
-
-  resp::Request request;
-  request.push_range("EVAL", [&] {
-    std::vector<std::string> args{kIndex, std::to_string(keys.size())};
-    args.insert(args.end(), keys.begin(), keys.end());
-    args.push_back(call->id);
-    args.push_back(call->state == Call::State::Closed ? "0" : "1");
-    return args;
-  }());
-
-  _async_integer("EVAL", std::move(request), [this, on, handler](RedisError error, std::int64_t) mutable {
-    _complete(on, handler, error ? plugins::Status::failure(error.message()) : plugins::Status::success());
-  });
 }
 
 void RedisDatastore::call_list_for_subscriber(plugins::Executor on, std::string aor, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) {

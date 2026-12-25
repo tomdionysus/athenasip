@@ -82,11 +82,11 @@ struct CoreFixture {
   std::shared_ptr<athenasip::ManualTimerSource> timers = std::make_shared<athenasip::ManualTimerSource>();
   std::shared_ptr<athenasip::Core> core;
 
-  CoreFixture() {
+  explicit CoreFixture(std::shared_ptr<athenasip::datastores::MemoryDatastore> with = nullptr) {
     config = std::make_shared<athenasip::Config>(logger);
     config->sip_node_id = "test-node";
 
-    datastore = std::make_shared<athenasip::datastores::MemoryDatastore>(logger, std::make_shared<athenasip::types::URL>("memory://"));
+    datastore = with ? std::move(with) : std::make_shared<athenasip::datastores::MemoryDatastore>(logger, std::make_shared<athenasip::types::URL>("memory://"));
     store = std::make_shared<SyncDatastore>(datastore);
     store->connect();
 

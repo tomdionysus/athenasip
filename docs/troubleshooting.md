@@ -47,7 +47,7 @@ client uses the transport and port the node listens on.
 | Response | Log | Cause and fix |
 |---|---|---|
 | 403 | `Request from <caller> authenticated as <user> - 403` | The caller proved it is one subscriber but calls as another. The client's `From` and its authentication user name must match. |
-| 403 | `Request from <caller> to <uri>, neither of them here - 403` | Neither end is in a realm on this node, so it will not relay. Usually the caller's domain is not the realm name. |
+| 403 | `Refused an INVITE from <caller> at <address> to <uri> - 403` | Written at most once a minute, with the number of others since the last; `athenasip_invites_refused_total` in `/metrics` counts them all, and at `debug` each has a line of its own with the reason. Most often neither end is in a realm on this node, so it will not relay. Usually the caller's domain is not the realm name. |
 | 404 | `No subscriber for <uri> - 404` | Nobody of that name in the callee's realm. |
 | 480 | `No bindings for <uri> - 480` | The callee exists but is not registered. Check `GET /api/v1/registrations`. |
 | 480 | `Nothing to send <uri> to - DNS has no SIP service there` | Calling a domain elsewhere that has no SIP service in DNS, or the node has no nameserver. |

@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <ctime>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -84,10 +85,41 @@ class StubMediaEngine : public MediaEngine {
   bool _connected = false;
 };
 
+// A store slow to list the calls: the answers wait until the test lets them go.
+class SlowListDatastore : public datastores::MemoryDatastore {
+ public:
+  using MemoryDatastore::MemoryDatastore;
+
+  std::atomic<bool> slow{false};
+  std::atomic<int> lists{0};
+
+  void call_list(plugins::Executor on, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) override {
+    ++lists;
+    if (!slow.load()) return MemoryDatastore::call_list(std::move(on), std::move(handler));
+
+    std::lock_guard<std::mutex> lock(_waiting_mutex);
+    _waiting.push_back([this, on = std::move(on), handler = std::move(handler)]() { MemoryDatastore::call_list(on, handler); });
+  }
+
+  void answer() {
+    slow = false;
+    std::vector<std::function<void()>> waiting;
+    {
+      std::lock_guard<std::mutex> lock(_waiting_mutex);
+      waiting.swap(_waiting);
+    }
+    for (const auto& each : waiting) each();
+  }
+
+ private:
+  std::mutex _waiting_mutex;
+  std::vector<std::function<void()>> _waiting;
+};
+
 struct OrphanFixture : CoreFixture {
   std::shared_ptr<StubMediaEngine> engine = std::make_shared<StubMediaEngine>();
 
-  OrphanFixture() {
+  explicit OrphanFixture(std::shared_ptr<datastores::MemoryDatastore> with = nullptr) : CoreFixture(std::move(with)) {
     config->sip_media_timeout = 300;
     config->events_status_interval = 30;
 
@@ -242,6 +274,57 @@ TEST(CoreOrphanCallTest, ThisNodesCallsFromBeforeARestartAreClosed) {
   f.watch_the_cluster();
 
   EXPECT_EQ(f.state_of("before-restart"), Call::State::Closed);
+}
+
+// The write that closed one of this node's own calls can be lost, to a store that was full or away. Nothing else would
+// ever close the record, so the sweep does, once the node has not held the call at two sweeps running: a call read by
+// the first may still be on its way into the node.
+TEST(CoreOrphanCallTest, ThisNodesCallWhoseClosingWasNeverWrittenIsClosedAtTheSecondSweep) {
+  OrphanFixture f;
+  f.watch_the_cluster();
+
+  auto call = f.stored_call("lost-closing", f.config->sip_node_id, "");
+  call->created_at = std::time(nullptr) + 5;
+  ASSERT_TRUE(f.store->call_update(call));
+
+  f.advance(std::chrono::seconds(75));
+  EXPECT_EQ(f.state_of("lost-closing"), Call::State::Connected);
+
+  f.advance(std::chrono::seconds(75));
+  EXPECT_EQ(f.state_of("lost-closing"), Call::State::Closed);
+}
+
+TEST(CoreOrphanCallTest, ACallThisNodeHoldsIsLeftAloneHoweverManySweepsPass) {
+  OrphanFixture f;
+  f.watch_the_cluster();
+
+  auto call = std::make_shared<Call>();
+  call->id = "held-here";
+  call->state = Call::State::Connected;
+  call->created_at = std::time(nullptr) + 5;
+  f.on_strand([&]() { f.core->call_register(call); });
+  f.settle();
+
+  for (int i = 0; i < 4; ++i) f.advance(std::chrono::seconds(75));
+  EXPECT_EQ(f.state_of("held-here"), Call::State::Connected);
+}
+
+// A store that takes longer than a sweep's interval to list the calls is not asked again on top of it.
+TEST(CoreOrphanCallTest, ASweepWaitsForTheAnswerToTheOneBefore) {
+  auto slow = std::make_shared<SlowListDatastore>(std::make_shared<MockLogger>(), std::make_shared<types::URL>("memory://"));
+  OrphanFixture f(slow);
+  f.stored_call("orphan-slow", "node-gone", "");
+
+  slow->slow = true;
+  for (int i = 0; i < 6; ++i) f.advance(std::chrono::seconds(75));
+  EXPECT_EQ(slow->lists.load(), 1);
+
+  slow->answer();
+  f.settle();
+  EXPECT_EQ(f.state_of("orphan-slow"), Call::State::Closed);
+
+  f.advance(std::chrono::seconds(75));
+  EXPECT_EQ(slow->lists.load(), 2);
 }
 
 // The closing is told to whoever watches calls, as any other call ending is.

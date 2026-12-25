@@ -4,6 +4,9 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **Screens follow the node (2026-12-25).** Overview, Registrations, Trunks and Calls read again when an event on
+  `GET /events` concerns them, over one stream the console shares. With no stream they poll. Calls still polls every
+  2 s while a relayed call is live. `docs/architecture.md`, Following the node, has the rules and the reasons.
 - **Hang up on Calls (2026-12-25).** An answered call has a Hang up button for a user with Manage cluster. It asks first,
   then marks the call Ending until both ends have answered and it leaves the list. A call that had already ended is no
   error. A ringing call has no button: only its caller can cancel it.

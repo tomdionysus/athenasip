@@ -9,12 +9,10 @@ update them as files move.
 **Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `a59ac33`. `develop` was pushed at `075c9c5` (2026-12-25, the Redis connect and MQTT
-  fixes), run 51712222300: read it once when it ends, and only then push again, since a push cancels the run in progress.
-- Merged to `develop` after that, not pushed: the console's policy flag, its Trunks page, attributes on realms and
-  subscribers, the trunk per leg with ended calls on Calls, and the Hang up button there.
-- In progress: `GET /events` in place of polling in the console, on `feature/console-events`. The design is settled
-  (`console/TODO/ACTIVE.md`, Live view); no code yet. Tests first, then red and green on the cluster.
+- State: hosted CI passed in full on `075c9c5` (run 51712222300). `develop` is pushed after the console's event stream
+  merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
+  up. Read that run once when it ends, and only then push again, since a push cancels the run in progress.
+- In progress: nothing. None of that console work has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -54,7 +52,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of The console (`GET /events`, presence, the generated client, the ringing call),
+- Next, in order: the rest of The console (presence, the generated client, the ringing call),
   Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the

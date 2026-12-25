@@ -4705,3 +4705,22 @@ looked at in a browser, nor tried against a real node.
   the new and extended tests, and two were a mistake in a test helper, put right before the green run. Green: those 76, then
   the whole console suite once, 342 of 342 in 41 files, with types and both builds.
 - Not looked at in a browser, nor tried against a real node.
+
+## The console follows the event stream (2026-12-25)
+
+- Overview, Registrations, Trunks and Calls read the API again shortly after an event on `GET /events` that concerns them,
+  where Calls polled every 2 s and the others were read only on opening and on Refresh. The server is unchanged. The rules
+  and their reasons are in `console/docs/architecture.md`, Following the node.
+- One stream for the whole console, for a user with `view-cluster-status`, read with `fetch` since `EventSource` cannot send
+  the bearer token. It is asked for again after the node's `retry` time, after 60 s or more when refused, and when it has
+  been silent for 45 s. With no stream Calls polls every 2 s and the others every 30 s.
+- Calls keeps its 2 s poll, and ignores events, while a relayed call is live: two readings close together would show a
+  flowing direction as still, and so a false "One-way audio". A call's duration now moves every second.
+- Ended calls are read again when a call ends on any node, not only on this one.
+- `calls/#` covers the cluster and `/calls` one node, so another node's call costs a reading that shows nothing new.
+- The stand-in node serves `/events` too, and its HTTP server streams bodies instead of collecting them.
+- Gates, on jupiter with one core. Red against the old code: 6 failed and 53 passed of the 59 that ran in the eight files
+  named, four of which did not load for want of the new modules. The first green run failed one test: the in-memory node
+  sent no keep-alives, so the console rightly dropped its stream after 45 s; it now sends one every 15 s, as a node does.
+  Then the whole console suite, 375 of 375 in 44 files, with types and both builds.
+- Not looked at in a browser, nor tried against a real node.

@@ -248,7 +248,7 @@ export class FakeAdminApi implements AdminApi {
     return {
       name,
       id: this.nextId++,
-      nonce_expiry: 3600,
+      nonce_expiry: 300,
       registration_timeout: 5000,
       registration_minimum: 0,
       registration_max_bindings: 10,

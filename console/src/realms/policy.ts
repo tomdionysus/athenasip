@@ -70,11 +70,11 @@ export interface PolicyForm {
   dtmf?: DtmfMethod | null;
 }
 
-/** A new realm inherits its media settings from the server. See `newPolicy`. */
+/** The node's own defaults. A new realm inherits its media settings from the server. See `newPolicy`. */
 export const DEFAULT_POLICY: PolicyForm = {
   registration_timeout: '5000',
   registration_minimum: '0',
-  nonce_expiry: '3600',
+  nonce_expiry: '300',
   media_anchor: null,
   media_profile: null,
   qualify_interval: '',

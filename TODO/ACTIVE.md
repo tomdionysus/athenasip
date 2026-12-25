@@ -15,8 +15,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`). Merged into `develop`, not pushed: it goes out once run 51719083436 has ended.
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
-- In progress: the console fills in 3600 s as a new realm's nonce lifetime, where the node's default has been 300 s since
-  2026-10-26 (review item 4, against replay). Every realm made in the console has the old value until it is edited.
+- The console gives a new realm the node's nonce lifetime, 300 s, not 3600 s (2026-12-25, in `TODO/COMPLETED.md`). Realms
+  already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on

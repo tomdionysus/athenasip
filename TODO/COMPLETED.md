@@ -4770,3 +4770,12 @@ looked at in a browser, nor tried against a real node.
 - Gates on jupiter, one core: red, 8 of 92 failed, one for each thing missing (the two tests for an older node passed, as
   nothing was offered yet); green, 92 of 92, then the whole suite, 408 of 408 in 46 files, with types and the build.
 - Not looked at in a browser, nor tried against a real node.
+
+## The console's nonce lifetime for a new realm (2026-12-25)
+
+- The console filled in, and sent, 3600 s for every new realm. The node's default has been 300 s since 2026-10-26 (review
+  item 4), so a sniffed Digest answer is worth little for long. `DEFAULT_POLICY` in `realms/policy.ts` now says 300, and so
+  does `FakeAdminApi`, whose old value had hidden the difference.
+- Realms already made in the console keep 3600 s until edited. Nothing changes them.
+- Gates on jupiter, one core: red, 4 of 65 failed; green, 65 of 65, then the whole suite, 408 of 408 in 46 files, with
+  types and the build.

@@ -19,7 +19,7 @@ describe('RealmsScreen', () => {
   it('lists what the node holds, with each realm’s registration and media policy', async () => {
     show();
     const row = await screen.findByRole('group', { name: 'example.org' });
-    expect(row.textContent).toContain('Registrations 1m to 5000s, nonces last 1h');
+    expect(row.textContent).toContain('Registrations 1m to 5000s, nonces last 5m');
     expect(await screen.findByText('WebRTC')).toBeTruthy();
   });
 
@@ -37,7 +37,8 @@ describe('RealmsScreen', () => {
     expect(await screen.findByRole('group', { name: 'sip.example.org' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const created = (await api.listRealms()).find((realm) => realm.name === 'sip.example.org');
-    expect(created).toMatchObject({ registration_minimum: 120, behaviour: { media_anchor: null, media_profile: 'srtp', rewrite_contact: null } });
+    // The nonce lifetime is the node's own default: a longer one leaves a sniffed answer good for longer.
+    expect(created).toMatchObject({ registration_minimum: 120, nonce_expiry: 300, behaviour: { media_anchor: null, media_profile: 'srtp', rewrite_contact: null } });
   });
 
   it('turns Contact rewriting on for a realm, naming the server’s default', async () => {

@@ -994,9 +994,13 @@ Unblocked since the console moved into this repository (2026-11-20):
           - The plugin adds `/api/v1` to `host.apiBase` itself, finds its files by `import.meta.url`, and builds paths with the
             library's helper. A SIP user named `.` or `..` needs another spelling in an address.
           - The gate is the library's `checkRouting` (Playwright Test 1.66.1) and its source check, under a base that is not `/`.
-          - Asked of Tir Admin, 2026-12-25: `softphone.html`, the harness's page, is a file at the base, which the design does
-            not allow (we propose a named exception, or serving it outside the admin's build); and `metrics` is not among the
-            reserved names, though we answer `/metrics` at the listener's root.
+          - Proposed by Tir Admin to the coordinating session, 2026-12-25, and not ruled: build nothing on these yet. A route the service
+            registers answers before the fallback; `metrics` is reserved, as `health` and `ready` are; a name that is `.` or `..` or
+            begins with `~` gets one `~` before it, on screens and in API paths, and our server takes it off. We answered that
+            the last changes what `/api/v1` does for present callers: `~bob`, a valid SIP user, would be read as `bob`.
+          - `softphone.html`, the harness's page, is a file at the base, which the design does not allow. Our leaning: take it out of the
+            admin's build, since a live admin needs no harness; the e2e fixture and `test/interop/browser.sh` then load it from
+            its own build, with the same query string.
           The library is built first, after the trial; ours follows it and node-b's release.
           The plugin's router is on `host.basePath` already. A refresh on our own page asks for the sign-in again, since the
           token is in memory only. The shared host keeps it in `sessionStorage` for the tab, on the maintainer's word (Decisions); our

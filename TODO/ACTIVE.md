@@ -279,6 +279,12 @@ Dated, and not reopened without asking.
   it's under the root (relative links etc)". So an admin is served at the root of its own host name, never mounted under a
   prefix, and yet no code assumes the root (this replaces the same day's earlier answer, prefixes found at run time).
   And "Dark and light", both the library's.
+- (2026-12-25) **Admin routing** (the maintainer, relayed by the coordinating session): "Routing for admin interfaces: Proper
+  grown up RESTful paths, no amateur-hour hash or query routing, real paths, path base injection (that's what the admin shell
+  is for), refreshes work properly, hard linking works properly. No exceptions." As that session reads it: the shell is given
+  its base and hands it to the plugin (`host.basePath`), and every route, link, asset and API address is built on it. Its
+  gate: `tir-admin-ui`'s source check, and three browser tests of the built admin under a base that is not `/` (a hard link
+  to a deep screen, a refresh there, a link that keeps the base), red first; no admin work merges without them.
 - (2026-12-25) **A stranger's refused INVITE is counted, not stored** (the maintainer, relayed by the coordinating
   session): "Count, don't store". An INVITE this node's own policy refuses, from a caller who is not authenticated and
   before it is sent on to anyone, goes into the metrics and a rate-limited log line, not the call history. Busy, no answer
@@ -959,10 +965,18 @@ Unblocked since the console moved into this repository (2026-11-20):
           returns a bearer token and sets no cookie takes its own origin or one in the configured list. Dannan's kit will
           answer 403 to any other, and we write no check of our own. That session takes our three requests to Tir Admin, and drafts
           the web standard's amendment for the maintainer: nobody else edits it.
-        - Step A also takes out every address that starts at the root (Decisions): assets resolve against the script's own
-          address (`import.meta.url` or the library's helper), API calls are built from `host.apiBase`, the manifest's `entry`
-          and `password` have no leading slash and resolve against the manifest's base, and links go through the router's base.
-          A plain `/x` anywhere is a fault. It is looked at in both themes, so it needs the library's release that has them.
+        - Step A also meets the routing ruling (Decisions). The gaps, read from the code on 2026-12-25 and sent to the
+          coordinating session, whose acceptance is awaited before anything is built. In order, each red first:
+          1. The three browser tests and the library's source check in our gate; we have neither.
+          2. The server (`src/api/static_middleware.h`): a path whose last segment has a dot is taken for a file and answered
+             404, which a realm's own page would be; so is one with a trailing slash.
+          3. The console: `/sip/subscribers?realm=x` becomes `/sip/realms/{realm}/subscribers`; users, realms, subscribers,
+             trunks and calls get paths of their own; the routed softphone screen stops reading the harness's query string,
+             which stays on `softphone.html` (asked); `site.webmanifest` names its icons where they are not.
+          4. The page's router base, API base, assets and icons, and the manifest's `entry`, all from the root today: on the
+             one design Tir Admin and the library owe that session for how the shell is given its base.
+          The plugin's router is on `host.basePath` already. A refresh on our own page asks for the sign-in again, since the
+          token is in memory only. It is looked at in both themes, and needs the library's release that has them.
         - When we take Lugh's client (step C): use a Lugh with `902ce5f` or later (key and token sources used after `stop()`),
           and destroy the `RelyingParty` in an `on_stop` step while the io threads still run; Lir found one destroyed after
           its io context was gone (relayed).

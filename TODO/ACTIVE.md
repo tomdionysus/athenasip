@@ -13,15 +13,16 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
   up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
 - In progress: the client generated from the OpenAPI document (The console, below), on `feature/console-api-types`.
-  `tests/helpers/openapi_document_helper.h` checks every answer eleven API suites get against `docs/api/openapi.yaml`
-  (status, types, required and undocumented fields; not `events_api_test.cpp`, a stream). Its first build and red run,
-  against the document as it was, is `build/flows/api-run.sh api-red ...` on corvus-jupiter (log
-  `/root/athenasip-repin/build-api-red.log`). The document has since been put right by reading `src/api/`, not yet run
-  against: `required` on every answer; `Trunk`, `BehaviourSet` and `SubscriberBehaviourSet` apart from the requests'
-  schemas; 401, 403, 429, 500 and 503 where the node gives them; the missing error codes; a call participant's `dtmf`; and
-  `CallMedia.held`, which the node never sent, gone. Next, in order: read the red run; the same filter green
-  (`api-run.sh api-green`); the whole suite once (`build/flows/repin-suite.sh`); the console's `contract.test.ts`; then the
-  generator.
+  - The server's half. `tests/helpers/openapi_document_helper.h` checks every answer eleven API suites get against
+    `docs/api/openapi.yaml` (not `events_api_test.cpp`, a stream). Its first build and red run, against the document as it
+    was, is `build/flows/api-run.sh api-red ...` on corvus-jupiter (log `/root/athenasip-repin/build-api-red.log`). The
+    document has since been put right from `src/api/`, and not yet been run against.
+  - The console's half. `console/scripts/api-client.ts` generates `src/api/generated.ts`; `types.ts` and `HttpAdminApi`
+    stand on it. `build/flows/console-generate.sh` generates the file on a build machine, brings it back, and runs the
+    types, the suite and the build there (log `/root/athenasip-console/generate.log` on the machine it names).
+  - Next, in order: both halves green (`api-run.sh api-green` with the red run's filter; the console script); the whole
+    C++ suite once (`build/flows/repin-suite.sh`); commit, record, merge into `develop`; read hosted CI run 51719083436
+    before pushing. Then the console offering `dtmf` and `registration_max_bindings`.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -788,8 +789,8 @@ Unblocked since the console moved into this repository (2026-11-20):
          document does not name, types, enums, nulls), used on real answers in the `tests/api/` suites. Written first.
       3. The generator, in `console/scripts/`: types and one typed call per `operationId`, written to a checked-in file, with
          a console test that fails when the file is not what the document gives. It needs a YAML parser: `yaml`, a
-         development dependency that does not ship; hand-writing one is not worth it. `openapi-typescript` is not used: it
-         works through TypeScript's JavaScript API, to be checked against the console's TypeScript 7 before it is ruled out.
+         development dependency that does not ship; hand-writing one is not worth it. `openapi-typescript` (7.13.0) is ruled
+         out: it asks for TypeScript 5 as a peer, and the console is on 7, whose package has not the API it uses.
       4. `HttpAdminApi` over the generated calls. What the document cannot say stays by hand in `api/types.ts`: the
          limits, and the fields an older node leaves out.
       Found on the way: the console's types lack `dtmf` (realm and subscriber behaviour) and `registration_max_bindings`

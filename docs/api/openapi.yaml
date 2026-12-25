@@ -1886,8 +1886,6 @@ components:
     ClientConfig:
       type: object
       required: [transports, ice_servers, nodes, websocket_uris, realm]
-      required: [username, display_name, roles, disabled, created_at, last_login_at]
-      required: [name, id, nonce_expiry, registration_timeout, registration_minimum, registration_max_bindings, behaviour, behaviour_effective, behaviour_default, attributes]
       properties:
         websocket_uri:
           type: string
@@ -2209,6 +2207,7 @@ components:
         A user administers this node. It is not a subscriber: a subscriber belongs to a
         realm, makes and receives calls and authenticates with Digest. Neither credential
         works as the other.
+      required: [username, display_name, roles, disabled, created_at, last_login_at]
       properties:
         username:
           type: string
@@ -2421,6 +2420,7 @@ components:
 
     Realm:
       type: object
+      required: [name, id, nonce_expiry, registration_timeout, registration_minimum, registration_max_bindings, behaviour, behaviour_effective, behaviour_default, attributes]
       properties:
         attributes:
           type: object

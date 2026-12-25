@@ -1038,8 +1038,9 @@
       "additionalProperties": false,
       "properties": {
         "level": {
-          "description": "The least severe message logged.",
+          "description": "The least severe message logged. all is debug.",
           "enum": [
+            "all",
             "debug",
             "info",
             "warn",

@@ -50,6 +50,9 @@ struct Setting {
   // For Section: it may also hold sections that are not listed here - the drivers' own,
   // named after each driver.
   bool open = false;
+
+  // Holds, or may hold, a credential: taken from a file or the environment, never from the command line.
+  bool secret = false;
 };
 
 using Settings = std::vector<Setting>;
@@ -122,6 +125,11 @@ inline Setting choice(std::string key, std::string fallback, std::vector<std::st
 
 inline Setting required(Setting setting) {
   setting.required = true;
+  return setting;
+}
+
+inline Setting secret(Setting setting) {
+  setting.secret = true;
   return setting;
 }
 

@@ -22,14 +22,15 @@ namespace athenasip {
 Config::Config(std::shared_ptr<Logger> logger) { _logger = std::make_unique<LoggerScoped>("config", logger); }
 
 bool Config::load_from_yaml(const std::string& filename) {
-  YAML::Node config;
   try {
-    config = YAML::LoadFile(filename);
+    return load(YAML::LoadFile(filename));
   } catch (const YAML::Exception& e) {
     _logger->error("Failed to parse YAML file: " + std::string(e.what()));
     return false;
   }
+}
 
+bool Config::load(const YAML::Node& config) {
   _root = config;
 
   // A misspelt key would otherwise leave its default in place without a word.
@@ -37,7 +38,7 @@ bool Config::load_from_yaml(const std::string& filename) {
 
   // sip
   if (!config["sip"]) {
-    _logger->error("YAML file missing 'sip' section");
+    _logger->error("The configuration is missing its 'sip' section");
     return false;
   }
   YAML::Node sip = config["sip"];
@@ -57,11 +58,10 @@ bool Config::load_from_yaml(const std::string& filename) {
     return false;
   }
 
-  for (const auto& [key, field] : std::initializer_list<std::pair<const char*, std::uint32_t*>>{
-           {"flow_first_message_timeout", &sip_flow_first_message_timeout},
-           {"max_connections", &sip_max_connections},
-           {"max_connections_per_source", &sip_max_connections_per_source},
-           {"max_transactions", &sip_max_transactions}}) {
+  for (const auto& [key, field] : std::initializer_list<std::pair<const char*, std::uint32_t*>>{{"flow_first_message_timeout", &sip_flow_first_message_timeout},
+                                                                                                {"max_connections", &sip_max_connections},
+                                                                                                {"max_connections_per_source", &sip_max_connections_per_source},
+                                                                                                {"max_transactions", &sip_max_transactions}}) {
     if (!sip[key]) continue;
     try {
       *field = sip[key].as<std::uint32_t>();
@@ -93,9 +93,10 @@ bool Config::load_from_yaml(const std::string& filename) {
       read("challenges_source", sip_auth_challenges_source);
       if (limits["ban_seconds"]) sip_auth_ban_seconds = limits["ban_seconds"].as<std::uint32_t>();
     } catch (const std::exception& e) {
-      _logger->error("Invalid 'sip.auth_limits': failures_source, failures_aor and challenges_source each take burst and per_minute, and "
-                     "ban_seconds is a number - " +
-                     std::string(e.what()));
+      _logger->error(
+          "Invalid 'sip.auth_limits': failures_source, failures_aor and challenges_source each take burst and per_minute, and "
+          "ban_seconds is a number - " +
+          std::string(e.what()));
       return false;
     }
   }
@@ -151,34 +152,34 @@ bool Config::load_from_yaml(const std::string& filename) {
 
   YAML::Node sip_timers = sip["timers"];
   if (sip_timers) try {
-    if (sip_timers["t1_rtt_ms"]) sip_timer_t1_rtt_ms = sip_timers["t1_rtt_ms"].as<uint16_t>();
-    if (sip_timers["t2_max_retransmit_interval_ms"]) sip_timer_t2_max_retransmit_interval_ms = sip_timers["t2_max_retransmit_interval_ms"].as<uint16_t>();
-    if (sip_timers["t4_network_propagation_ms"]) sip_timer_t4_network_propagation_ms = sip_timers["t4_network_propagation_ms"].as<uint16_t>();
-    if (sip_timers["a_invite_initial"]) sip_timer_a_invite_initial = sip_timers["a_invite_initial"].as<uint16_t>();
-    if (sip_timers["b_invite_timeout"]) sip_timer_b_invite_timeout = sip_timers["b_invite_timeout"].as<uint16_t>();
-    if (sip_timers["d_invite_duration"]) sip_timer_d_invite_duration = sip_timers["d_invite_duration"].as<uint16_t>();
-    if (sip_timers["e_non_invite_initial"]) sip_timer_e_non_invite_initial = sip_timers["e_non_invite_initial"].as<uint16_t>();
-    if (sip_timers["f_non_invite_timeout"]) sip_timer_f_non_invite_timeout = sip_timers["f_non_invite_timeout"].as<uint16_t>();
-    if (sip_timers["g_server_invite_initial"]) sip_timer_g_server_invite_initial = sip_timers["g_server_invite_initial"].as<uint16_t>();
-    if (sip_timers["h_server_invite_timeout"]) sip_timer_h_server_invite_timeout = sip_timers["h_server_invite_timeout"].as<uint16_t>();
-    if (sip_timers["i_server_invite_duration"]) sip_timer_i_server_invite_duration = sip_timers["i_server_invite_duration"].as<uint16_t>();
-    if (sip_timers["j_server_non_invite_duration"]) sip_timer_j_server_non_invite_duration = sip_timers["j_server_non_invite_duration"].as<uint16_t>();
-    if (sip_timers["k_non_invite_duration"]) sip_timer_k_non_invite_duration = sip_timers["k_non_invite_duration"].as<uint16_t>();
+      if (sip_timers["t1_rtt_ms"]) sip_timer_t1_rtt_ms = sip_timers["t1_rtt_ms"].as<uint16_t>();
+      if (sip_timers["t2_max_retransmit_interval_ms"]) sip_timer_t2_max_retransmit_interval_ms = sip_timers["t2_max_retransmit_interval_ms"].as<uint16_t>();
+      if (sip_timers["t4_network_propagation_ms"]) sip_timer_t4_network_propagation_ms = sip_timers["t4_network_propagation_ms"].as<uint16_t>();
+      if (sip_timers["a_invite_initial"]) sip_timer_a_invite_initial = sip_timers["a_invite_initial"].as<uint16_t>();
+      if (sip_timers["b_invite_timeout"]) sip_timer_b_invite_timeout = sip_timers["b_invite_timeout"].as<uint16_t>();
+      if (sip_timers["d_invite_duration"]) sip_timer_d_invite_duration = sip_timers["d_invite_duration"].as<uint16_t>();
+      if (sip_timers["e_non_invite_initial"]) sip_timer_e_non_invite_initial = sip_timers["e_non_invite_initial"].as<uint16_t>();
+      if (sip_timers["f_non_invite_timeout"]) sip_timer_f_non_invite_timeout = sip_timers["f_non_invite_timeout"].as<uint16_t>();
+      if (sip_timers["g_server_invite_initial"]) sip_timer_g_server_invite_initial = sip_timers["g_server_invite_initial"].as<uint16_t>();
+      if (sip_timers["h_server_invite_timeout"]) sip_timer_h_server_invite_timeout = sip_timers["h_server_invite_timeout"].as<uint16_t>();
+      if (sip_timers["i_server_invite_duration"]) sip_timer_i_server_invite_duration = sip_timers["i_server_invite_duration"].as<uint16_t>();
+      if (sip_timers["j_server_non_invite_duration"]) sip_timer_j_server_non_invite_duration = sip_timers["j_server_non_invite_duration"].as<uint16_t>();
+      if (sip_timers["k_non_invite_duration"]) sip_timer_k_non_invite_duration = sip_timers["k_non_invite_duration"].as<uint16_t>();
 
-    if (sip_timers["c_invite_proxy_ms"]) {
-      const auto configured = sip_timers["c_invite_proxy_ms"].as<uint32_t>();
+      if (sip_timers["c_invite_proxy_ms"]) {
+        const auto configured = sip_timers["c_invite_proxy_ms"].as<uint32_t>();
 
-      // RFC 3261 16.6 step 11: timer C MUST be larger than 3 minutes.
-      if (configured <= 180000) {
-        _logger->error("sip.timers.c_invite_proxy_ms must be larger than 180000 - keeping " + std::to_string(sip_timer_c_invite_proxy_ms));
-      } else {
-        sip_timer_c_invite_proxy_ms = configured;
+        // RFC 3261 16.6 step 11: timer C MUST be larger than 3 minutes.
+        if (configured <= 180000) {
+          _logger->error("sip.timers.c_invite_proxy_ms must be larger than 180000 - keeping " + std::to_string(sip_timer_c_invite_proxy_ms));
+        } else {
+          sip_timer_c_invite_proxy_ms = configured;
+        }
       }
+    } catch (const std::exception& e) {
+      _logger->error("Invalid 'sip.timers': each is a number - " + std::string(e.what()));
+      return false;
     }
-  } catch (const std::exception& e) {
-    _logger->error("Invalid 'sip.timers': each is a number - " + std::string(e.what()));
-    return false;
-  }
 
   // Review finding 38: a T1 of 0 makes Timer A re-arm at 0 ms, a busy loop of retransmissions; a T2 below T1 breaks
   // the backoff (RFC 3261 17.1.2.2); a zero retransmit or timeout multiplier does the same to its timer. D, I, J and
@@ -454,9 +455,9 @@ bool Config::load_from_yaml(const std::string& filename) {
     const char* old_key;
     const char* new_key;
   };
-  static constexpr Moved kMoved[] = {{"enable", "peers.enable"},       {"address", "peers.listen.address"}, {"port", "peers.listen.port"},
-                                     {"advertise", "peers.listen.advertise"}, {"ca", "peers.tls.ca"},        {"cert", "peers.tls.certificate"},
-                                     {"key", "peers.tls.key"}};
+  static constexpr Moved kMoved[] = {
+      {"enable", "peers.enable"}, {"address", "peers.listen.address"}, {"port", "peers.listen.port"}, {"advertise", "peers.listen.advertise"},
+      {"ca", "peers.tls.ca"},     {"cert", "peers.tls.certificate"},   {"key", "peers.tls.key"}};
   try {
     if (legacy && legacy.IsMap()) {
       for (const auto& moved : kMoved) {
@@ -560,7 +561,7 @@ bool Config::load_from_yaml(const std::string& filename) {
     try {
       if (log["level"]) {
         const auto level = Util::to_lower(log["level"].as<std::string>());
-        if (level == "debug") {
+        if (level == "debug" || level == "all") {
           log_level = loggers::LogLevel::DEBUG;
         } else if (level == "info") {
           log_level = loggers::LogLevel::INFO;
@@ -569,7 +570,7 @@ bool Config::load_from_yaml(const std::string& filename) {
         } else if (level == "error") {
           log_level = loggers::LogLevel::ERROR;
         } else {
-          _logger->error("Invalid 'log.level': " + level + " - it is debug, info, warn or error");
+          _logger->error("Invalid 'log.level': " + level + " - it is all, debug, info, warn or error");
           return false;
         }
       }

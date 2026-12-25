@@ -2182,8 +2182,11 @@ components:
           description: |
             What the node registering to the trunk last reported; null when the trunk does not
             register or no node has reported yet.
-          required: [node, state, detail, expires_at, at]
+          required: [trunk, node, state, detail, expires_at, at]
           properties:
+            trunk:
+              type: string
+              description: The trunk's name
             node:
               type: string
             state:

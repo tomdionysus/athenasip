@@ -947,9 +947,13 @@ Unblocked since the console moved into this repository (2026-11-20):
         - The coordinating session's answers (2026-12-25; its decisions, which the maintainer may overrule): the page signs on
           and calls the plugin's own `mount(root, host)`, by one standalone host that Tir Admin writes in `tir-admin-ui` for
           every project, sign-on and account included; our bars and second root go when we move onto it, and `me` stays in the
-          page until the maintainer rules on local accounts. Origins listed in configuration are allowed. A sign-in is accepted
-          when `Origin` is `https://` and the request's `Host`, on each listener, any name, the front door passing `Host`
-          unchanged (not checked against our login yet). That session takes our three requests to Tir Admin. With the
+          page until the maintainer rules on local accounts. Origins listed in configuration are allowed. The shared
+          host offers two sign-ons only, the service's password session through Dannan's kit and Lugh where issuers are
+          configured: no token field on any page and no token in a page's files ("Nobody signs in by pasting a token", the
+          maintainer, 2026-12-13, relayed); configured tokens are for programs. A route that sets or reads a cookie takes only
+          an `Origin` of `https://` and the request's `Host`, any name, the front door passing `Host` unchanged; one that
+          returns a bearer token and sets no cookie takes its own origin or one in the configured list. Dannan's kit will
+          answer 403 to any other, and we write no check of our own. That session takes our three requests to Tir Admin. With the
           maintainer: whether a path prefix counts, a light theme, and amending the web standard.
       - For the maintainer when it starts: whether our local accounts, and so our own sign-in and `me`, go with Lugh's
         sign-on; the contract changes `/api/v1` for whatever calls it now,

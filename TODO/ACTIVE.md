@@ -13,7 +13,16 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   fixes), run 51712222300: read it once when it ends, and only then push again, since a push cancels the run in progress.
 - Merged to `develop` after that, not pushed: the console's policy flag, its Trunks page, and attributes on realms and
   subscribers.
-- Next: the trunk per leg on Calls and records (each participant's `trunk`, a string or null), on `feature/console-leg-trunk`.
+- In progress, `feature/console-leg-trunk` (2026-12-25), tests written first, the code not yet:
+  - Server: `GET /call-records` gains `caller_trunk` and `callee_trunk`, each a trunk's name or null, beside `caller` and
+    `callee` (`CallsAPI::_record_json`; the datastore already keeps the trunk). Additive. `docs/api/openapi.yaml` with it.
+    Test: `CallsApiTest.ACallRecordNamesTheTrunkEachSideRanOver`.
+  - Console: the trunk on each live call ("Out by trunk acme", "In by trunk backup"), and an Ended calls panel on Calls from
+    `/call-records`, read again when a live call ends. A node that does not report a trunk shows none. Three tests in
+    `console/src/screens/CallsScreen.test.tsx`.
+  - Then red and green on jupiter: the server from `/root/athenasip-repin` (incremental, `build-ci-release`), the console from
+    `/root/athenasip-console/policy`; docs, records, merge.
+- After it: the Hang up button.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).

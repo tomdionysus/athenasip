@@ -160,7 +160,7 @@ Not reopened without asking the maintainer.
       `retry: 5000`. Needs `view-cluster-status` and the Bearer header, so fetch with a
       streaming reader, not `EventSource`. 503 `too_many_streams` past 32 per node: fall back
       to polling.
-- [ ] Finished calls from `/call-records` on the Calls screen.
+- [ ] Finished calls from `/call-records` on the Calls screen. In progress with the trunk per leg.
 - [ ] The cluster entry from `/nodes` on Overview.
 - [ ] Hang up a call from the Calls screen with `DELETE /calls/{call}` (server ed9141f), shown
       only with `manage-cluster`. 202 means BYEs sent and the call leaves `/calls` as the ends

@@ -9,8 +9,8 @@ update them as files move.
 **Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `4a5e2b8` (run 51725249856, 2026-12-25); `develop` was pushed again after it, with the
-  Phone's flows. Read that push's run once when it ends, and only then push again, since a push cancels the run in progress.
+- State: hosted CI passed in full on `20eebc0`, which is `develop` (run 51774022800, 2026-12-25). Push again only when the last
+  push's run has ended, since a push cancels the run in progress.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -19,10 +19,22 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
 - The Phone keeps the realm's `outbound.flows` registrations, each to a different node (2026-12-25, in
   `TODO/COMPLETED.md`), merged.
+- First: node-b's `0.14.1` span one thread at 100% of a core for days and answered its callers 500 (A node that spins, below).
+  Its service was stopped on the maintainer's order (2026-12-25, 15:28Z, through the coordinating session): it is
+  disabled at boot too since about 16:00Z, on the maintainer's yes (relayed). Do not start or enable it without the
+  maintainer's yes; both come with the mended release. The cause is found and the
+  coordinating session told; the mend is on `feature/redis-large-replies` (worktree `build/spin`, off `develop`), red first,
+  the decoder, then the record with its index, then the sweep. It is released on the maintainer's yes.
 - In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on
-  `feature/binding-close`. The code is read and the design written there; no code yet.
-- Next, in order: `--print-config` masks its secrets, on a branch of its own (Smaller); the rest of Smaller; then
-  Milestone 7. The harness items left need no work now (The harnesses, below).
+  `feature/binding-close`. The new tests ran red against stub bodies on jupiter (2026-12-25): 10 failed as they should, 6
+  that guard bindings which stay passed. Queued again at 17:24Z, first in line, reserved for 18:53Z (the first wait was lost to a cluster network outage,
+  17:09Z to 17:20Z, before it ran): this tree built and the whole suite once (`build/flows/green-run.sh`, log
+  `/root/athenasip-repin/build-close-green.log`, claims and releases by itself); then the record, commit and merge.
+- In progress beside it: `--print-config` masks its secrets, on `feature/print-config-mask` (worktree `build/mask`, off
+  `develop`). Tests, code and docs are written, uncommitted, and nothing is built or run yet: `build/flows/red-mask/`
+  (`src`, `tests`, stub bodies) red, then the worktree green, whole suite, after the binding work has its result. The same
+  tree has the manual page, `docs/man/athenasip.1`, for a commit of its own.
+- Next, in order: the SDK headers (written) and the arm64 Docker image (Smaller); then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
   2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -36,11 +48,17 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   Not covered: a change going through after the passkey step-up, calls, sound and the softphone, a real node
   with Lugh's tokens. AthenaSIP stays a link in the live console until our API takes those tokens: tell that
   session when it does, and it mounts the module again.
-- Waits on the maintainer: deploying the router fix to node-b.
+- node-b has a default-deny inbound firewall, applied by the coordinating session (2026-12-25, relayed). Open to all:
+  3478 tcp and udp, 5349 tcp, 5060 tcp and udp, 5061, 8088 and 8089 tcp, 22000 to 22200 udp (rtpengine), 24000 to 24100
+  udp (TURN relay). Whether plain 5060 and 8088 stay open is with the maintainer. 5062 tcp opens to node-c only, once
+  clustered. A real call has to prove the media range when the service is started. node-c did not answer ssh that day:
+  its ports are owed before it starts. A new port needs its rule there first.
+- Waits on the maintainer: starting node-b's service again, with the release that mends it (it takes the router fix too).
 - The board keeps one wait a session; a second replaces the first. A claim can be taken back during a long
   job, and the notice comes only with this session's next tool call: look at the claim before starting more. A job that outlives its claim runs on without one (the listener
   build did, 09:25Z to 10:46Z on 2026-12-24; the repin's build on corvus-neptune did from 20:51Z or earlier to 21:18Z,
-  its claim gone before its `until` of 21:28Z, cause not known): give a long job an honest `until`, look at the claim at
+  its claim gone before its `until` of 21:28Z, cause not known; the binding tests' red build did on 2026-12-25, its claim
+  of 12:32Z gone by 12:47Z with an `until` of 14:32Z): give a long job an honest `until`, look at the claim at
   every check-in, and stop the job if it is gone.
 - corvus-mars ended three boots abruptly on 2026-12-24, 42 to 84 minutes in, nothing logged: no long job there until the
   maintainer has looked at it. In Docker on neptune and jupiter, root is remapped: run with `--userns host`.
@@ -246,11 +264,16 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-25) **A stranger's refused INVITE is counted, not stored** (the maintainer, relayed by the coordinating
+  session): "Count, don't store". An INVITE this node's own policy refuses, from a caller who is not authenticated and
+  before it is sent on to anyone, goes into the metrics and a rate-limited log line, not the call history. Busy, no answer
+  and wrong number stay in the history. Scanners' refused calls, kept 30 days, are what grew node-b's history.
 - (2026-12-25) **A binding goes when its connection closes** (the maintainer, to a narrower proposal that kept a TCP or TLS
   binding made without outbound): "This doesn't make sense. There's always a close-notifiable stream socket unless we're
   using UDP. Close when it closes." So every binding made over TCP, TLS, ws or wss, outbound or not; UDP has no close and
   expires. Our reading, not the maintainer's words: a binding with push parameters stays, since a sleeping phone's
   connection is closed and the push that wakes it is sent by that binding (RFC 8599).
+  Also our reading: a binding with a Path stays, since the connection is the edge proxy's and not the client's (RFC 3327).
 - (2026-12-25) **`--print-config` masks secrets, with a flag to show them** (the maintainer): "Mask, with a flag to show".
   Its output gets pasted into reports; with the flag it can still be saved and loaded again.
 - (2026-12-24) **Any number of nodes, none special** (the maintainer, relayed by the coordinating session): "All
@@ -628,6 +651,83 @@ none of them is mistaken for compliance. **Re-checked against the tree on 2026-1
 
 Nothing here waits on a device, a carrier, the maintainer or another repository. In order.
 
+### A node that spins (found 2026-12-25, on node-b)
+
+The cause, read on 2026-12-25 from `/proc`, `ss`, the journal, Redis and the code (nothing attached; no test yet):
+
+- `Decoder::_read` (`src/datastores/resp.cpp:74`) starts an array again from its first element after every 16 KB read, so
+  a large reply costs the square of its size. The thread had used 564,084 s in user space and 14,101 s in the kernel over
+  7 days 9 hours, with 1.5 MB unread on its Redis connection. It is not a descriptor left ready, as first thought.
+- The large reply is `Core::_orphan_sweep`'s `call_list` (`src/core.cpp:1832`): one `MGET` of every call in
+  `athena:index:calls`, ended ones too, which are kept 30 days (`calls.history_retention`). It held 75,758, nearly all
+  scanners' INVITEs refused with 403: about 87 MB. Redis counted 2,815 `MGET`s.
+- What followed: other commands passed their 5 s limit, and callers got 500. Of 306 of the 183,601 call records sampled,
+  163 were `Initial` with no expiry and in no index, so nothing removes them. Read from the code, not reproduced:
+  `call_create` sends `SADD` only after `SET` is answered in time. Redis reached its `maxmemory` and refused writes.
+- A restart alone brings it back: the data is still in Redis.
+
+The mend, on `feature/redis-large-replies` (worktree `build/spin`), each part red first:
+
+1. **The reader.** Red then green (2026-12-25): `Decoder` keeps an unfinished reply and reads no byte twice;
+   `Limits::max_reply` (64 MB) and `max_elements` bound a whole reply, refused as `ReplyTooLarge`, and the connection
+   comes back. The red snapshot (tests, with the new names only declared) is `build/flows/red-spin/`.
+2. **Index reads in pieces.** `_async_mget` (`src/datastores/redis_datastore.cpp:1552`) asks for a bounded number of keys
+   at a time; without this the bound above would refuse a large installation its own data.
+3. **A call and its index in one step.** One script writes the record and its index entry, for create and for update.
+   `athena:index:calls` holds open calls only; an ended call moves to a sorted set by when it ended, pruned by
+   `calls.history_retention`. An ended call found in the open index (written by an older node) is moved when it is read.
+4. **The contract.** `call_list` gives open calls only (the orphan sweep and the rooms list want no others); a new
+   `call_history(limit)` gives ended ones, newest first, for `GET /api/v1/call-records`. `plugins::API_VERSION` 25, the same step
+   as binding-close.
+5. **The sweep.** No second one while one is unanswered, and a call of this node's own that it no longer holds at two
+   sweeps running is closed, so a lost closing write does not leave it open until a restart.
+6. **Refused strangers** (decision below). `Core::_dispatch_to_tu` shows every INVITE to `Dialogs::observe_request` before
+   the proxy authorises it, and `Core::call_register` stores a record at once. So the store's write waits: a call is held and
+   its event published as now, but `call_create` runs only when its INVITE is first sent on
+   (`Core::client_transaction_start`), it is rung or answered, or it closes without the refused mark. The mark is set
+   where the proxy refuses before authenticating: a policy reject and a digest challenge in `Proxy::_authorize` and
+   `_authenticate`, and `_send_refusal`. A 404, 480, 486 or 408 is kept. `Core` counts them by code for `/metrics`
+   (as `trunk_responses` is), and logs at a limited rate on the injected clock. A proven caller or a callee about to be
+   rung (`Core::call_subscriber`) also begins the record. A script's own refusal of a stranger counts as one with 403, 603,
+   607 or 608 (our reading, to be told to the maintainer). The per-request lines go to debug for an INVITE.
+
+The Redis driver, settled: one script `kCall` takes the record, the open index, `athena:index:calls:ended` and each
+subscriber's index (KEYS), and writes the record first, so a refusal for memory changes nothing; an update of an absent
+call returns 0; a closed call gets the retention as its expiry on create too, and the sorted set is pruned by the same cutoff.
+A second script moves the ended calls found in the open index, a batch at a time. Index reads go in batches of 500, each
+handed on as it comes, so 75,000 old records are never held at once. `call_history` reads the sorted set from the latest,
+not past the cutoff. The datastore tests for parts 2 to 4 are written, in
+`tests/datastores/memory_datastore_test.cpp` and `redis_datastore_test.cpp`, and the sweep's in `tests/core_orphan_call_test.cpp`, not yet compiled.
+The driver uses a sorted set for the first time (`ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZREVRANGEBYSCORE`): Mimir must serve
+them before the quickstart moves to it, so its session is told with the script change.
+
+State (2026-12-25): all six parts, their tests and the docs are written on the branch, uncommitted. The decoder is
+proven on jupiter: 4 of its 24 tests failed on the old code, all 24 pass on the new. The other changed files pass a syntax
+check; their tests have not run. Running on
+neptune since 17:24Z, under a claim named `spin` until 20:24Z: `build/flows/spin-run.sh`, the call tests red
+(`red-spin-store/` laid over the branch), then the whole suite green; logs `/root/athenasip-spin/src/build-spin-red.log`
+and `build-spin-green.log`; it releases by itself. neptune's Docker disk is nearly full, so our image is unpacked in
+`/root/athenasip-spin/rootfs` and entered with `chroot`. Then the
+record, commit and merge, and Mimir's session told of the scripts and the sorted set. Two tests to look at:
+`CallRecordsListTheCallsThatHaveEndedNewestFirst` and `ACallRecordNamesTheTrunkEachSideRanOver` change a stored call in
+place through the memory driver, never by `call_update`.
+
+Redis on node-b holds only AthenaSIP's keys, with no other client connected (checked 2026-12-25): nothing else fails
+because it is full. For the maintainer, together, when the gate is green: the release, starting the service and enabling it at boot, and clearing
+the leaked records.
+
+Clearing and starting node-b, a draft to go to the coordinating session with the counts and the release diff (each step on
+the maintainer's yes; nothing run):
+
+1. With the service still stopped, a dry run, read only: `SCAN` of `athena:call:*` in small batches, counting the records
+   by state, expiry and index. It lists what step 2 would delete, and the total is checked against the 183,601 seen.
+2. Clear before the start, because Redis is at its `maxmemory` and refuses the writes a running node needs; `DEL` and
+   `SREM` still work. Delete the records with no expiry and in no index (the leaked ones), then, if the maintainer agrees,
+   the ended calls that were refused strangers, with their index entries. Never `FLUSHDB`: accounts, realms and bindings
+   are in the same database. Batches, with memory read after each. A copy of the RDB file first, if the disk has room.
+3. Install the release, start by hand, and check: CPU, memory, `/metrics`, the open and ended indexes, a real call each way
+   with audio through the firewall. Enable at boot only after those pass.
+
 ### Any number of nodes: the audit (2026-12-24)
 
 Read from the code at `1e7fd5b`, nothing run. Trunk registration and presence takeover are leases, and a dead
@@ -834,13 +934,14 @@ Found by reading, for the console's "the Phone unregisters on tab close" (the ma
 - Decided (Decisions, 2026-12-25): the node removes every binding made over a stream connection when that connection
   closes, except one with push parameters. The store removes it only while it still names that flow and node, in one step,
   so a client that has already come back keeps its new one: an optional call in the plugin contract.
-- The design, from reading the code (2026-12-25), nothing built:
+- The design (2026-12-25), written but not yet built:
   - Also kept, as our reading: a binding with a Path. Its connection is the edge proxy's, not the client's, so its closing
     says nothing of the client. Tell the maintainer of both exceptions (push, Path) when this lands.
-  - `Core::subscriber_register` (`src/core.cpp:242`) notes each binding it stored on its Channel, unless the transport is
-    UDP, or the binding is for push or has a Path. If the channel closed while the write was in flight, it removes the
-    binding at once. `Core::channel_unregister` (`src/core.cpp:360`) removes what the channel noted, has the qualifier
-    forget it, and publishes `presence_changed`, only when the store did remove one.
+  - `Core::subscriber_register` (`src/core.cpp`) notes each binding on its Channel before the write, unless the transport is
+    UDP, and whether it goes with the flow: one for push or with a Path does not. If the channel closed while the write was in flight, it removes the
+    binding at once. `Core::channel_unregister` (`src/core.cpp:360`) removes what the channel noted, and publishes
+    `presence_changed` only when the store did remove one. The qualifier needs nothing: it stops when its flow closes.
+    Skipped when a newer connection from the same address and port, so with the same flow ID, already holds the binding.
   - The contract: an optional `Datastore` call beside `subscriber_unregister` (`src/datastores/datastore.h:222`), given the
     subscriber, contact, node ID and flow ID. It answers whether it removed the binding. A driver without it answers
     "does not support", and the binding expires as now. `plugins::API_VERSION` (`src/plugins/plugin.h:27`) goes up by one.
@@ -848,7 +949,7 @@ Found by reading, for the console's "the Phone unregisters on tab close" (the ma
     entry only if the record is unchanged. `_presence_change`'s script (`src/datastores/redis_datastore.cpp:1759`) already
     does exactly that, so no new script for Mimir to replay; add the use to `docs/redis-scripts.md`.
   - A node stopping: `main.cpp:758` closes every channel and `datastore->close()` follows at `main.cpp:772`, so the removals
-    must be waited for, with a limit, before the store closes.
+    must be waited for, with a limit, before the store closes (`Core::bindings_settle`).
 - [ ] Tests first: the contract's call in `memory` and `redis`, the node's part, presence and the event bus told of it, and
       what a node that is stopping does with its connections.
 - [ ] The docs with it: `docs/how-a-call-works.md`, `docs/configuration.md` (push), `docs/plugins.md`,
@@ -856,11 +957,16 @@ Found by reading, for the console's "the Phone unregisters on tab close" (the ma
 
 ### Smaller, unblocked
 
-- [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
+- [ ] An arm64 Docker image beside the amd64 one: the Dockerfile built once on a build machine (owed for the next minor
+      anyway), then `docs/releasing.md` and `docs/compiling.md`, which say `linux/amd64` alone.
+- [ ] The SDK headers in the packages: a package `athenasip-dev` (headers, and a CMake package with
+      `athenasip_add_module`), on `feature/sdk-headers` (worktree `build/sdk`, off `develop`, uncommitted, nothing run).
+      `tools/ci.sh release` then builds the sample module against an install and has the node load it. Its
+      `debian/athenasip.install` names `usr/share/man`, so it merges after the manual page. To prove: that step, and
+      `dpkg-buildpackage` with lintian, which proves the manual page too.
 - [ ] `--print-config` masks `turn_shared_secret`, passwords in URLs and every other secret, with an option to show them
-      (Decisions, 2026-12-25). `docs/configuration.md`, Inspecting a node, says its output runs the same node: true only
-      with the option.
-- [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
+      (Decisions, 2026-12-25). Written on `feature/print-config-mask`, `--show-secrets` being the option; not yet built.
+- [ ] A manual page for `athenasip` (lintian's `no-manual-page`): written with the masking work; no package built with it yet.
 
 ### Milestone 7, the rest - conferencing and the web client
 

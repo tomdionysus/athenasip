@@ -9,8 +9,7 @@ update them as files move.
 **Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on the Dannan 0.15.0 merge (run 51672116287). On `c0278fc`, the `dannan::config`
-  merge: to be read once when it ends.
+- State: hosted CI passed in full on `a59ac33`, the `dannan::config` merge (run 51699577116, read 2026-12-25).
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -47,7 +46,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   release's matrix. node-b and node-c get their new certificates with their deploys.
 - On jupiter, kept for the next builds: `/root/athenasip-repin` and the image `athenasip-repin:deps` (trixie with Boost
   1.92.0, Redis and a broker), run by `build/flows/repin-suite.sh`, which gives the broker a TLS listener too. Remove both
-  once hosted CI has passed on the `dannan::config` merge.
+  once no next build needs them.
+- The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
+  the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
 - Next, in order: the rest of Next. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
@@ -722,23 +723,6 @@ told before either machine is touched.
 
 From `TODO/2026-11-20-stack-integration.md`, part A: what needs no decision and nobody else.
 
-- [ ] `RtpengineMediaEngineTest.ConnectSucceedsWhileAnyEngineAnswers` aborted once in the full
-      suite on a build machine (2026-11-23, "terminate called without an active exception", which
-      is usually a thread destroyed joinable); 20 runs of it alone passed. Log kept on the build
-      machine in `/root/athenasip-gate/findings/`. Read it, and find the cause in the code (which
-      thread object outlives its join, on which failure path), then make it deterministic in a test
-      (a forced interleaving, an injected failure), never by running until it fails: no test is
-      repeated more than ten times (the maintainer, 2026-12-01). Seen again 2026-12-01 on `feature/peers`, in
-      `CoreConnectTest.RefusingUnencryptedSipDialsNoUdpFlow`, in a run where the broker did not
-      answer (`CliCheckTest.SaysWhetherPeersReachThisNode` failed first, after 5 s). That test
-      passed 50 times on its own, and the whole suite passed with the broker up. So the suspect
-      is something an MQTT test leaves behind when its connect fails, which a later test then
-      destroys. Not proved: the run after it overwrote its log. To reproduce, run the suite once
-      with the broker stopped, and read the MQTT driver's failed-connect path for a thread or
-      timer left running.
-
-- [ ] `TLSServer::require_peer_certificates` looks unused since the peer listener moved to Dannan (only tests call the
-      `tls_context.h` helper), and its cluster wording is stale: confirm, then remove it on its own.
 - [ ] For the in-process drivers' design (Dagda's notes): a majority commit and a lease need a majority
       of the active nodes, so a cluster of two needs both up. node-b and node-c alone would stop
       taking leases when either is down.

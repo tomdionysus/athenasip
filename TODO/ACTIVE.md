@@ -275,6 +275,8 @@ Dated, and not reopened without asking.
   use the common component library and have compatible styling - there shouldn't be visual or stylistic jarring between
   the different system admins." As that session reads it: the page is a thin shell over the plugin module; no host name in
   settings or tokens and no choice by Host; the look is `tir-admin-ui`'s, and what it lacks is asked of Tir Admin.
+  Then, the same day and relayed: "run-time base path handling and that should be in the common lib", so an admin works under
+  any path prefix as well as at the root, and the library finds the prefix; and "Dark and light", both the library's.
 - (2026-12-25) **A stranger's refused INVITE is counted, not stored** (the maintainer, relayed by the coordinating
   session): "Count, don't store". An INVITE this node's own policy refuses, from a caller who is not authenticated and
   before it is sent on to anyone, goes into the metrics and a rate-limited log line, not the call history. Busy, no answer
@@ -953,8 +955,13 @@ Unblocked since the console moved into this repository (2026-11-20):
           maintainer, 2026-12-13, relayed); configured tokens are for programs. A route that sets or reads a cookie takes only
           an `Origin` of `https://` and the request's `Host`, any name, the front door passing `Host` unchanged; one that
           returns a bearer token and sets no cookie takes its own origin or one in the configured list. Dannan's kit will
-          answer 403 to any other, and we write no check of our own. That session takes our three requests to Tir Admin. With the
-          maintainer: whether a path prefix counts, a light theme, and amending the web standard.
+          answer 403 to any other, and we write no check of our own. That session takes our three requests to Tir Admin, and drafts
+          the web standard's amendment for the maintainer: nobody else edits it.
+        - Step A also makes every asset, manifest entry, API call, route and link relative or built from the library's base
+          path, and is looked at in both themes (Decisions). It needs the library's release that has them.
+        - When we take Lugh's client (step C): use a Lugh with `902ce5f` or later (key and token sources used after `stop()`),
+          and destroy the `RelyingParty` in an `on_stop` step while the io threads still run; Lir found one destroyed after
+          its io context was gone (relayed).
       - For the maintainer when it starts: whether our local accounts, and so our own sign-in and `me`, go with Lugh's
         sign-on; the contract changes `/api/v1` for whatever calls it now,
         so change it in one minor release or serve both for one; which area each role maps to in

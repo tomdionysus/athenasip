@@ -965,18 +965,22 @@ Unblocked since the console moved into this repository (2026-11-20):
           returns a bearer token and sets no cookie takes its own origin or one in the configured list. Dannan's kit will
           answer 403 to any other, and we write no check of our own. That session takes our three requests to Tir Admin, and drafts
           the web standard's amendment for the maintainer: nobody else edits it.
-        - Step A also meets the routing ruling (Decisions). The gaps, read from the code on 2026-12-25 and sent to the
-          coordinating session, whose acceptance is awaited before anything is built. In order, each red first:
+        - Step A also meets the routing ruling (Decisions). The gaps, read from the code on 2026-12-25 and accepted
+          by the coordinating session that day, to start after node-b's release. In order, each red first:
           1. The three browser tests and the library's source check in our gate; we have neither.
           2. The server (`src/api/static_middleware.h`): a path whose last segment has a dot is taken for a file and answered
-             404, which a realm's own page would be; so is one with a trailing slash.
-          3. The console: `/sip/subscribers?realm=x` becomes `/sip/realms/{realm}/subscribers`; users, realms, subscribers,
+             404, which a realm's own page would be; so is one with a trailing slash. Assets are to be known by their directory,
+             never by a dot, and a trailing slash answers the screen.
+          3. The console: `/sip/subscribers?realm=x` becomes `/sip/realms/{realm}/subscribers`, with no redirect; users, realms, subscribers,
              trunks and calls get paths of their own; the routed softphone screen stops reading the harness's query string,
-             which stays on `softphone.html` (asked); `site.webmanifest` names its icons where they are not.
+             which stays on `softphone.html`; `site.webmanifest` names its icons where they are not.
           4. The page's router base, API base, assets and icons, and the manifest's `entry`, all from the root today: on the
              one design Tir Admin and the library owe that session for how the shell is given its base.
           The plugin's router is on `host.basePath` already. A refresh on our own page asks for the sign-in again, since the
-          token is in memory only. It is looked at in both themes, and needs the library's release that has them.
+          token is in memory only. The shared host is to keep it in `sessionStorage`, that session says, which our standing rule
+          forbids (`console/TODO/ACTIVE.md`, tokens in memory only): the maintainer decides before we move onto that host.
+          Route constants beginning with `/` are allowed, being relative to the router's base, and so is a query for a list's
+          page, filter or sort, but not one that chooses the screen or the resource. It is looked at in both themes, and needs the library's release that has them.
         - When we take Lugh's client (step C): use a Lugh with `902ce5f` or later (key and token sources used after `stop()`),
           and destroy the `RelyingParty` in an `on_stop` step while the io threads still run; Lir found one destroyed after
           its io context was gone (relayed).

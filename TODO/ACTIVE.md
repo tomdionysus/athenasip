@@ -994,10 +994,11 @@ Unblocked since the console moved into this repository (2026-11-20):
           - The plugin adds `/api/v1` to `host.apiBase` itself, finds its files by `import.meta.url`, and builds paths with the
             library's helper. A SIP user named `.` or `..` needs another spelling in an address.
           - The gate is the library's `checkRouting` (Playwright Test 1.66.1) and its source check, under a base that is not `/`.
-          - Proposed by Tir Admin to the coordinating session, 2026-12-25, and not ruled: build nothing on these yet. A route the service
-            registers answers before the fallback; `metrics` is reserved, as `health` and `ready` are; a name that is `.` or `..` or
-            begins with `~` gets one `~` before it, on screens and in API paths, and our server takes it off. We answered that
-            the last changes what `/api/v1` does for present callers: `~bob`, a valid SIP user, would be read as `bob`.
+          - Ruled (2026-12-25, relayed by Tir Admin): a route the service registers answers before the fallback, and `metrics` is reserved,
+            as `health` and `ready` are.
+          - Not ruled yet, so build nothing on it (G at the end of that file): a name that is only `~` signs followed by nothing,
+            `.` or `..` gets one `~` before it, on screens and in API paths, and our server takes it off. Narrowed on our
+            objection, so `~bob`, a valid SIP user, stays as it is for present callers of `/api/v1`.
           - `softphone.html`, the harness's page, is a file at the base, which the design does not allow. Our leaning: take it out of the
             admin's build, since a live admin needs no harness; the e2e fixture and `test/interop/browser.sh` then load it from
             its own build, with the same query string.

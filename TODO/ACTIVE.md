@@ -9,8 +9,8 @@ update them as files move.
 **Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `d96dc73` (run 51719083436). `develop` was pushed after it at `4a5e2b8` (2026-12-25,
-  run 51725249856). Read that run once when it ends, and only then push again, since a push cancels the run in progress.
+- State: hosted CI passed in full on `4a5e2b8` (run 51725249856, 2026-12-25); `develop` was pushed again after it, with the
+  Phone's flows. Read that push's run once when it ends, and only then push again, since a push cancels the run in progress.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -18,10 +18,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
 - The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
 - The Phone keeps the realm's `outbound.flows` registrations, each to a different node (2026-12-25, in
-  `TODO/COMPLETED.md`), merged and to be pushed once the run above has ended.
-- Next, in order: one round of questions to the maintainer (bindings that outlive their connection, in A binding outlives
-  the connection it was made on, below; whether `--print-config` masks secrets, further down this list); then Smaller;
-  then Milestone 7. The harness items left need no work now (The harnesses, below).
+  `TODO/COMPLETED.md`), merged.
+- In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on
+  `feature/binding-close`. No code yet.
+- Next, in order: `--print-config` masks its secrets, on a branch of its own (Smaller); the rest of Smaller; then
+  Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
   2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -67,9 +68,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
   maintainer as a 0.17.0 candidate); a plugin module must be rebuilt, since `plugins::Setting` grew a member; and an
   environment or command-line `peers.*` setting makes a `peers` section, so a file still using `cluster:` stops being read.
-- A question for the maintainer: `--print-config` prints `turn_shared_secret` and the passwords in URLs in clear, and its
-  output can be loaded again. With `secrets.yaml` read, they could be masked instead.
-- Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
+- Owed to AthenaPhone's session, which was not open on 2026-12-25: that a binding over TCP, TLS or ws will go when its
+  connection closes, unless it has push parameters. Tell it before that lands (its retest passed; nothing else owed). Waited on: Mimir 0.3.0, for the quickstart's
   datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside
   TLS and WSS, forwarded from outside to node-b only; its WebSocket origins include the socket's
@@ -246,6 +246,13 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-25) **A binding goes when its connection closes** (the maintainer, to a narrower proposal that kept a TCP or TLS
+  binding made without outbound): "This doesn't make sense. There's always a close-notifiable stream socket unless we're
+  using UDP. Close when it closes." So every binding made over TCP, TLS, ws or wss, outbound or not; UDP has no close and
+  expires. Our reading, not the maintainer's words: a binding with push parameters stays, since a sleeping phone's
+  connection is closed and the push that wakes it is sent by that binding (RFC 8599).
+- (2026-12-25) **`--print-config` masks secrets, with a flag to show them** (the maintainer): "Mask, with a flag to show".
+  Its output gets pasted into reports; with the flag it can still be saved and loaded again.
 - (2026-12-24) **Any number of nodes, none special** (the maintainer, relayed by the coordinating session): "All
   projects that store data need to be: any number of nodes. nodes can come and go. nodes add redundancy and
   capacity. No node special, no (permanent) role special." As that session reads it: one node or many; joining and
@@ -824,16 +831,20 @@ Found by reading, for the console's "the Phone unregisters on tab close" (the ma
   deviations above.
 - The browser cannot do it alone. JsSIP sends every un-REGISTER unsigned and signs it only after the 401, and a closing
   page is gone by then. A crash or a lost network sends nothing at all.
-- Recommended: the node removes the binding when its connection closes, if the client registered with outbound (`reg-id` and
-  an instance) or over a WebSocket, whose Contact nothing else can reach (RFC 7118). It keeps a TCP or TLS binding made
-  without outbound, which its Contact still reaches; one with push parameters, which a push wakes; and UDP, whose
-  flows are reopened. The store removes it only while it still names that flow and node, in one step, so a client that has
-  already come back keeps its new one: an optional call in the plugin contract. AthenaPhone's session is told first.
-- [ ] The maintainer's word on that, then tests first.
+- Decided (Decisions, 2026-12-25): the node removes every binding made over a stream connection when that connection
+  closes, except one with push parameters. The store removes it only while it still names that flow and node, in one step,
+  so a client that has already come back keeps its new one: an optional call in the plugin contract.
+- [ ] Tests first: the contract's call in `memory` and `redis`, the node's part, presence and the event bus told of it, and
+      what a node that is stopping does with its connections.
+- [ ] The docs with it: `docs/how-a-call-works.md`, `docs/configuration.md` (push), `docs/plugins.md`,
+      `docs/troubleshooting.md`, `docs/architecture.md`; and the next minor's release notes.
 
 ### Smaller, unblocked
 
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
+- [ ] `--print-config` masks `turn_shared_secret`, passwords in URLs and every other secret, with an option to show them
+      (Decisions, 2026-12-25). `docs/configuration.md`, Inspecting a node, says its output runs the same node: true only
+      with the option.
 - [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
 
 ### Milestone 7, the rest - conferencing and the web client

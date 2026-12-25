@@ -30,7 +30,7 @@ on both. 10.102.1.50 is the address to deploy to; `node-b.example.net` refused S
 1. Milestone 5: done (the policy flag, the Trunks screen, attributes, the trunk per leg).
 2. The event stream (`GET /events`) in place of polling: done.
 3. A Hang up button on Calls (`manage-cluster`): done.
-4. The Phone unregisters on tab close.
+4. The Phone unregisters on tab close: the node's part, in progress there.
 5. The Phone registers with the realm's `registration.expires` and keeps `outbound.flows`
    flows to different nodes.
 6. TURN on the nodes: asked of the server session.
@@ -129,7 +129,7 @@ Not reopened without asking the maintainer.
       `athenaphone` and another subscriber, receive a call (ring, and a notification on a
       hidden tab), tones into something that listens, hold both ways, a device change, the
       silence warning. Everything past registration has only met fakes.
-- [ ] Unregister on tab close: the node's part first (the server's `TODO/ACTIVE.md`, A binding outlives the connection it
+- [ ] Unregister on tab close: the node removes a binding when its connection closes (decided 2026-12-25; the server's `TODO/ACTIVE.md`, A binding outlives the connection it
       was made on), since a closing page cannot answer the challenge to its un-REGISTER.
 - [ ] Keep the `instance_id` in `sessionStorage` (RFC 5626 4.1), so that a reload replaces its old binding rather than
       leaving it behind. A duplicated tab would share it, and the old page's un-REGISTER

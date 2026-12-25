@@ -44,9 +44,14 @@ export async function serve(port: number, handle: (request: Request) => Promise<
         return new Response(null, { status: 500 });
       })
       .then(async (response) => {
-        const body = new Uint8Array(await response.arrayBuffer());
-        outgoing.writeHead(response.status, Object.fromEntries(response.headers)).end(body);
-      });
+        // Piece by piece, since an event stream has no end to wait for.
+        outgoing.writeHead(response.status, Object.fromEntries(response.headers)).flushHeaders();
+        const reader = response.body?.getReader();
+        outgoing.once('close', () => { void reader?.cancel(); });
+        for (let piece = await reader?.read(); piece && !piece.done; piece = await reader!.read()) outgoing.write(piece.value);
+        outgoing.end();
+      })
+      .catch((cause: unknown) => { console.error(cause); outgoing.destroy(); });
   });
   await new Promise<void>((done, failed) => { server.once('error', failed).listen(port, '127.0.0.1', done); });
   return {

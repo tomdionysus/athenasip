@@ -1,3 +1,4 @@
+import { EventStreamParser, type StreamSignal } from '../live/eventStream';
 import type { AdminApi } from './AdminApi';
 import { stepUp } from './challenge';
 import { authorization, digestHashes, parseChallenges } from './digest';
@@ -86,7 +87,17 @@ export class HttpAdminApi implements AdminApi {
   }
 
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const response = await this.send(method, path, 'application/json', options);
+    // 204, and any other body-less success: parsing an empty body would throw.
+    if (response.status === 204) return undefined as T;
+    const text = await response.text();
+    if (!text) return undefined as T;
+    return JSON.parse(text) as T;
+  }
+
+  /** A request answered, its body not yet read, or the failure it was refused with. */
+  private async send(method: string, path: string, accept: string, options: RequestOptions): Promise<Response> {
+    const headers: Record<string, string> = { Accept: accept };
     const token = options.token === undefined ? await this.token() : options.token;
     if (token) headers.Authorization = `Bearer ${token}`;
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -108,11 +119,23 @@ export class HttpAdminApi implements AdminApi {
       }
       throw failure;
     }
-    // 204, and any other body-less success: parsing an empty body would throw.
-    if (response.status === 204) return undefined as T;
-    const text = await response.text();
-    if (!text) return undefined as T;
-    return JSON.parse(text) as T;
+    return response;
+  }
+
+  /** Over `fetch`, since the browser's `EventSource` cannot send the bearer token. */
+  async watchEvents(say: (signal: StreamSignal) => void, signal?: AbortSignal): Promise<void> {
+    const response = await this.send('GET', '/events', 'text/event-stream', { signal });
+    say({ kind: 'open' });
+    const reader = response.body?.getReader();
+    if (!reader) return;
+    const decoder = new TextDecoder();
+    const parser = new EventStreamParser();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      say({ kind: 'alive' });
+      parser.push(decoder.decode(value, { stream: true })).forEach(say);
+    }
   }
 
   /**

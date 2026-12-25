@@ -4,6 +4,8 @@ import { ApiError } from '../api/errors';
 import type { ClusterNode, Health, NodePolicy, NodeTransport } from '../api/types';
 import { isEncrypted } from '../api/types';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
+import { topics } from '../live/topics';
+import { useLive } from '../live/useLive';
 import { ErrorMessage, Loading } from '../components/Status';
 import { routes } from '../app/routes';
 
@@ -69,6 +71,9 @@ export function OverviewScreen({ api }: { api: AdminApi }) {
   const nodes = useRefreshableAsync((signal) => api.nodes(signal), [api]);
   const registrations = useRefreshableAsync((signal) => api.listRegistrations(undefined, signal), [api]);
   const realms = useRefreshableAsync((signal) => api.listRealms(signal), [api]);
+
+  useLive(topics.nodes, () => { health.refresh(); nodes.refresh(); });
+  useLive(topics.registrations, registrations.refresh);
 
   const refresh = () => { health.refresh(); nodes.refresh(); registrations.refresh(); realms.refresh(); };
   const refreshing = health.refreshing || nodes.refreshing || registrations.refreshing || realms.refreshing;

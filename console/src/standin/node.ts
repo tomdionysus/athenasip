@@ -36,6 +36,30 @@ interface Route {
   answer: (api: AdminApi, asked: Asked) => Promise<unknown>;
 }
 
+/** The in-memory node's events as the server's `src/api/events_api.cpp` writes them, keep-alives included. */
+function eventStream(api: AdminApi): Promise<Response> {
+  const watching = new AbortController();
+  const encoder = new TextEncoder();
+  return new Promise((answered, refused) => {
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        const write = (text: string) => controller.enqueue(encoder.encode(text));
+        api.watchEvents((signal) => {
+          if (signal.kind === 'open') {
+            write('retry: 5000\n\n');
+            answered(new Response(body, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } }));
+          }
+          if (signal.kind === 'alive') write(': keep-alive\n\n');
+          if (signal.kind === 'event') {
+            write(`event: ${signal.topic}\n${signal.data.split('\n').map((line) => `data: ${line}\n`).join('')}\n`);
+          }
+        }, watching.signal).then(() => controller.close(), refused);
+      },
+      cancel() { watching.abort(); },
+    });
+  });
+}
+
 /** The routes `HttpAdminApi` calls, which are part of the server's `docs/api/openapi.yaml`. */
 const ROUTES: readonly Route[] = [
   { method: 'GET', path: '/health', open: true, answer: (api) => api.health() },
@@ -49,6 +73,7 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', path: '/auth/logout', answer: (api) => api.logout() },
   { method: 'GET', path: '/session', answer: (api) => api.session() },
   { method: 'GET', path: '/nodes', answer: (api) => api.nodes() },
+  { method: 'GET', path: '/events', answer: eventStream },
   { method: 'GET', path: '/subscriber/*/config', open: true, answer: (api, { names: [realm], authorization }) => subscriberConfig(api, realm, authorization) },
 
   { method: 'GET', path: '/realms', answer: (api) => api.listRealms() },
@@ -142,6 +167,7 @@ async function answer(request: Request, api: AdminApi, file: StandInOptions['fil
       body: async () => parse(await request.text()),
       authorization,
     });
+    if (result instanceof Response) return result;
     if (result === undefined) return new Response(null, { status: 204 });
     const made = route.method === 'POST' && !route.open;
     return Response.json(result, { status: made ? 201 : 200 });

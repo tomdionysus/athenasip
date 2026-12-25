@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/errors';
 import { FakeAdminApi } from '../api/FakeAdminApi';
 import type { Call } from '../api/types';
+import { LiveProvider } from '../live/LiveProvider';
+import { GAP_MS, SETTLE_MS } from '../live/useLive';
 import { CallsScreen, POLL_MS, callDuration, callParties, flow, oneWay } from './CallsScreen';
 
 function call(overrides: Partial<Call> = {}): Call {
@@ -215,6 +217,67 @@ describe('CallsScreen', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Hang up' }));
       expect((await screen.findByRole('alert')).textContent).toContain('the node is shutting down');
       expect(screen.queryByText('Ending')).toBeNull();
+    });
+  });
+
+  describe('with an event stream', () => {
+    const RELAYED = 'a84b4c76e66710@192.168.1.24';
+    const RINGING = '3848276298220188511@203.0.113.40';
+    const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const live = async (api: FakeAdminApi) => {
+      vi.useFakeTimers();
+      render(<LiveProvider api={api} enabled><CallsScreen api={api} /></LiveProvider>);
+      await pass(SETTLE_MS);
+      await pass(GAP_MS);
+    };
+
+    it('reads the calls when the node says something of one, and does not poll', async () => {
+      const api = new FakeAdminApi();
+      api.endCallElsewhere(RELAYED);
+      const listCalls = vi.spyOn(api, 'listCalls');
+      await live(api);
+      listCalls.mockClear();
+      await pass(POLL_MS * 5);
+      expect(listCalls).not.toHaveBeenCalled();
+      api.endCallElsewhere(RINGING);
+      await pass(SETTLE_MS);
+      expect(listCalls).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('No calls in progress.')).toBeTruthy();
+    });
+
+    it('keeps its two readings a fixed time apart while a relayed call is live', async () => {
+      // Two readings close together would show a flowing direction as still.
+      const api = new FakeAdminApi();
+      const listCalls = vi.spyOn(api, 'listCalls');
+      await live(api);
+      listCalls.mockClear();
+      api.emit(`calls/${RELAYED}/state`, 'Connected');
+      await pass(POLL_MS * 3);
+      expect(listCalls).toHaveBeenCalledTimes(3);
+      expect(screen.getByText('One-way audio')).toBeTruthy();
+    });
+
+    it('keeps the time a call has lasted moving between readings', async () => {
+      const api = new FakeAdminApi();
+      api.endCallElsewhere(RELAYED);
+      await live(api);
+      const lasted = () => screen.getByText(/ unanswered$/).textContent;
+      const before = lasted();
+      await pass(3000);
+      expect(lasted()).not.toBe(before);
+    });
+
+    it('reads the ended calls when a call ends on any node', async () => {
+      const api = new FakeAdminApi();
+      const listCallRecords = vi.spyOn(api, 'listCallRecords');
+      await live(api);
+      listCallRecords.mockClear();
+      api.emit('calls/elsewhere@x/state', 'Connected');
+      await pass(GAP_MS + SETTLE_MS);
+      expect(listCallRecords).not.toHaveBeenCalled();
+      api.emit('calls/elsewhere@x/unregister', 'elsewhere@x');
+      await pass(SETTLE_MS);
+      expect(listCallRecords).toHaveBeenCalledTimes(1);
     });
   });
 

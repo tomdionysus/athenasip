@@ -15,6 +15,7 @@ src/
   softphone/    The JsSIP controller, the harness page and its contract.
   components/   SectionNav, Modal, Status, VolumeMeter.
   hooks/        useRefreshableAsync, useSubmit, usePagination.
+  live/         The event stream: its parser, the one connection, and useLive.
   styles/       tokens.css (palette), base.css (shell), admin.css (surfaces).
 e2e/            Playwright specs, run against a real node.
 ```
@@ -54,6 +55,21 @@ runs through `useSubmit`.
 
 `useRefreshableAsync` keeps the last value on screen during a refresh and shows a spinner
 only on first load. Every request is aborted on unmount, and an abort is never an error.
+
+## Following the node
+
+A screen of live state calls `useLive(topics.<its own>, refresh)` (`src/live/`), and is read again
+shortly after an event on `GET /events` that concerns it. An event is a signal to read again, never
+the state: its payload is not an API object, and one that is missed is gone.
+
+- `LiveProvider`, in `AdminScreens`, holds the console's one stream, for a user with
+  `view-cluster-status`. A node serves 32, so screens share it. It opens when a screen follows it,
+  closes 5 s after the last one leaves, and is asked for again when it drops or falls silent.
+- Many events make one reading, at most one every 2 s. The screen is also read when the stream
+  opens, and once a minute in case an event was lost.
+- With no stream the screen polls: Calls every 2 s, the others every 30 s.
+- Calls polls every 2 s, stream or not, while a relayed call is live. Events carry no media
+  counters, and the one-way audio warning compares two readings a fixed time apart.
 
 ## The phone and the softphone
 

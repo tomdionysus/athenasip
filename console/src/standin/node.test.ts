@@ -125,6 +125,15 @@ describe('the stand-in node over HTTP', () => {
     expect((await api.listRealms()).map(({ name }) => name)).toContain('over.http');
     await api.deleteRealm('over.http');
 
+    // The event stream arrives as it is said, not when it ends.
+    const watching = new AbortController();
+    const heard: string[] = [];
+    await expect(api.watchEvents((signal) => {
+      if (signal.kind === 'open') void api.createTrunk({ name: 'new', uri: 'sip:new.example' });
+      if (signal.kind === 'event') { heard.push(signal.topic); watching.abort(); }
+    }, watching.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(heard).toEqual(['trunks/changed']);
+
     expect((await fetch(`${node.origin}/loopback.ts`)).status).toBe(200);
     expect((await fetch(`${node.origin}/none.js`)).status).toBe(404);
     expect(await filesUnder('src/standin')('/../main.tsx')).toBeUndefined();

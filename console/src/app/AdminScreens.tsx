@@ -5,6 +5,7 @@ import type { Role, SessionInfo } from '../api/types';
 import { NoPermissionsScreen } from '../auth/NoPermissionsScreen';
 import { ROLE_TEXT, can } from '../auth/roles';
 import { Loading } from '../components/Status';
+import { LiveProvider } from '../live/LiveProvider';
 import { CallsScreen } from '../screens/CallsScreen';
 import { DiagnosticsScreen } from '../screens/DiagnosticsScreen';
 import { MediaScreen } from '../screens/MediaScreen';
@@ -67,7 +68,7 @@ export function AdminScreens({ api, info, me, callSlot }: {
   const onMe = me !== undefined && location.pathname === routes.me;
 
   return (
-    <>
+    <LiveProvider api={api} enabled={can(roles, 'view-cluster-status')}>
       {roles.length === 0 && !onMe && !onPhone ? (
         <NoPermissionsScreen info={me === undefined ? undefined : info} />
       ) : (
@@ -109,6 +110,6 @@ export function AdminScreens({ api, info, me, callSlot }: {
           <PhoneHost api={api} roles={roles} visible={onPhone} indicator={callSlot} />
         </Suspense>
       )}
-    </>
+    </LiveProvider>
   );
 }

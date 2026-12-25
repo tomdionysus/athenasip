@@ -72,6 +72,7 @@ describe.skipIf(!present)('HttpAdminApi against the server OpenAPI document', ()
     await api.listCallRecords(50);
     await api.getCall('a84b4c76e66710@pc33.atlanta.com');
     await api.hangUpCall('a84b4c76e66710@pc33.atlanta.com');
+    await api.watchEvents(() => undefined);
     await api.mediaEngine();
     await api.listMediaReoffers();
     await api.listQualifiedClients();

@@ -5,6 +5,8 @@ import type { Call, CallLeg, CallRecord, CallState } from '../api/types';
 import { ConfirmModal } from '../components/Modal';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { useSubmit } from '../hooks/useSubmit';
+import { topics } from '../live/topics';
+import { useLive } from '../live/useLive';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 
 /** How often the list is read again. The counters are cumulative, so this is also the window a rate is taken over. */
@@ -213,6 +215,8 @@ function EndedCallRow({ record }: { record: CallRecord }) {
 function EndedCalls({ api, ended }: { api: AdminApi; ended: number }) {
   const result = useRefreshableAsync((signal) => api.listCallRecords(undefined, signal), [api]);
   const { refresh } = result;
+  // This node's own ended calls are also seen to go from the live list, which is all there is without a stream.
+  useLive(topics.endedCalls, refresh, { pollMs: 0 });
   const [seen, setSeen] = useState(ended);
   useEffect(() => {
     if (ended === seen) return;
@@ -244,8 +248,20 @@ function EndedCalls({ api, ended }: { api: AdminApi; ended: number }) {
   );
 }
 
+/** The time now, drawn again every second while `running`, so a call's length moves between readings. */
+function useNow(running: boolean): number {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!running) return undefined;
+    const timer = window.setInterval(() => tick((count) => count + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+  return Date.now();
+}
+
 /**
- * The calls this node is carrying, polled every `POLL_MS`.
+ * The calls this node is carrying, read when the event stream says one changed,
+ * and every `POLL_MS` while there is no stream or a relayed call is live.
  *
  * The node's counters are cumulative, so flow is the difference between two
  * readings. Legs are not matched to participants: the API does not say which
@@ -261,18 +277,18 @@ export function CallsScreen({ api, mayHangUp = false }: { api: AdminApi; mayHang
     setSamples({ current: result.value, previous: samples.current, ended: samples.ended + gone });
   }
 
-  // A 429 holds the poll for as long as the node asked, then reads once and resumes.
+  // Events carry no counters, and flow needs two readings a fixed time apart: a relayed call is polled whatever else.
+  const relayed = result.value?.some((call) => call.media) ?? false;
+  // A 429 holds the readings for as long as the node asked, then reads once and resumes.
   const holdFor = retryAfter(result.error);
+  useLive(topics.calls, refresh, { pollMs: POLL_MS, steady: relayed, hold: holdFor !== undefined });
   useEffect(() => {
-    if (holdFor !== undefined) {
-      const timer = window.setTimeout(refresh, holdFor * 1000);
-      return () => window.clearTimeout(timer);
-    }
-    const timer = window.setInterval(refresh, POLL_MS);
-    return () => window.clearInterval(timer);
+    if (holdFor === undefined) return undefined;
+    const timer = window.setTimeout(refresh, holdFor * 1000);
+    return () => window.clearTimeout(timer);
   }, [refresh, holdFor]);
 
-  const now = Date.now();
+  const now = useNow((result.value?.length ?? 0) > 0);
   const previous = new Map((samples.previous ?? []).map((call) => [call.id, call]));
 
   return (
@@ -284,7 +300,7 @@ export function CallsScreen({ api, mayHangUp = false }: { api: AdminApi; mayHang
           <div>
             <h2>Live calls</h2>
             <p>
-              The calls this node is carrying now, updated every two seconds. A call that has
+              The calls this node is carrying now, updated as they change. A call that has
               ended drops off. For a relayed call, each leg is one end of the media as the engine
               sees it: what arrived from that end and what the engine sent to it. One-way audio
               is one of those standing still while the rest of the call moves.

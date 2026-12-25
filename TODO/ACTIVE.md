@@ -752,7 +752,10 @@ the maintainer's yes; nothing run):
    `SREM` still work. Delete the records with no expiry and in no index (the leaked ones), then, if the maintainer agrees,
    the ended calls that were refused strangers, with their index entries. Never `FLUSHDB`: accounts, realms and bindings
    are in the same database. Batches, with memory read after each. A copy of the RDB file first, if the disk has room.
-3. Install the release, start by hand, and check: CPU, memory, `/metrics`, the open and ended indexes, a real call each way
+3. Before the start, `http.files.enable: false` in `/etc/athenasip/config.yaml`, with a copy of the file kept to go back to. The page
+   there, `/usr/local/share/athenasip/admin`, is an older build, and the maintainer rejected carrying today's page as it is (relayed).
+   This is the default, for their yes with the rest. The API stays; the console and its Phone are not on node-b until step A.
+4. Install the release, start by hand, and check: CPU, memory, `/metrics`, the open and ended indexes, a real call each way
    with audio through the firewall. Enable at boot only after those pass.
 
 ### Any number of nodes: the audit (2026-12-24)
@@ -1001,9 +1004,9 @@ Unblocked since the console moved into this repository (2026-11-20):
             as they are. Our release notes name the change for the API paths it touches.
           - No page is released or deployed before it follows the design (the maintainer's order, relayed); a change of the
             API alone may merge to `develop`.
-            Asked of the coordinating session, 2026-12-25, not answered: whether that holds back node-b's fix release. The Debian package
-            holds no page; node-b's is an older build in `/usr/local/share/athenasip/admin`, served whenever the node runs. We
-            propose the package alone, that page left as it is, and no new one until step A is done.
+            The coordinating session reads node-b's fix release as not held (2026-12-25; its reading, which it tells the maintainer):
+            the Debian package holds no page. The release notes say the console is not part of it. No page goes to node-b
+            until step A is done.
           - `softphone.html`, the harness's page, is a file at the base, which the design does not allow. Our leaning: take it out of the
             admin's build, since a live admin needs no harness; the e2e fixture and `test/interop/browser.sh` then load it from
             its own build, with the same query string.

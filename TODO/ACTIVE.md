@@ -27,9 +27,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   and its state is below. It is released on the maintainer's yes.
 - In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on
   `feature/binding-close` (worktree `build/dtmf`), with node-b's mend merged into it. The new binding tests ran red against
-  stub bodies on jupiter (2026-12-25): 10 failed as they should, 6 that guard bindings which stay passed. Waiting for
-  jupiter's cores: both together built and the whole suite once (`build/flows/green-run.sh`, log
-  `/root/athenasip-repin/build-close-green.log`, claims and releases by itself). Then the Redis tests' red, the record, the
+  stub bodies on jupiter (2026-12-25): 10 failed as they should, 6 that guard bindings which stay passed. Both together
+  are being built, then the whole suite once (`build/flows/green-run.sh`, log
+  `/root/athenasip-repin/build-close-green.log`, releases the claim by itself). The build ran on without its claim, so its
+  container `athenasip-green` was paused at 20:04Z at 72%; a wait in jupiter's queue unpauses it (`docker unpause
+  athenasip-green`, only with two cores claimed). Then the Redis tests' red, the record, the
   merge into `develop`, and the four things for node-b taken to the coordinating session together.
 - In progress beside it: `--print-config` masks its secrets, on `feature/print-config-mask` (worktree `build/mask`, off
   `develop`). Tests, code and docs are written, uncommitted, and nothing is built or run yet: `build/flows/red-mask/`
@@ -38,6 +40,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Next, in order: the SDK headers (written) and the arm64 Docker image (Smaller); then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
   2026-12-24 has been looked at in a browser or tried against a real node.
+- The admin was checked against the maintainer's ruling on admin interfaces (2026-12-25, in Decisions); the gaps and the
+  plan for them are under The console. No shipped behaviour changes before the coordinating session answers.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -265,6 +269,12 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-25) **Admin interfaces** (the maintainer, relayed by the coordinating session): "Generally, admin interfaces
+  shouldn't care what they're served under. Especially, because the individual admin interfaces should really be just
+  containers for the admin plugin for that system - the plugins can be combined in Tir Admin." And: "they're expected to
+  use the common component library and have compatible styling - there shouldn't be visual or stylistic jarring between
+  the different system admins." As that session reads it: the page is a thin shell over the plugin module; no host name in
+  settings or tokens and no choice by Host; the look is `tir-admin-ui`'s, and what it lacks is asked of Tir Admin.
 - (2026-12-25) **A stranger's refused INVITE is counted, not stored** (the maintainer, relayed by the coordinating
   session): "Count, don't store". An INVITE this node's own policy refuses, from a caller who is not authenticated and
   before it is sent on to anyone, goes into the metrics and a rate-limited log line, not the call history. Busy, no answer
@@ -915,7 +925,25 @@ Unblocked since the console moved into this repository (2026-11-20):
         microphone should work there (Tir Admin has not tried it). A SIP WebSocket on another host
         or port is listed in the registry's `reaches` as `https://host:port`; the console's content
         policy is being widened for that. The console is served over HTTPS, so `wss://` only.
-      - For the maintainer when it starts: the contract changes `/api/v1` for whatever calls it now,
+      - The gaps against the ruling on admin interfaces (Decisions, 2026-12-25), read from the code that day:
+        - One admin, two frames: both mount `AdminScreens.tsx` with the same routes, but each draws its own bars where
+          `AdminShell` should, and the page is a second root and does not mount the plugin module. `me` (own account, own
+          password) and the sign-in are standalone only, and go with our own password sign-on. `softphone.html` is the
+          harness's page, of a screen the plugin has.
+        - The name does not matter: nothing chooses by Host, and the console is let in by `http.allowed_origins`. Links start
+          at the root, so a path prefix does not work. Tokens have no `iss` or `aud`. `guessedSocket`
+          (`console/src/app/surroundings.ts`) guesses the SIP WebSocket from the API's host name. The subscriber's
+          client-configuration route shares the admin API's listener.
+        - One look: only the contract's types come from `tir-admin-ui`. Our own are the palette, type scale (87.5%, scaled
+          again in the plugin), about 450 lines of CSS, and `Modal`, record lists, paging, state tags, readouts, messages,
+          `SectionNav` and the sign-in, where the library has `Confirm`, `DataTable`, `StatusPill`, `DetailPanel`,
+          `Messages`, `NavBar` and `SignIn`. To ask of Tir Admin: a second level of sections, a place in the shell for a
+          call in progress, a dialog holding a form. The dial pad, meter and video stay ours, in the library's tokens.
+        - Order: (A) the library's look and `AdminShell` in both frames, the guess removed; the console alone, on the
+          coordinating session's word. (B) With the second step: the shared Overview, tables sorted and paged by the server,
+          the subscriber's route on its own listener. (C) With the third: the page a thin shell over the plugin module.
+      - For the maintainer when it starts: whether our local accounts, and so our own sign-in and `me`, go with Lugh's
+        sign-on; the contract changes `/api/v1` for whatever calls it now,
         so change it in one minor release or serve both for one; which area each role maps to in
         `athenasip:<area>.write`; and whether the softphone and the subscriber's pages belong in an
         administration console at all, a question of purpose only.

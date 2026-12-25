@@ -4740,3 +4740,22 @@ looked at in a browser, nor tried against a real node.
   files, with types and both builds. One new expectation was put right between the two: it named a node the in-memory
   cluster does not have.
 - Not looked at in a browser, nor tried against a real node.
+
+## The console's client generated from the OpenAPI document (2026-12-25)
+
+- `tests/helpers/openapi_document_helper.h` holds every answer eleven API suites get to `docs/api/openapi.yaml`: the status
+  documented, required fields present, no field the document does not name, types, enums and nulls. The event stream is
+  not covered. The checker has no tests of its own, and yaml-cpp does not notice a key given twice; the console's parser does.
+- The document was wrong about the server in many places and was put right from `src/api/`; no route changed. Chiefly:
+  statuses 401, 403, 429, 500 and 503, `required` on every answer, a trunk's answer (it offered a `password` the node never
+  returns), `dtmf` and `trunk` on a call's participants, a call's media, and the trunk's name in its registration.
+- `npm run generate:api` writes `console/src/api/generated.ts`: a type for each schema and a request for each operation. It
+  sends nothing; `HttpAdminApi` does. It refuses a schema keyword it does not know. `api/types.ts` keeps the console's
+  names, the limits, and which fields an older node leaves out. A test fails when the file is behind the document.
+- The generator is ours, over `yaml` (ISC, no dependencies, development only). `openapi-typescript` 7.13.0 was ruled out: it
+  asks for TypeScript 5 as a peer, and the console is on 7, whose package has not the API it uses.
+- Gates, with one core each. C++ on jupiter: red against the old document, the API suites failed on what is listed above;
+  against the new one 387 passed, 1 failed, 16 skipped for want of Redis. The failure was the trunk's name missing from the
+  document and a time missing from the test's record. Then the whole suite once: 1780 passed, 3 skipped, of 1783.
+  The console on corvus-mars: 398 of 398 in 46 files, with types and the build.
+- Not looked at in a browser, nor tried against a real node.

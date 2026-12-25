@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "generate:api": "node scripts/generate-api-client.mjs",
     "test:athenasip": "node scripts/test-athenasip.mjs"
   },
   "dependencies": {
@@ -37,6 +38,7 @@
     "tir-admin-ui": "github:tomdionysus/tir-admin-ui#0.1.7",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

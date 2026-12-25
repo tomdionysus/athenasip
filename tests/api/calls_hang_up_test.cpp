@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/proxy_fixture_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "api/admin_api.h"
@@ -31,6 +32,7 @@ struct HangUpApiFixture : ProxyFixture {
   std::shared_ptr<api::Sessions> sessions;
   std::shared_ptr<api::CallsAPI> calls;
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
 
   HangUpApiFixture() {
     bind_bob();
@@ -73,6 +75,7 @@ struct HangUpApiFixture : ProxyFixture {
     boost::system::error_code ec;
     http::read(socket, buffer, response, ec);
     socket.close(ec);
+    openapi.expect_described(request, response);
 
     settle();
     return response.result_int();

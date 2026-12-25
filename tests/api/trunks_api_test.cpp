@@ -15,6 +15,7 @@
 #include <memory>
 #include <string>
 
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/recording_event_system_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "../helpers/sync_datastore_helper.h"
@@ -48,6 +49,7 @@ struct TrunksFixture {
   std::shared_ptr<api::TrunksAPI> trunks;
   std::shared_ptr<RecordingEventSystem> events = std::make_shared<RecordingEventSystem>();
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
 
   TrunksFixture() {
     datastore = std::make_shared<datastores::MemoryDatastore>(logger, std::make_shared<types::URL>("memory://"));
@@ -91,6 +93,7 @@ struct TrunksFixture {
     boost::system::error_code ec;
     http::read(socket, buffer, response, ec);
     socket.close(ec);
+    openapi.expect_described(request, response);
     return Response{response.result_int(), response.body()};
   }
 
@@ -211,7 +214,9 @@ TEST(TrunksApiTest, ATrunkShowsItsRegistrationAsTheNodeHoldingItRecorded) {
   EXPECT_TRUE(f.request(http::verb::get, "/api/v1/trunks/acme").json().at("registration").is_null()) << "nobody has said yet";
 
   ASSERT_TRUE(f.store->trunk_status_set(
-      "acme", boost::json::parse(R"({"trunk": "acme", "node": "sip-0001", "state": "registered", "detail": "200 OK", "expires_at": 1})").as_object()));
+      "acme",
+      boost::json::parse(R"({"trunk": "acme", "node": "sip-0001", "state": "registered", "detail": "200 OK", "expires_at": 1, "at": "2026-12-25T04:00:00Z"})")
+          .as_object()));
   auto registration = f.request(http::verb::get, "/api/v1/trunks/acme").json().at("registration").as_object();
   EXPECT_EQ(registration.at("node").as_string(), "sip-0001");
   EXPECT_EQ(registration.at("state").as_string(), "registered");

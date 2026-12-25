@@ -63,7 +63,7 @@ Then tell the server session, and update the hash above.
 ## The API, as built
 
 The server's `docs/api/openapi.yaml` and `docs/authentication.md` are the reference.
-`src/api/contract.test.ts` checks every path and verb against the first (not fields).
+`src/api/generated.ts` is generated from the first (`npm run generate:api`); `types.ts` names its types for the console.
 
 - **Roles:** `view-cluster-status`, `manage-admin-users`, `manage-realms`,
   `manage-realm-subscribers`, `manage-cluster` (end calls, reload the policy),
@@ -148,8 +148,6 @@ Not reopened without asking the maintainer.
 
 - [ ] Click through every screen on node-a as users with different roles.
 - [ ] Keep a half-filled dialogue across a session's end, for the same user only.
-- [ ] Generate `src/api/types.ts` from the OpenAPI document; the contract test does not check
-      fields.
 - [ ] Server-side paging in place of `usePagination`, once the server pages.
 - [ ] A screen for `manage-cluster`, once the server has routes for it.
 

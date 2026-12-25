@@ -34,6 +34,7 @@ This runs against an in-memory fake of the API. Sign in as `admin`, password `ad
 ```
 npm test          # unit tests (Vitest)
 npm run typecheck # tsc, both projects
+npm run generate:api  # src/api/generated.ts, after a change to ../docs/api/openapi.yaml
 npm run build     # typecheck, then a bundle in build/
 npm run stand-in  # after a build: a stand-in node for the Tir Admin plugin; see ../docs/console-plugin.md
 npm run test:e2e  # browsers call through a running node; see docs/softphone.md

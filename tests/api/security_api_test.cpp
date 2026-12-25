@@ -21,6 +21,7 @@
 
 #include "../helpers/bus_heard_helper.h"
 #include "../helpers/core_fixture_helper.h"
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "api/admin_api.h"
 #include "api/router.h"
@@ -50,6 +51,7 @@ struct SecurityFixture : CoreFixture {
   std::shared_ptr<api::AdminAPI> admin;
   std::shared_ptr<api::Router> router;
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
   std::shared_ptr<api::Sessions> sessions;
   std::shared_ptr<api::SecurityAPI> security;
 
@@ -89,6 +91,7 @@ struct SecurityFixture : CoreFixture {
     boost::system::error_code ec;
     http::read(socket, buffer, response, ec);
     socket.close(ec);
+    openapi.expect_described(request, response);
     return Response{response.result_int(), response.body()};
   }
 

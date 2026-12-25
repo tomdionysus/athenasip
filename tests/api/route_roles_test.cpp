@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "../helpers/sync_datastore_helper.h"
 #include "../mocks/logger_mock.h"
@@ -69,6 +70,7 @@ struct RolesFixture {
   std::shared_ptr<api::AdminAPI> admin;
   std::shared_ptr<api::Router> router;
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
   std::shared_ptr<api::ProvisioningAPI> provisioning;
   std::shared_ptr<api::AuthAPI> auth;
 
@@ -138,6 +140,7 @@ struct RolesFixture {
     http::read(socket, buffer, response, ec);
 
     socket.close(ec);
+    openapi.expect_described(request, response);
 
     return Response{response.result_int(), response.body()};
   }

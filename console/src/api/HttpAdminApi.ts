@@ -3,30 +3,15 @@ import type { AdminApi } from './AdminApi';
 import { stepUp } from './challenge';
 import { authorization, digestHashes, parseChallenges } from './digest';
 import { ApiError } from './errors';
+import { operations, type ApiRequest } from './generated';
 import type {
-  Subscriber,
-  Call,
-  CallRecord,
-  AdminUser,
   ChangePassword,
-  ClientConfig,
-  ClusterNode,
   CreateAdminUser,
   CreateSubscriber,
   CreateRealm,
-  Health,
-  Realm,
-  LoginResult,
-  MediaEngine,
-  MediaReoffer,
-  Presence,
-  PresenceSubscription,
-  QualifiedClient,
-  Registration,
   SessionInfo,
   SubscriberLine,
   CreateTrunk,
-  Trunk,
   UpdateSubscriber,
   UpdateAdminUser,
   UpdateRealm,
@@ -57,7 +42,6 @@ export interface HttpAdminApiOptions {
 }
 
 interface RequestOptions {
-  body?: unknown;
   signal?: AbortSignal;
   /**
    * A token to send instead of the session's, or `''` for none. Either way
@@ -88,8 +72,8 @@ export class HttpAdminApi implements AdminApi {
     this.http = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
-  private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-    const response = await this.send(method, path, 'application/json', options);
+  private async request<T>(wanted: ApiRequest<T>, options: RequestOptions = {}): Promise<T> {
+    const response = await this.send(wanted, 'application/json', options);
     // 204, and any other body-less success: parsing an empty body would throw.
     if (response.status === 204) return undefined as T;
     const text = await response.text();
@@ -98,16 +82,16 @@ export class HttpAdminApi implements AdminApi {
   }
 
   /** A request answered, its body not yet read, or the failure it was refused with. */
-  private async send(method: string, path: string, accept: string, options: RequestOptions): Promise<Response> {
+  private async send({ method, path, body }: ApiRequest<unknown>, accept: string, options: RequestOptions): Promise<Response> {
     const headers: Record<string, string> = { Accept: accept };
     const token = options.token === undefined ? await this.token() : options.token;
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
 
     const response = await this.http(`${this.baseUrl}/api/v1${path}`, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: options.signal,
     });
 
@@ -126,7 +110,7 @@ export class HttpAdminApi implements AdminApi {
 
   /** Over `fetch`, since the browser's `EventSource` cannot send the bearer token. */
   async watchEvents(say: (signal: StreamSignal) => void, signal?: AbortSignal): Promise<void> {
-    const response = await this.send('GET', '/events', 'text/event-stream', { signal });
+    const response = await this.send(operations.streamEvents(), 'text/event-stream', { signal });
     say({ kind: 'open' });
     const reader = response.body?.getReader();
     if (!reader) return;
@@ -146,7 +130,7 @@ export class HttpAdminApi implements AdminApi {
    * once more. No 401 here is the session's, so neither callback hears it.
    * `credentials: 'omit'` keeps the browser from offering its own login box.
    */
-  private async signed<T>(method: string, path: string, line: SubscriberLine, signal?: AbortSignal): Promise<T> {
+  private async signed<T>({ method, path }: ApiRequest<T>, line: SubscriberLine, signal?: AbortSignal): Promise<T> {
     const url = `${this.baseUrl}/api/v1${path}`;
     const target = new URL(url, 'http://node');
     const send = (signature?: string) => this.http(url, {
@@ -173,15 +157,13 @@ export class HttpAdminApi implements AdminApi {
   }
 
   login(username: string, password: string, signal?: AbortSignal) {
-    return this.request<LoginResult>('POST', '/auth/login', { body: { username, password }, token: '', signal });
+    return this.request(operations.login({ username, password }), { token: '', signal });
   }
 
-  logout(signal?: AbortSignal) {
-    return this.request<void>('POST', '/auth/logout', { signal });
-  }
+  logout(signal?: AbortSignal) { return this.request(operations.logout(), { signal }); }
 
   async session(token?: string, signal?: AbortSignal): Promise<SessionInfo> {
-    const info = await this.request<Partial<SessionInfo>>('GET', '/session', { token, signal });
+    const info: Partial<SessionInfo> | undefined = await this.request(operations.getSession(), { token, signal });
     return {
       username: typeof info?.username === 'string' ? info.username : '',
       display_name: typeof info?.display_name === 'string' ? info.display_name : '',
@@ -190,102 +172,74 @@ export class HttpAdminApi implements AdminApi {
     };
   }
 
-  health(signal?: AbortSignal) { return this.request<Health>('GET', '/health', { signal, accept: [503] }); }
-  nodes(signal?: AbortSignal) { return this.request<ClusterNode[]>('GET', '/nodes', { signal }); }
+  health(signal?: AbortSignal) { return this.request(operations.getHealth(), { signal, accept: [503] }); }
+  nodes(signal?: AbortSignal) { return this.request(operations.listNodes(), { signal }); }
   subscriberConfig(line: SubscriberLine, signal?: AbortSignal) {
-    return this.signed<ClientConfig>('GET', `/subscriber/${segment(line.realm)}/config`, line, signal);
+    return this.signed(operations.getSubscriberConfig(line.realm), line, signal);
   }
 
-  listRealms(signal?: AbortSignal) { return this.request<Realm[]>('GET', '/realms', { signal }); }
-  createRealm(realm: CreateRealm, signal?: AbortSignal) {
-    return this.request<Realm>('POST', '/realms', { body: realm, signal });
-  }
+  listRealms(signal?: AbortSignal) { return this.request(operations.listRealms(), { signal }); }
+  createRealm(realm: CreateRealm, signal?: AbortSignal) { return this.request(operations.createRealm(realm), { signal }); }
   updateRealm(name: string, changes: UpdateRealm, signal?: AbortSignal) {
-    return this.request<Realm>('PUT', `/realms/${segment(name)}`, { body: changes, signal });
+    return this.request(operations.updateRealm(name, changes), { signal });
   }
-  deleteRealm(name: string, signal?: AbortSignal) {
-    return this.request<void>('DELETE', `/realms/${segment(name)}`, { signal });
-  }
+  deleteRealm(name: string, signal?: AbortSignal) { return this.request(operations.deleteRealm(name), { signal }); }
 
-  listSubscribers(realm: string, signal?: AbortSignal) {
-    return this.request<Subscriber[]>('GET', `/realms/${segment(realm)}/subscribers`, { signal });
-  }
+  listSubscribers(realm: string, signal?: AbortSignal) { return this.request(operations.listSubscribers(realm), { signal }); }
   createSubscriber(realm: string, subscriber: CreateSubscriber, signal?: AbortSignal) {
-    return this.request<Subscriber>('POST', `/realms/${segment(realm)}/subscribers`, { body: subscriber, signal });
+    return this.request(operations.createSubscriber(realm, subscriber), { signal });
   }
   updateSubscriber(realm: string, user: string, changes: UpdateSubscriber, signal?: AbortSignal) {
-    return this.request<Subscriber>('PUT', `/realms/${segment(realm)}/subscribers/${segment(user)}`, { body: changes, signal });
+    return this.request(operations.updateSubscriber(realm, user, changes), { signal });
   }
   deleteSubscriber(realm: string, user: string, signal?: AbortSignal) {
-    return this.request<void>('DELETE', `/realms/${segment(realm)}/subscribers/${segment(user)}`, { signal });
+    return this.request(operations.deleteSubscriber(realm, user), { signal });
   }
 
   listRegistrations(realm?: string, signal?: AbortSignal) {
-    const query = realm ? `?realm=${encodeURIComponent(realm)}` : '';
-    return this.request<Registration[]>('GET', `/registrations${query}`, { signal });
+    return this.request(operations.listRegistrations({ realm: realm || undefined }), { signal });
   }
 
   getPresence(realm: string, user: string, signal?: AbortSignal) {
-    return this.request<Presence>('GET', `/realms/${segment(realm)}/subscribers/${segment(user)}/presence`, { signal });
+    return this.request(operations.getSubscriberPresence(realm, user), { signal });
   }
-  listPresenceSubscriptions(signal?: AbortSignal) {
-    return this.request<PresenceSubscription[]>('GET', '/presence/subscriptions', { signal });
-  }
+  listPresenceSubscriptions(signal?: AbortSignal) { return this.request(operations.listPresenceSubscriptions(), { signal }); }
 
-  listCalls(signal?: AbortSignal) { return this.request<Call[]>('GET', '/calls', { signal }); }
+  listCalls(signal?: AbortSignal) { return this.request(operations.listCalls(), { signal }); }
   listCallRecords(limit?: number, signal?: AbortSignal) {
-    return this.request<CallRecord[]>('GET', limit ? `/call-records?limit=${limit}` : '/call-records', { signal });
+    return this.request(operations.listCallRecords({ limit: limit || undefined }), { signal });
   }
-  /** A Call-ID can hold `@` and `/`; encoded, it is still one segment. */
-  getCall(id: string, signal?: AbortSignal) { return this.request<Call>('GET', `/calls/${segment(id)}`, { signal }); }
+  getCall(id: string, signal?: AbortSignal) { return this.request(operations.getCall(id), { signal }); }
   async hangUpCall(id: string, signal?: AbortSignal): Promise<void> {
-    await this.request('DELETE', `/calls/${segment(id)}`, { signal });
+    await this.request(operations.hangUpCall(id), { signal });
   }
-  mediaEngine(signal?: AbortSignal) { return this.request<MediaEngine>('GET', '/media', { signal }); }
-  listMediaReoffers(signal?: AbortSignal) { return this.request<MediaReoffer[]>('GET', '/media/reoffers', { signal }); }
-  listQualifiedClients(signal?: AbortSignal) { return this.request<QualifiedClient[]>('GET', '/qualify', { signal }); }
+  mediaEngine(signal?: AbortSignal) { return this.request(operations.getMediaEngine(), { signal }); }
+  listMediaReoffers(signal?: AbortSignal) { return this.request(operations.listMediaReoffers(), { signal }); }
+  listQualifiedClients(signal?: AbortSignal) { return this.request(operations.listQualifiedClients(), { signal }); }
 
-  listTrunks(signal?: AbortSignal) { return this.request<Trunk[]>('GET', '/trunks', { signal }); }
-  createTrunk(trunk: CreateTrunk, signal?: AbortSignal) {
-    return this.request<Trunk>('POST', '/trunks', { body: trunk, signal });
-  }
+  listTrunks(signal?: AbortSignal) { return this.request(operations.listTrunks(), { signal }); }
+  createTrunk(trunk: CreateTrunk, signal?: AbortSignal) { return this.request(operations.createTrunk(trunk), { signal }); }
   updateTrunk(name: string, changes: UpdateTrunk, signal?: AbortSignal) {
-    return this.request<Trunk>('PUT', `/trunks/${segment(name)}`, { body: changes, signal });
+    return this.request(operations.updateTrunk(name, changes), { signal });
   }
-  deleteTrunk(name: string, signal?: AbortSignal) {
-    return this.request<void>('DELETE', `/trunks/${segment(name)}`, { signal });
-  }
+  deleteTrunk(name: string, signal?: AbortSignal) { return this.request(operations.deleteTrunk(name), { signal }); }
 
-  listUsers(signal?: AbortSignal) { return this.request<AdminUser[]>('GET', '/users', { signal }); }
-  createUser(user: CreateAdminUser, signal?: AbortSignal) {
-    return this.request<AdminUser>('POST', '/users', { body: user, signal });
-  }
+  listUsers(signal?: AbortSignal) { return this.request(operations.listUsers(), { signal }); }
+  createUser(user: CreateAdminUser, signal?: AbortSignal) { return this.request(operations.createUser(user), { signal }); }
   updateUser(username: string, changes: UpdateAdminUser, signal?: AbortSignal) {
-    return this.request<AdminUser>('PUT', `/users/${segment(username)}`, { body: changes, signal });
+    return this.request(operations.updateUser(username, changes), { signal });
   }
-  deleteUser(username: string, signal?: AbortSignal) {
-    return this.request<void>('DELETE', `/users/${segment(username)}`, { signal });
-  }
+  deleteUser(username: string, signal?: AbortSignal) { return this.request(operations.deleteUser(username), { signal }); }
   changePassword(username: string, change: ChangePassword, signal?: AbortSignal) {
-    return this.request<void>('POST', `/users/${segment(username)}/password`, { body: change, signal });
+    return this.request(operations.setPassword(username, change), { signal });
   }
-  revokeSessions(username: string, signal?: AbortSignal) {
-    return this.request<void>('DELETE', `/users/${segment(username)}/sessions`, { signal });
-  }
+  revokeSessions(username: string, signal?: AbortSignal) { return this.request(operations.revokeSessions(username), { signal }); }
 }
 
 /** The roles this client knows, from whatever the node sent. An unknown role is ignored. */
 function knownRoles(value: unknown): Role[] {
   const given = Array.isArray(value) ? value : [];
   return ROLES.filter((role) => given.includes(role));
-}
-
-/**
- * One path segment. Per the OpenAPI document a user containing `@` or `/` is
- * one segment, and a realm name with a slash must not reach another route.
- */
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }
 
 /**

@@ -4,6 +4,9 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **The API client is generated (2026-12-25).** `npm run generate:api` writes `src/api/generated.ts` from the server's
+  OpenAPI document: a type for each schema and a request for each operation. `types.ts` keeps the console's names over
+  them and says which fields an older node leaves out. A test fails when the file is behind the document.
 - **Presence (2026-12-25).** SIP has a Presence page for View cluster status: who watches whom, for presence or for
   calls, on which node and for how long. Each subscriber's row has a Presence button: open or closed and why, its calls,
   and what its clients published. A node that does not serve presence is said to be so, not shown as a failure.

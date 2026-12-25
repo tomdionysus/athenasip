@@ -10,6 +10,8 @@
 #include <set>
 #include <string>
 
+#include "../helpers/openapi_document_helper.h"
+
 // docs/api/openapi.yaml is the contract the admin console builds against, so it must parse and name no
 // operation twice.
 namespace {
@@ -35,6 +37,12 @@ TEST(OpenApiDocumentTest, ParsesAndEveryOperationIdIsUnique) {
       EXPECT_TRUE(seen.insert(id).second) << id << " is used twice";
     }
   }
+}
+
+// A client generated from the document can only rely on a field the document says is always there. The other API
+// suites hold the node's answers to it (OpenApiDocument::expect_described).
+TEST(OpenApiDocumentTest, SaysWhichFieldsOfAnAnswerAreAlwaysSent) {
+  for (const auto& schema : OpenApiDocument().answers_without_required()) ADD_FAILURE() << schema << " names no required fields";
 }
 
 // The live-state routes, by operationId.

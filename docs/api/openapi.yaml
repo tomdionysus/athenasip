@@ -26,7 +26,9 @@ info:
       disabled user). Sign in again.
     - `403`: the credential is good and does not hold a role the route needs. Do not
       sign out.
-    - `503`: the datastore did not answer, so the node cannot tell. Retry.
+    - `500`: the credential is good and the datastore failed the operation.
+    - `503`: the datastore did not answer, so the node cannot tell, or the node is
+      shutting down. Retry.
     - `429`: rate limited. Wait the seconds in `Retry-After` and retry. Do not sign out.
 
     Rate limits are per node:
@@ -103,6 +105,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "503":
           description: Not serving
           content:
@@ -148,6 +152,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/Unavailable"
 
@@ -172,6 +178,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/Unavailable"
 
@@ -194,6 +202,8 @@ paths:
                 $ref: "#/components/schemas/Session"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/Unavailable"
 
@@ -228,6 +238,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /events:
     get:
@@ -259,8 +273,14 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "503":
           description: This node is already serving its limit of streams
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /subscriber/{realm}/config:
     get:
@@ -292,6 +312,12 @@ paths:
           $ref: "#/components/responses/SubscriberUnauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /subscriber/{realm}/registrations:
     get:
@@ -315,6 +341,12 @@ paths:
           $ref: "#/components/responses/SubscriberUnauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /subscriber/{realm}/password:
     put:
@@ -348,6 +380,12 @@ paths:
           $ref: "#/components/responses/SubscriberUnauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /realms:
     get:
@@ -367,6 +405,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     post:
       operationId: createRealm
       tags: [realms]
@@ -396,6 +440,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /realms/{realm}:
     parameters:
@@ -411,8 +459,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Realm"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     put:
       operationId: updateRealm
       tags: [realms]
@@ -434,8 +492,18 @@ paths:
                 $ref: "#/components/schemas/Realm"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     delete:
       operationId: deleteRealm
       tags: [realms]
@@ -443,8 +511,18 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /realms/{realm}/subscribers:
     parameters:
@@ -462,8 +540,18 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Subscriber"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     post:
       operationId: createSubscriber
       tags: [subscribers]
@@ -489,10 +577,20 @@ paths:
                 $ref: "#/components/schemas/Subscriber"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /realms/{realm}/subscribers/{user}:
     parameters:
@@ -509,8 +607,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Subscriber"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     put:
       operationId: updateSubscriber
       tags: [subscribers]
@@ -530,8 +638,18 @@ paths:
                 $ref: "#/components/schemas/Subscriber"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     delete:
       operationId: deleteSubscriber
       tags: [subscribers]
@@ -540,8 +658,18 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /realms/{realm}/subscribers/{user}/presence:
     parameters:
@@ -577,6 +705,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /presence/subscriptions:
     get:
@@ -601,6 +735,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /registrations:
     get:
@@ -633,6 +773,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /conferences:
     get:
@@ -657,6 +803,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /conferences/{uri}:
     get:
@@ -679,12 +831,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Conference"
-        "404":
-          description: Nobody is in it
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Nobody is in it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /conferences/{uri}/calls/{call}:
     delete:
@@ -720,14 +882,26 @@ paths:
                     type: string
                   conference:
                     type: string
-        "404":
-          description: No live call with that Call-ID in that room
-        "409":
-          description: "`not_answered`: the focus has not answered yet; the caller ends it with a CANCEL"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No live call with that Call-ID in that room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`not_answered`: the focus has not answered yet; the caller ends it with a CANCEL"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /calls:
     get:
@@ -758,6 +932,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /call-records:
     get:
@@ -794,6 +972,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /calls/{call}:
     parameters:
@@ -823,6 +1007,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     delete:
       operationId: hangUpCall
       tags: [calls]
@@ -849,7 +1037,15 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: "`not_answered`: the call has not been answered yet; its caller ends it with a CANCEL"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /trunks:
     get:
@@ -870,6 +1066,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     post:
       operationId: createTrunk
       tags: [trunks]
@@ -899,6 +1101,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /trunks/{trunk}:
     parameters:
@@ -925,6 +1131,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     put:
       operationId: updateTrunk
       tags: [trunks]
@@ -951,6 +1163,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     delete:
       operationId: deleteTrunk
       tags: [trunks]
@@ -964,6 +1182,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /policy/reload:
     post:
@@ -1001,6 +1223,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /media:
     get:
@@ -1019,6 +1245,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /media/reoffers:
     get:
@@ -1045,6 +1275,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /security/bans:
     get:
@@ -1070,6 +1306,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /security/bans/{source}:
     delete:
       operationId: liftBan
@@ -1097,12 +1337,20 @@ paths:
                 properties:
                   source:
                     type: string
-        "404":
-          description: "`not_found`: this node held no such ban; the lift was still sent to the others"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`not_found`: this node held no such ban; the lift was still sent to the others"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /security/closed-aors:
     get:
       operationId: listClosedAors
@@ -1126,6 +1374,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /security/closed-aors/{aor}:
     delete:
       operationId: reopenAor
@@ -1152,12 +1404,20 @@ paths:
                 properties:
                   aor:
                     type: string
-        "404":
-          description: "`not_found`: this node held no such closure; the reopening was still sent to the others"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "`not_found`: this node held no such closure; the reopening was still sent to the others"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /qualify:
     get:
@@ -1184,6 +1444,7 @@ paths:
                       type: string
                     contact:
                       type: string
+                      nullable: true
                     interval:
                       type: integer
                     answered_at:
@@ -1200,6 +1461,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /metrics:
     servers:
@@ -1238,6 +1503,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 
   /users:
     get:
@@ -1258,6 +1527,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
     post:
@@ -1294,6 +1567,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/Unavailable"
 
@@ -1318,6 +1593,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
     put:
@@ -1363,6 +1642,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
     delete:
@@ -1390,6 +1673,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
 
@@ -1440,6 +1727,10 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
 
@@ -1464,6 +1755,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
 
@@ -1559,7 +1854,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     NotFound:
-      description: No such realm or subscriber
+      description: Nothing here by that name
       content:
         application/json:
           schema:
@@ -1570,10 +1865,18 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    InternalError:
+      description: |
+        The datastore failed the operation (`datastore_error`), or what it holds cannot be
+        used (`internal_error`). The credential is good.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Unavailable:
       description: |
         The datastore did not answer, so the node cannot tell whether the credential is
-        good. Retry; never a reason to sign a user out.
+        good, or the node is shutting down. Retry; never a reason to sign a user out.
       content:
         application/json:
           schema:
@@ -1582,7 +1885,7 @@ components:
   schemas:
     ClientConfig:
       type: object
-      required: [transports, ice_servers]
+      required: [transports, ice_servers, nodes, websocket_uris, realm]
       properties:
         websocket_uri:
           type: string
@@ -1629,7 +1932,7 @@ components:
             type: string
         realm:
           type: object
-          description: Present when `realm` was asked for.
+          description: What the realm expects of a client.
           required: [name, registration, outbound, push, conferences]
           properties:
             name:
@@ -1655,6 +1958,7 @@ components:
               description: |
                 RFC 3261 10.3 step 7: the lifetime granted when a client asks for none, and the
                 shortest taken (0 for no minimum).
+              required: [expires, minimum]
               properties:
                 expires:
                   type: integer
@@ -1663,6 +1967,7 @@ components:
             outbound:
               type: object
               description: RFC 5626 4.2. How many flows to keep, each to a different node.
+              required: [flows]
               properties:
                 flows:
                   type: integer
@@ -1724,7 +2029,7 @@ components:
 
     Session:
       type: object
-      required: [kind, roles]
+      required: [kind, roles, username, display_name, expires_at]
       description: |
         Who a credential is. `kind` is always `user`.
       properties:
@@ -1747,7 +2052,7 @@ components:
           description: Unix seconds
       example:
         kind: user
-        username: the maintainer
+        username: ada
         display_name: Ada Admin
         roles: [manage-realms, view-cluster-status]
         expires_at: 1790506751
@@ -1825,37 +2130,79 @@ components:
           additionalProperties: true
 
     Trunk:
-      allOf:
-        - $ref: "#/components/schemas/TrunkWrite"
-        - type: object
+      type: object
+      description: A trunk as stored, each field as `TrunkWrite` describes it, without the password.
+      required: [name, uri, proxy, username, password_set, register, inbound_addresses, tls_ca, tls_allow_rsa, attributes, created_at, registration]
+      properties:
+        name:
+          type: string
+          example: acme
+        uri:
+          type: string
+          example: sip:sip.acme.example;transport=tls
+        proxy:
+          type: string
+          description: Empty for none
+        username:
+          type: string
+          description: Empty for none
+        password_set:
+          type: boolean
+          description: Whether there is a password, which is never returned
+        register:
+          type: object
+          required: [enabled, expires, contact_user]
           properties:
-            password_set:
+            enabled:
               type: boolean
-            created_at:
+            expires:
               type: integer
-            registration:
-              type: object
-              nullable: true
-              description: |
-                What the node registering to the trunk last reported; null when the trunk does not
-                register or no node has reported yet.
-              properties:
-                node:
-                  type: string
-                state:
-                  type: string
-                  enum: [registering, registered, failed]
-                detail:
-                  type: string
-                  description: The carrier's response line for registered, the reason for failed, empty while registering
-                expires_at:
-                  type: integer
-                  format: int64
-                  description: When the registration lapses, Unix seconds; 0 while not registered
-                at:
-                  type: string
-                  format: date-time
-                  description: When the node reported it, ISO 8601 UTC
+            contact_user:
+              type: string
+              description: Empty for none
+        inbound_addresses:
+          type: array
+          items:
+            type: string
+        tls_ca:
+          type: string
+          description: Empty for the system's store
+        tls_allow_rsa:
+          type: boolean
+        attributes:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: integer
+          format: int64
+          description: Unix seconds
+        registration:
+          type: object
+          nullable: true
+          description: |
+            What the node registering to the trunk last reported; null when the trunk does not
+            register or no node has reported yet.
+          required: [trunk, node, state, detail, expires_at, at]
+          properties:
+            trunk:
+              type: string
+              description: The trunk's name
+            node:
+              type: string
+            state:
+              type: string
+              enum: [registering, registered, failed]
+            detail:
+              type: string
+              description: The carrier's response line for registered, the reason for failed, empty while registering
+            expires_at:
+              type: integer
+              format: int64
+              description: When the registration lapses, Unix seconds; 0 while not registered
+            at:
+              type: string
+              format: date-time
+              description: When the node reported it, ISO 8601 UTC
 
     User:
       type: object
@@ -1863,6 +2210,7 @@ components:
         A user administers this node. It is not a subscriber: a subscriber belongs to a
         realm, makes and receives calls and authenticates with Digest. Neither credential
         works as the other.
+      required: [username, display_name, roles, disabled, created_at, last_login_at]
       properties:
         username:
           type: string
@@ -1885,7 +2233,7 @@ components:
           format: int64
           description: Unix seconds, `0` for a user that has never logged in
       example:
-        username: the maintainer
+        username: ada
         display_name: Ada Admin
         roles: [manage-admin-users]
         disabled: false
@@ -1960,7 +2308,13 @@ components:
                 - method_not_allowed
                 - conflict
                 - datastore_error
+                - internal_error
                 - unavailable
+                - rate_limited
+                - too_many_streams
+                - presence_off
+                - not_answered
+                - policy_not_reloaded
                 - unknown_role
                 - would_lock_out
                 - wrong_password
@@ -1973,6 +2327,7 @@ components:
 
     Health:
       type: object
+      required: [status, node, version, datastore]
       properties:
         status:
           type: string
@@ -1993,6 +2348,7 @@ components:
 
     Node:
       type: object
+      required: [id, self, status, version, transports]
       properties:
         id:
           type: string
@@ -2020,6 +2376,7 @@ components:
             Where a peer node reaches this one's inter-node listener. Absent for this node,
             for a node that is not in a cluster, and in the list `/subscriber/{realm}/config` gives a
             client.
+          required: [address, port]
           properties:
             address:
               type: string
@@ -2031,6 +2388,7 @@ components:
             The routing policy the node last reported on the bus: its driver and, for scripts, a
             SHA-256 of the scripts it loaded. The nodes of one cluster should agree. Absent for a
             node that has reported none, and in the list a client is given.
+          required: [driver]
           properties:
             driver:
               type: string
@@ -2040,6 +2398,8 @@ components:
       example:
         id: sip-0001
         self: true
+        status: ok
+        version: 0.4.0
         transports:
           - transport: wss
             address: 203.0.113.5
@@ -2048,6 +2408,7 @@ components:
 
     NodeTransport:
       type: object
+      required: [transport, address, port, uri]
       properties:
         transport:
           type: string
@@ -2062,6 +2423,7 @@ components:
 
     Realm:
       type: object
+      required: [name, id, nonce_expiry, registration_timeout, registration_minimum, registration_max_bindings, behaviour, behaviour_effective, behaviour_default, attributes]
       properties:
         attributes:
           type: object
@@ -2092,7 +2454,7 @@ components:
             accepts any. A shorter one is refused with 423 Interval Too Brief carrying
             this value in Min-Expires (RFC 3261 10.3).
         behaviour:
-          $ref: '#/components/schemas/Behaviour'
+          $ref: '#/components/schemas/BehaviourSet'
         behaviour_effective:
           $ref: '#/components/schemas/BehaviourEffective'
         behaviour_default:
@@ -2148,11 +2510,35 @@ components:
             address and port the message came from (Asterisk's rewrite_contact). WebSocket
             clients are never rewritten.
 
+    BehaviourSet:
+      type: object
+      description: What a realm chose, as `Behaviour` describes each; null where it inherits.
+      required: [media_anchor, media_profile, dtmf, qualify_interval, rewrite_contact]
+      properties:
+        media_anchor:
+          type: boolean
+          nullable: true
+        media_profile:
+          type: string
+          nullable: true
+          enum: [mirror, transport, rtp, webrtc, srtp, null]
+        dtmf:
+          type: string
+          nullable: true
+          enum: [auto, rfc4733, info, inband, null]
+        qualify_interval:
+          type: integer
+          nullable: true
+        rewrite_contact:
+          type: boolean
+          nullable: true
+
     BehaviourEffective:
       type: object
       description: >-
         A complete behaviour: in behaviour_effective, what the realm's comes to on the node
         that answered; in behaviour_default, that node's server default on its own.
+      required: [media_anchor, media_profile, dtmf, qualify_interval, rewrite_contact]
       properties:
         media_anchor:
           type: boolean
@@ -2258,6 +2644,7 @@ components:
 
     Subscriber:
       type: object
+      required: [id, uri, user, realm, behaviour, attributes]
       properties:
         attributes:
           type: object
@@ -2276,7 +2663,7 @@ components:
         realm:
           type: string
         behaviour:
-          $ref: '#/components/schemas/SubscriberBehaviour'
+          $ref: '#/components/schemas/SubscriberBehaviourSet'
       example:
         id: 11400714819323198485
         uri: sip:alice@example.com
@@ -2284,6 +2671,8 @@ components:
         realm: example.com
         behaviour:
           media_profile: null
+          dtmf: null
+        attributes: {}
 
     MediaReoffer:
       type: object
@@ -2334,6 +2723,20 @@ components:
             How this subscriber's endpoint sends key presses, above the realm's behaviour:
             RFC 4733 telephone-events, SIP INFO or tones in the audio. auto reads it from
             what the endpoint offers.
+
+    SubscriberBehaviourSet:
+      type: object
+      description: What a subscriber chose, as `SubscriberBehaviour` describes each; null where it takes its realm's.
+      required: [media_profile, dtmf]
+      properties:
+        media_profile:
+          type: string
+          nullable: true
+          enum: [mirror, transport, rtp, webrtc, srtp, null]
+        dtmf:
+          type: string
+          nullable: true
+          enum: [auto, rfc4733, info, inband, null]
 
     SubscriberCreate:
       type: object
@@ -2445,7 +2848,7 @@ components:
 
     Call:
       type: object
-      required: [id, state, created_at, answered_at, participants, media]
+      required: [id, focus, state, created_at, answered_at, participants, media]
       properties:
         id:
           type: string
@@ -2472,13 +2875,11 @@ components:
           items:
             $ref: "#/components/schemas/CallParticipant"
         media:
-          allOf:
-            - $ref: "#/components/schemas/CallMedia"
-          nullable: true
+          $ref: "#/components/schemas/CallMedia"
 
     CallParticipant:
       type: object
-      required: [identity, originator, profile]
+      required: [identity, originator, profile, dtmf, trunk]
       properties:
         identity:
           type: string
@@ -2490,6 +2891,11 @@ components:
           enum: [webrtc, plain-rtp, srtp-sdes]
           nullable: true
           description: What the leg's own session description said it is, null until it has said
+        dtmf:
+          type: string
+          enum: [auto, rfc4733, info, inband]
+          nullable: true
+          description: How the leg sends key presses, null until the node has decided
         trunk:
           type: string
           nullable: true
@@ -2497,14 +2903,13 @@ components:
 
     CallMedia:
       type: object
+      nullable: true
+      description: Null for a call nothing anchors
       required: [engine, idle_seconds, legs]
       properties:
         engine:
           type: string
           example: rtpengine
-        held:
-          type: boolean
-          description: False when the engine holds nothing for the call
         idle_seconds:
           type: integer
           nullable: true
@@ -2549,6 +2954,7 @@ components:
 
     Registration:
       type: object
+      required: [subscriber, subscriber_id, contact, registered_at, expires_at, nat, node_id, flow_id, path]
       properties:
         subscriber:
           type: string
@@ -2579,6 +2985,7 @@ components:
 
     PresenceSubscription:
       type: object
+      required: [id, watcher, presentity, package, node_id, expires_at]
       properties:
         id:
           type: string
@@ -2601,6 +3008,7 @@ components:
 
     Presence:
       type: object
+      required: [subscriber, basic, source, document, publications, dialogs]
       properties:
         subscriber:
           type: string
@@ -2620,6 +3028,7 @@ components:
           type: array
           items:
             type: object
+            required: [etag, content_type, expires_at, document]
             properties:
               etag:
                 type: string
@@ -2637,6 +3046,7 @@ components:
           description: Its calls now, from its own side
           items:
             type: object
+            required: [id, call_id, state, direction, local, remote]
             properties:
               id:
                 type: string

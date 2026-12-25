@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "../helpers/openapi_document_helper.h"
 #include "../helpers/signed_in_users_helper.h"
 #include "../helpers/sync_datastore_helper.h"
 #include "../mocks/logger_mock.h"
@@ -56,6 +57,7 @@ struct LimitFixture {
   std::shared_ptr<api::Sessions> sessions;
   std::shared_ptr<api::AuthAPI> auth;
   SignedInUsers signed_in;
+  OpenApiDocument openapi;
   api::RateLimiter::Clock::time_point now = api::RateLimiter::Clock::now();
 
   LimitFixture() {
@@ -109,6 +111,7 @@ struct LimitFixture {
     boost::system::error_code ec;
     http::read(socket, buffer, response, ec);
     socket.close(ec);
+    openapi.expect_described(request, response);
 
     return Response{response.result_int(), std::string(response[http::field::retry_after])};
   }

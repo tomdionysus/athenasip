@@ -41,7 +41,7 @@ import type {
 import { MEDIA_PROFILES, QUALIFY_MAX, QUALIFY_MIN, ROLES, TRUNK_EXPIRES_MAX, TRUNK_EXPIRES_MIN, TRUNK_NAME } from './types';
 
 /** The server's shipped `behaviour:` defaults, which a realm inherits where it sets nothing. */
-const SERVER_BEHAVIOUR: BehaviourEffective = { media_anchor: true, media_profile: 'mirror', qualify_interval: 0, rewrite_contact: false };
+const SERVER_BEHAVIOUR: BehaviourEffective = { media_anchor: true, media_profile: 'mirror', dtmf: 'auto', qualify_interval: 0, rewrite_contact: false };
 
 /** A realm as held: its own settings; the effective ones are worked out at read time, as on the node. */
 type StoredRealm = Omit<Realm, 'behaviour_effective' | 'behaviour_default'>;
@@ -180,9 +180,9 @@ export class FakeAdminApi implements AdminApi {
     ];
 
     this.realms = [
-      this.realm('sip.athenasip.org', { media_anchor: null, media_profile: 'webrtc', qualify_interval: 60, rewrite_contact: null }),
+      this.realm('sip.athenasip.org', { media_anchor: null, media_profile: 'webrtc', dtmf: null, qualify_interval: 60, rewrite_contact: null }),
       // Relaying set on the realm itself, the profile inherited.
-      { ...this.realm('example.org', { media_anchor: true, media_profile: null, qualify_interval: null, rewrite_contact: true }), registration_minimum: 60 },
+      { ...this.realm('example.org', { media_anchor: true, media_profile: null, dtmf: null, qualify_interval: null, rewrite_contact: true }), registration_minimum: 60 },
     ];
     this.subscribers = [
       this.subscriber('sip.athenasip.org', 'ada'),
@@ -244,7 +244,7 @@ export class FakeAdminApi implements AdminApi {
     ];
   }
 
-  private realm(name: string, behaviour: Required<Behaviour> = { media_anchor: null, media_profile: null, qualify_interval: null, rewrite_contact: null }): StoredRealm {
+  private realm(name: string, behaviour: Required<Behaviour> = { media_anchor: null, media_profile: null, dtmf: null, qualify_interval: null, rewrite_contact: null }): StoredRealm {
     return {
       name,
       id: this.nextId++,
@@ -262,6 +262,7 @@ export class FakeAdminApi implements AdminApi {
       behaviour_effective: {
         media_anchor: realm.behaviour.media_anchor ?? SERVER_BEHAVIOUR.media_anchor,
         media_profile: realm.behaviour.media_profile ?? SERVER_BEHAVIOUR.media_profile,
+        dtmf: realm.behaviour.dtmf ?? SERVER_BEHAVIOUR.dtmf,
         qualify_interval: realm.behaviour.qualify_interval ?? SERVER_BEHAVIOUR.qualify_interval,
         rewrite_contact: realm.behaviour.rewrite_contact ?? SERVER_BEHAVIOUR.rewrite_contact,
       },
@@ -437,7 +438,7 @@ export class FakeAdminApi implements AdminApi {
       return {
         transports: FAKE_TRANSPORTS,
         ice_servers: [{ urls: 'stun:203.0.113.5:3478' }],
-        realm: { name: line.realm, registration: { expires: 300, minimum: 0 }, outbound: { flows: 1 }, push: [] },
+        realm: { name: line.realm, conferences: [], registration: { expires: 300, minimum: 0 }, outbound: { flows: 1 }, push: [] },
       };
     }, signal);
   }
@@ -705,6 +706,7 @@ export class FakeAdminApi implements AdminApi {
     return {
       ...trunk,
       registration: reported && trunk.register.enabled ? {
+        trunk: trunk.name,
         node: reported.node,
         state: reported.state,
         detail: reported.detail,

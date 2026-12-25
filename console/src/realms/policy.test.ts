@@ -13,7 +13,7 @@ describe('policySettings', () => {
   it('turns the form into the numbers the API wants', () => {
     expect(policySettings({ ...DEFAULT_POLICY, registration_minimum: ' 60 ' })).toEqual({
       settings: {
-        registration_timeout: 5000, registration_minimum: 60, nonce_expiry: 3600,
+        registration_timeout: 5000, registration_minimum: 60, nonce_expiry: 300,
         behaviour: { media_anchor: null, media_profile: null, qualify_interval: null, rewrite_contact: null },
       },
     });

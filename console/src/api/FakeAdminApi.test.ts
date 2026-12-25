@@ -12,7 +12,7 @@ describe('FakeAdminApi', () => {
     const api = new FakeAdminApi();
     const realm = await api.createRealm({ name: 'sip.example.org', registration_minimum: 30 });
     expect(realm).toMatchObject({
-      nonce_expiry: 3600, registration_timeout: 5000, registration_minimum: 30,
+      nonce_expiry: 300, registration_timeout: 5000, registration_minimum: 30,
       behaviour: { media_anchor: null, media_profile: null, qualify_interval: null, rewrite_contact: null },
       behaviour_effective: { media_anchor: true, media_profile: 'mirror', qualify_interval: 0, rewrite_contact: false },
       behaviour_default: { media_anchor: true, media_profile: 'mirror', qualify_interval: 0, rewrite_contact: false },

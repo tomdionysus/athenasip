@@ -29,7 +29,7 @@ on both. 10.102.1.50 is the address to deploy to; `node-b.example.net` refused S
 
 1. Milestone 5: done (the policy flag, the Trunks screen, attributes, the trunk per leg).
 2. The event stream (`GET /events`) now, alongside, in place of polling.
-3. A Hang up button on Calls (`manage-cluster`).
+3. A Hang up button on Calls (`manage-cluster`): done.
 4. The Phone unregisters on tab close.
 5. The Phone registers with the realm's `registration.expires` and keeps `outbound.flows`
    flows to different nodes.
@@ -161,10 +161,6 @@ Not reopened without asking the maintainer.
       streaming reader, not `EventSource`. 503 `too_many_streams` past 32 per node: fall back
       to polling.
 - [ ] The cluster entry from `/nodes` on Overview.
-- [ ] Hang up a call from the Calls screen with `DELETE /calls/{call}` (server ed9141f), shown
-      only with `manage-cluster`. 202 means BYEs sent and the call leaves `/calls` as the ends
-      answer; 404 no such live call; 409 `not_answered` for a ringing call, which only its
-      caller can CANCEL. The Call-ID is percent-encoded, as for GET.
 - [ ] Match legs to participants, once the node fills `participant`.
 - [ ] The media engine's settings, once the server exposes them.
 

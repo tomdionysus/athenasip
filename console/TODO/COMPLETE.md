@@ -4,6 +4,9 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **Hang up on Calls (2026-12-25).** An answered call has a Hang up button for a user with Manage cluster. It asks first,
+  then marks the call Ending until both ends have answered and it leaves the list. A call that had already ended is no
+  error. A ringing call has no button: only its caller can cancel it.
 - **Trunks and ended calls on Calls (2026-12-25).** A live call names the trunk it came in or went out by. Below, the
   calls that have ended: who, when, how long, which nodes and which trunk; read again when a live call ends.
 - **Trunks (2026-12-25).** SIP has a Trunks page for Manage trunks: each trunk with its registration, the node that

@@ -65,6 +65,12 @@ describe('HttpAdminApi', () => {
     expect(fetch).toHaveBeenCalledWith('/api/v1/calls/a%2Fb%40host', expect.objectContaining({ method: 'GET' }));
   });
 
+  it('hangs up a call by its Call-ID, as one segment', async () => {
+    const fetch = respond('{"id":"a/b@host"}', { status: 202 });
+    await new HttpAdminApi({ fetch }).hangUpCall('a/b@host');
+    expect(fetch).toHaveBeenCalledWith('/api/v1/calls/a%2Fb%40host', expect.objectContaining({ method: 'DELETE' }));
+  });
+
   it('filters registrations by realm only when asked', async () => {
     const fetch = respond('[]', { status: 200 });
     const api = new HttpAdminApi({ fetch });

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { AdminApi } from '../api/AdminApi';
-import { retryAfter } from '../api/errors';
+import { ApiError, retryAfter } from '../api/errors';
 import type { Call, CallLeg, CallRecord, CallState } from '../api/types';
+import { ConfirmModal } from '../components/Modal';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
+import { useSubmit } from '../hooks/useSubmit';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 
 /** How often the list is read again. The counters are cumulative, so this is also the window a rate is taken over. */
@@ -119,7 +121,41 @@ function Leg({ leg, before, index }: { leg: CallLeg; before?: CallLeg; index: nu
   );
 }
 
-function CallRow({ call, previous, now }: { call: Call; previous?: Call; now: number }) {
+/** Ends one call, once confirmed. `onEnding` is also called when the node says the call had already ended. */
+function HangUp({ api, call, onEnding }: { api: AdminApi; call: Call; onEnding: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const { busy, error, clearError, run } = useSubmit();
+  const { from, to } = callParties(call);
+  const hangUp = async () => {
+    try {
+      await api.hangUpCall(call.id);
+    } catch (cause) {
+      if (!(cause instanceof ApiError && cause.status === 404)) throw cause;
+    }
+  };
+  return (
+    <div className="record-actions">
+      <button className="secondary-button danger-button" type="button" aria-label={`Hang up ${from} to ${to}`} onClick={() => setAsking(true)}>
+        Hang up
+      </button>
+      <ConfirmModal
+        open={asking}
+        title="Hang up this call?"
+        confirmLabel="Hang up"
+        destructive
+        busy={busy}
+        onCancel={() => { clearError(); setAsking(false); }}
+        onConfirm={() => { void run(hangUp).then((done) => { if (done) onEnding(); }); }}
+      >
+        <p>The call from <strong>{from}</strong> to <strong>{to}</strong> ends at once for everybody on it.</p>
+        {error && <p className="error-message" role="alert">{error}</p>}
+      </ConfirmModal>
+    </div>
+  );
+}
+
+function CallRow({ api, call, previous, now, mayHangUp }: { api: AdminApi; call: Call; previous?: Call; now: number; mayHangUp: boolean }) {
+  const [ending, setEnding] = useState(false);
   const { from, to } = callParties(call);
   const tone = STATE_TONE[call.state] ?? 'warn';
   const faulty = oneWay(call, previous);
@@ -140,6 +176,9 @@ function CallRow({ call, previous, now }: { call: Call; previous?: Call; now: nu
       <span className="record-tag">{callDuration(call, now)}</span>
       <span className="record-tag">{call.media ? `Relayed: ${call.media.engine}` : 'Not relayed'}</span>
       {faulty && <span className="record-tag state-tag-down">One-way audio</span>}
+      {ending && <span className="record-tag state-tag-warn">Ending</span>}
+      {/* Only its caller can end a call that has not been answered. */}
+      {mayHangUp && !ending && call.answered_at && <HangUp api={api} call={call} onEnding={() => setEnding(true)} />}
       {call.media && call.media.legs.length > 0 && (
         <div className="call-legs">
           {call.media.legs.map((leg, index) => (
@@ -210,9 +249,9 @@ function EndedCalls({ api, ended }: { api: AdminApi; ended: number }) {
  *
  * The node's counters are cumulative, so flow is the difference between two
  * readings. Legs are not matched to participants: the API does not say which
- * is whose.
+ * is whose. `mayHangUp` is whether the user may end them.
  */
-export function CallsScreen({ api }: { api: AdminApi }) {
+export function CallsScreen({ api, mayHangUp = false }: { api: AdminApi; mayHangUp?: boolean }) {
   const result = useRefreshableAsync((signal) => api.listCalls(signal), [api]);
   const { refresh } = result;
   const [samples, setSamples] = useState<{ current?: Call[]; previous?: Call[]; ended: number }>({ ended: 0 });
@@ -262,7 +301,9 @@ export function CallsScreen({ api }: { api: AdminApi }) {
           <Empty>No calls in progress.</Empty>
         ) : (
           <ul className="record-list">
-            {result.value.map((call) => <CallRow key={call.id} call={call} previous={previous.get(call.id)} now={now} />)}
+            {result.value.map((call) => (
+              <CallRow key={call.id} api={api} call={call} previous={previous.get(call.id)} now={now} mayHangUp={mayHangUp} />
+            ))}
           </ul>
         )}
       </section>

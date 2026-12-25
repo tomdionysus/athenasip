@@ -206,6 +206,9 @@ export class HttpAdminApi implements AdminApi {
   }
   /** A Call-ID can hold `@` and `/`; encoded, it is still one segment. */
   getCall(id: string, signal?: AbortSignal) { return this.request<Call>('GET', `/calls/${segment(id)}`, { signal }); }
+  async hangUpCall(id: string, signal?: AbortSignal): Promise<void> {
+    await this.request('DELETE', `/calls/${segment(id)}`, { signal });
+  }
   mediaEngine(signal?: AbortSignal) { return this.request<MediaEngine>('GET', '/media', { signal }); }
   listMediaReoffers(signal?: AbortSignal) { return this.request<MediaReoffer[]>('GET', '/media/reoffers', { signal }); }
   listQualifiedClients(signal?: AbortSignal) { return this.request<QualifiedClient[]>('GET', '/qualify', { signal }); }

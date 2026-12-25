@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import App from './App';
@@ -103,6 +103,15 @@ describe('App', () => {
     signIn('newhire');
     expect(await screen.findByRole('heading', { name: 'Trunks', level: 1 })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Registrations' })).toBeNull();
+  });
+
+  it('offers to hang up a call only to somebody who manages the cluster', async () => {
+    show(routes.calls, await signedInAs('admin'));
+    expect(await screen.findByRole('button', { name: /^Hang up/ })).toBeTruthy();
+    cleanup();
+    show(routes.calls, await signedInAs('ops'));
+    await screen.findByRole('group', { name: 'a84b4c76e66710@192.168.1.24' });
+    expect(screen.queryByRole('button', { name: /^Hang up/ })).toBeNull();
   });
 
   it('says a screen needs a role rather than rendering a 403, when reached directly', async () => {

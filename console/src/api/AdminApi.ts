@@ -80,6 +80,8 @@ export interface AdminApi {
   listCallRecords(limit?: number, signal?: AbortSignal): Promise<CallRecord[]>;
   /** One live call by its Call-ID; a 404 once it has ended. */
   getCall(id: string, signal?: AbortSignal): Promise<Call>;
+  /** Asks both ends to end an answered call, which stays listed until they answer. A 409 while it is still ringing. */
+  hangUpCall(id: string, signal?: AbortSignal): Promise<void>;
   mediaEngine(signal?: AbortSignal): Promise<MediaEngine>;
   /** Subscribers whose endpoint refused the media profile it was offered, most recent first. */
   listMediaReoffers(signal?: AbortSignal): Promise<MediaReoffer[]>;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/errors';
 import { FakeAdminApi } from '../api/FakeAdminApi';
@@ -162,6 +162,60 @@ describe('CallsScreen', () => {
     api.endCallElsewhere('3848276298220188511@203.0.113.40');
     await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 2); });
     expect(listCallRecords).toHaveBeenCalledTimes(2);
+  });
+
+  describe('hanging up', () => {
+    const NAME = 'Hang up sip:a@x to sip:b@x';
+
+    /** Holds the poll and shows one connected call, so only the test moves things on. */
+    async function open(api: FakeAdminApi) {
+      vi.useFakeTimers({ toFake: ['setInterval'] });
+      vi.spyOn(api, 'listCalls').mockResolvedValue([call()]);
+      render(<CallsScreen api={api} mayHangUp />);
+      fireEvent.click(await screen.findByRole('button', { name: NAME }));
+    }
+
+    it('is offered on answered calls only, and only to somebody who may', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval'] });
+      const api = new FakeAdminApi();
+      vi.spyOn(api, 'listCalls').mockResolvedValue([call(), call({ id: 'ringing@x', state: 'Ringing', answered_at: null })]);
+      const { unmount } = render(<CallsScreen api={api} mayHangUp />);
+      await screen.findByRole('group', { name: 'ringing@x' });
+      expect(screen.getAllByRole('button', { name: /^Hang up/ })).toHaveLength(1);
+      unmount();
+      render(<CallsScreen api={api} mayHangUp={false} />);
+      await screen.findByRole('group', { name: 'ringing@x' });
+      expect(screen.queryByRole('button', { name: /^Hang up/ })).toBeNull();
+    });
+
+    it('asks first, then marks the call as ending until it leaves the list', async () => {
+      const api = new FakeAdminApi();
+      const hangUp = vi.spyOn(api, 'hangUpCall').mockResolvedValue(undefined);
+      await open(api);
+      expect(hangUp).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Hang up' }));
+      expect(await screen.findByText('Ending')).toBeTruthy();
+      expect(hangUp).toHaveBeenCalledExactlyOnceWith('c1@host');
+      expect(screen.queryByRole('button', { name: /^Hang up/ })).toBeNull();
+    });
+
+    it('takes a call that had already ended as done', async () => {
+      const api = new FakeAdminApi();
+      vi.spyOn(api, 'hangUpCall').mockRejectedValue(new ApiError('no live call with that Call-ID', 404, 'not_found'));
+      await open(api);
+      fireEvent.click(screen.getByRole('button', { name: 'Hang up' }));
+      expect(await screen.findByText('Ending')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('shows what the node refused', async () => {
+      const api = new FakeAdminApi();
+      vi.spyOn(api, 'hangUpCall').mockRejectedValue(new ApiError('the node is shutting down', 503, 'unavailable'));
+      await open(api);
+      fireEvent.click(screen.getByRole('button', { name: 'Hang up' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('the node is shutting down');
+      expect(screen.queryByText('Ending')).toBeNull();
+    });
   });
 
   it('stops polling for as long as a 429 asks, then reads again', async () => {

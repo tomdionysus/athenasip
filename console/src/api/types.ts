@@ -286,9 +286,13 @@ export interface Realm {
   behaviour_effective: BehaviourEffective;
   /** The `behaviour:` section of the node that answered: what a null setting inherits. */
   behaviour_default: BehaviourEffective;
+  /** Absent from a node older than attributes, which would drop any it was sent. */
+  attributes?: Attributes;
 }
 
 export interface RealmSettings {
+  /** Replaced whole when given. */
+  attributes?: Attributes;
   nonce_expiry?: number;
   registration_timeout?: number;
   registration_minimum?: number;
@@ -312,6 +316,8 @@ export interface Subscriber {
   realm: string;
   /** As the subscriber set it: null where it takes its realm's. */
   behaviour: Required<SubscriberBehaviour>;
+  /** Absent as a realm's is. */
+  attributes?: Attributes;
 }
 
 /**
@@ -328,12 +334,14 @@ export interface CreateSubscriber {
   user: string;
   password: string;
   behaviour?: SubscriberBehaviour;
+  attributes?: Attributes;
 }
 
-/** Either or both. A password left out is left alone. */
+/** Only the fields given are changed. `attributes` is replaced whole. */
 export interface UpdateSubscriber {
   password?: string;
   behaviour?: SubscriberBehaviour;
+  attributes?: Attributes;
 }
 
 /** A live binding. Read only: only a REGISTER writes one. */

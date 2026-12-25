@@ -78,6 +78,26 @@ describe('FakeAdminApi', () => {
     expect((await api.listSubscribers('sip.athenasip.org')).find((subscriber) => subscriber.user === 'ada')?.behaviour.media_profile).toBe('srtp');
   });
 
+  it('replaces the attributes of a realm and a subscriber whole when given, and leaves them alone otherwise', async () => {
+    const api = new FakeAdminApi();
+    expect((await api.createRealm({ name: 'new.example', attributes: { a: 1, b: 2 } })).attributes).toEqual({ a: 1, b: 2 });
+    expect((await api.updateRealm('new.example', { attributes: { c: 3 } })).attributes).toEqual({ c: 3 });
+    expect((await api.updateRealm('new.example', { nonce_expiry: 60 })).attributes).toEqual({ c: 3 });
+    expect((await api.createSubscriber('new.example', { user: 'x', password: 'p', attributes: { a: 1 } })).attributes).toEqual({ a: 1 });
+    expect((await api.updateSubscriber('new.example', 'x', { password: 'q' })).attributes).toEqual({ a: 1 });
+    expect((await api.updateSubscriber('new.example', 'x', { attributes: {} })).attributes).toEqual({});
+    expect((await api.createSubscriber('new.example', { user: 'y', password: 'p' })).attributes).toEqual({});
+  });
+
+  it('refuses attributes that are not an object, changing nothing', async () => {
+    const api = new FakeAdminApi();
+    const wrong = { attributes: ['a'] as never };
+    await expect(api.updateRealm('example.org', { nonce_expiry: 61, ...wrong })).rejects.toMatchObject({ status: 400, message: 'attributes is an object' });
+    expect((await api.listRealms()).find(({ name }) => name === 'example.org')?.nonce_expiry).not.toBe(61);
+    await expect(api.updateSubscriber('example.org', 'reception', { behaviour: { media_profile: 'srtp' }, ...wrong })).rejects.toMatchObject({ status: 400 });
+    expect((await api.listSubscribers('example.org'))[0].behaviour.media_profile).not.toBe('srtp');
+  });
+
   it('takes rewrite_contact as true, false or null, and refuses anything else', async () => {
     const api = new FakeAdminApi();
     await expect(api.updateRealm('example.org', { behaviour: { rewrite_contact: 'yes' as never } })).rejects.toMatchObject({ status: 400 });

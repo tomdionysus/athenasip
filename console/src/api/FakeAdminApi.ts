@@ -1,6 +1,7 @@
 import type { AdminApi } from './AdminApi';
 import { ApiError } from './errors';
 import type {
+  Attributes,
   Subscriber,
   Call,
   CallRecord,
@@ -216,6 +217,7 @@ export class FakeAdminApi implements AdminApi {
       registration_timeout: 5000,
       registration_minimum: 0,
       behaviour,
+      attributes: {},
     };
   }
 
@@ -233,7 +235,7 @@ export class FakeAdminApi implements AdminApi {
   }
 
   private subscriber(realm: string, user: string, media_profile: MediaProfile | null = null): Subscriber {
-    return { id: this.nextId++, uri: `sip:${user}@${realm}`, user, realm, behaviour: { media_profile } };
+    return { id: this.nextId++, uri: `sip:${user}@${realm}`, user, realm, behaviour: { media_profile }, attributes: {} };
   }
 
   /** A subscriber's behaviour, checked whole before any of it is kept: the node's 400 changes nothing. */
@@ -339,7 +341,9 @@ export class FakeAdminApi implements AdminApi {
     if (profile !== undefined && profile !== null && !MEDIA_PROFILES.includes(profile)) {
       throw new ApiError(`there is no media profile called ${String(profile)}`, 400, 'invalid_request');
     }
+    const attributes = givenAttributes(changes.attributes);
 
+    realm.attributes = attributes ?? realm.attributes;
     realm.nonce_expiry = nonce ?? realm.nonce_expiry;
     realm.registration_timeout = timeout ?? realm.registration_timeout;
     realm.registration_minimum = minimum ?? realm.registration_minimum;
@@ -466,10 +470,12 @@ export class FakeAdminApi implements AdminApi {
       if (!user) throw new ApiError('user is required', 400, 'invalid_request');
       if (!subscriber.password) throw new ApiError('password or ha1 is required', 400, 'invalid_request');
       const behaviour = this.subscriberBehaviour(subscriber.behaviour);
+      const attributes = givenAttributes(subscriber.attributes);
       if (this.subscribers.some((candidate) => candidate.realm === realm && candidate.user === user)) {
         throw new ApiError('that subscriber already exists', 409, 'conflict');
       }
       const created = this.subscriber(realm, user, behaviour.media_profile ?? null);
+      created.attributes = attributes ?? {};
       this.subscribers.push(created);
       return created;
     }, signal);
@@ -480,11 +486,10 @@ export class FakeAdminApi implements AdminApi {
       this.find(realm);
       const subscriber = this.subscribers.find((candidate) => candidate.realm === realm && candidate.user === user);
       if (!subscriber) throw new ApiError('no such subscriber', 404, 'not_found');
-      if (changes.password === undefined && changes.behaviour === undefined) {
-        throw new ApiError('password, ha1 or behaviour is required', 400, 'invalid_request');
-      }
       if (changes.password !== undefined && !changes.password) throw new ApiError('password must not be empty', 400, 'invalid_request');
       const behaviour = this.subscriberBehaviour(changes.behaviour);
+      const attributes = givenAttributes(changes.attributes);
+      subscriber.attributes = attributes ?? subscriber.attributes;
       // The password is not kept, as on the server.
       if (behaviour.media_profile !== undefined) subscriber.behaviour.media_profile = behaviour.media_profile;
       return subscriber;
@@ -795,6 +800,13 @@ function same(a: string, b: string): boolean {
 
 function publicUser({ password: _password, ...user }: StoredUser): AdminUser {
   return { ...user, roles: [...user.roles] };
+}
+
+/** The attributes of a change, or undefined where it gives none. */
+function givenAttributes(attributes: unknown): Attributes | undefined {
+  if (attributes === undefined) return undefined;
+  if (attributes === null || typeof attributes !== 'object' || Array.isArray(attributes)) throw refused('attributes is an object');
+  return attributes as Attributes;
 }
 
 function refused(message: string): ApiError {

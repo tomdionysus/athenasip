@@ -193,7 +193,7 @@ subscriber has `id`, `aor`, `uri`, `realm`, `media_profile`, `dtmf` and `attribu
 `attributes` is a free-form object set over the API on a realm, a subscriber or a trunk
 (`"attributes": {"forward_to": "sip:bob@example.com"}`), which a script reads as plain Lua
 tables. The node reads none of it, so it is where a deployment keeps what its scripts need:
-a forwarding number, a caller ID, a blocklist.
+a forwarding number, a caller ID, a blocklist. The admin console edits them with the record.
 
 ### Trunks
 

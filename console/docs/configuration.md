@@ -53,15 +53,15 @@ The node can do more than the console shows. Until it does, use the admin API
 | --- | --- | --- |
 | Routing and authorisation scripts (`lua://`) | The server's [scripting guide](https://github.com/tomdionysus/athenasip/blob/main/docs/scripting.md) | none, on the host |
 | Reloading the scripts | `POST /api/v1/policy/reload`, or `SIGHUP` on each node | Manage cluster |
-| Attributes on a realm or subscriber | `attributes` on create or update | as for the record |
 | Ending a live call | `DELETE /api/v1/calls/{call}` | Manage cluster |
 | The event stream | `GET /api/v1/events` | View cluster status |
 | A subscriber's presence and dialogs | `GET /api/v1/realms/{realm}/subscribers/{user}/presence` | Manage subscribers |
 | Who is watching whom (presence and BLF) | `GET /api/v1/presence/subscriptions` | View cluster status |
 
-The console never sends a realm's or a subscriber's `attributes`, and the node replaces them only
-when they are given, so changing either here leaves what a script reads alone. A trunk's are edited
-on Trunks, and sent only when changed.
+The `attributes` a script reads off a realm, a subscriber or a trunk are edited with the record, as
+one JSON object. The node replaces them whole, so the console sends them only when they were changed:
+any other change to the record leaves them alone. They are not offered on a realm or subscriber whose
+node does not report them, since a node that old would drop them.
 
 ## Rate limits
 

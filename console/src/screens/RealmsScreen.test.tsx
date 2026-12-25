@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeAdminApi } from '../api/FakeAdminApi';
 import { RealmsScreen } from './RealmsScreen';
 
@@ -89,6 +89,55 @@ describe('RealmsScreen', () => {
     fireEvent.click(within(dialogue()).getByRole('button', { name: 'Save realm' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await api.listRealms()).find((realm) => realm.name === 'example.org')?.behaviour.media_anchor).toBe(false);
+  });
+
+  it('adds a realm with attributes, and edits them whole', async () => {
+    const api = show();
+    const held = async () => (await api.listRealms()).find((realm) => realm.name === 'new.example')?.attributes;
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a realm' }));
+    fireEvent.change(within(dialogue()).getByLabelText('Domain'), { target: { value: 'new.example' } });
+    fireEvent.change(within(dialogue()).getByLabelText('Attributes'), { target: { value: '{"forward_to": "sip:bob@example.com"}' } });
+    fireEvent.click(within(dialogue()).getByRole('button', { name: 'Add realm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await held()).toEqual({ forward_to: 'sip:bob@example.com' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit new.example' }));
+    const field = within(dialogue()).getByLabelText('Attributes') as HTMLTextAreaElement;
+    expect(JSON.parse(field.value)).toEqual({ forward_to: 'sip:bob@example.com' });
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.click(within(dialogue()).getByRole('button', { name: 'Save realm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await held()).toEqual({});
+  });
+
+  it('sends no attributes when they were not changed, so another’s change stands', async () => {
+    const api = new FakeAdminApi();
+    const update = vi.spyOn(api, 'updateRealm');
+    show(api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit example.org' }));
+    fireEvent.change(within(dialogue()).getByLabelText('Shortest registration'), { target: { value: '120' } });
+    fireEvent.click(within(dialogue()).getByRole('button', { name: 'Save realm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0][1]).not.toHaveProperty('attributes');
+  });
+
+  it('will not submit attributes that are not one JSON object', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit example.org' }));
+    fireEvent.change(within(dialogue()).getByLabelText('Attributes'), { target: { value: '[1]' } });
+    expect(within(dialogue()).getByText(/must be one JSON object/)).toBeTruthy();
+    expect(within(dialogue()).getByRole('button', { name: 'Save realm' })).toHaveProperty('disabled', true);
+  });
+
+  it('offers no attributes on a realm whose node does not report them', async () => {
+    // A node older than attributes would drop what was typed without a word.
+    const api = new FakeAdminApi();
+    const list = api.listRealms.bind(api);
+    vi.spyOn(api, 'listRealms').mockImplementation(async (signal) => (await list(signal)).map((realm) => ({ ...realm, attributes: undefined })));
+    show(api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit example.org' }));
+    expect(within(dialogue()).queryByLabelText('Attributes')).toBeNull();
   });
 
   it('warns that a realm’s subscribers go with it before deleting it', async () => {

@@ -7,6 +7,8 @@ What exists and works, by release. The commit history has the detail.
 - **Trunks (2026-12-25).** SIP has a Trunks page for Manage trunks: each trunk with its registration, the node that
   holds it and why one failed; add, change and remove. A change sends only the fields that were changed. The password is
   never shown, a blank one keeps the one held, and removing it is a box of its own. Attributes are edited as JSON.
+- **Attributes on realms and subscribers (2026-12-25).** Edited as JSON in the realm's dialogue and in one of the
+  subscriber's own, and sent only when changed. Not offered where the node does not report them.
 - **A node on a different policy is marked (2026-12-25).** Overview shows each node's routing policy, and marks a node
   whose scripts are not those most of the serving nodes run; with no majority it marks them all. Nodes that are stopped,
   down, stale or have reported no policy are left out.

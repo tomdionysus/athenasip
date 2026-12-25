@@ -1,6 +1,6 @@
 import type { CreateTrunk, Trunk, UpdateTrunk } from '../api/types';
 import { TRUNK_EXPIRES_MAX, TRUNK_EXPIRES_MIN, TRUNK_NAME } from '../api/types';
-import { attributesText, parseAttributes } from './attributes';
+import { attributesChange, attributesText, parseAttributes } from '../components/attributes';
 
 /** A trunk as edited: every field as the text or the tick it is entered as. */
 export interface TrunkForm {
@@ -96,11 +96,7 @@ export function trunkChanges(trunk: Trunk, form: TrunkForm): UpdateTrunk {
   if (inbound.join('\n') !== trunk.inbound_addresses.join('\n')) changes.inbound_addresses = inbound;
   if (form.allowRsa !== trunk.tls_allow_rsa) changes.tls_allow_rsa = form.allowRsa;
 
-  const attributes = parseAttributes(form.attributes);
-  if ('value' in attributes && JSON.stringify(attributes.value) !== JSON.stringify(trunk.attributes)) {
-    changes.attributes = attributes.value;
-  }
-  return changes;
+  return { ...changes, ...attributesChange(form.attributes, trunk.attributes) };
 }
 
 export function createTrunk(form: TrunkForm): CreateTrunk {

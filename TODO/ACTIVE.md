@@ -6,11 +6,11 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-24).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `636938a` (run 51548679481), which holds the DTMF merge and the cluster
-  callee check. The run on `c66b6da` was cancelled by that push.
+- State: hosted CI passed in full on the Dannan 0.15.0 merge (run 51672116287). On `c0278fc`, the `dannan::config`
+  merge: to be read once when it ends.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -44,42 +44,17 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   2026-12-24, in `TODO/COMPLETED.md`), for the next minor. Owed before that release: the migration note in
   `debian/changelog` and the release notes (every cluster makes a new CA and certificates first, all nodes in one window;
   `docs/certificates.md`, Moving a cluster from P-256), the Dockerfile built once, the e2e harnesses and the minor
-  release's matrix. node-b and node-c get their new certificates with their deploys. Hosted CI on it: not read yet.
+  release's matrix. node-b and node-c get their new certificates with their deploys.
 - On jupiter, kept for the next builds: `/root/athenasip-repin` and the image `athenasip-repin:deps` (trixie with Boost
   1.92.0, Redis and a broker), run by `build/flows/repin-suite.sh`, which gives the broker a TLS listener too. Remove both
-  when `dannan::config` has landed.
-- Next, in order: (1) `dannan::config`, for the next minor, designed, on `feature/dannan-config`; (2) the rest of Next. The
-  harness items left need no work now (The harnesses, below).
-- `dannan::config`, as read on 2026-12-24 (`../dannan/docs/config.md`; read the header at tag 0.15.0, not the working tree):
-  - It gives the layers defaults, file, `secrets.yaml` beside it, environment (`ATHENASIP_<KEY>`), flags (`--<key>`),
-    and says which layer gave each value. Today `Config::load_from_yaml` (`src/config.cpp:24`) reads the file only, and
-    `main.cpp` finds it by `$ATHENASIP_CONFIG`, which the pattern keeps.
-  - Our YAML keys already follow its rule and `log.level` and `log.format` are its names, so no key need change. Only
-    `log.level: all` is missing here.
-  - The setting list comes from `build()` in `src/config_schema.cpp:33`, so a setting is still named once. The
-    plugin sections (`datastore`, `events`, `media`, `policy`, `push`) and `http.api.ice_servers` are read whole as node
-    settings, which have no flag or variable.
-  - The shape (branch `feature/dannan-config`): `src/config_layers.*` makes a `dannan::config::Reader` from
-    `all_config_settings()`, and lays what the environment and the flags gave over `Settings::document()`. `Config` then
-    reads that one document with the checks it has, so `Config::load_from_yaml` splits into finding and reading. `main.cpp`
-    owns the `ProcessEnvironment` and still looks for the file (`--config`, `$ATHENASIP_CONFIG`, `/etc`, home).
-  - `datastore.url` and the like are declared as plain values, not under a node setting, so they can be overridden. The
-    reader's own unknown-key warnings are dropped for ours, which know the plugin sections and suggest a spelling.
-  - `http.api.ice_servers` (maps) and `plugins.path` (a list or one value) are node settings: file only. The old
-    `cluster.*` keys get no flag and no variable. Secrets get a variable and no flag.
-  - `cli::parse` must know the setting flags, so the built-in drivers register before the command line is parsed.
-  - State (2026-12-24, uncommitted in the worktree `build/dtmf`, never compiled): `src/config_layers.*`,
-    `tests/config_layers_test.cpp`, `Setting::secret`, `Config::load`, `cli::parse` with setting flags, `log.level: all`.
-    Left: `main.cpp` wired to them; `docs/configuration.md` ("Where a setting comes from"); the build and the suite once
-    on a claimed machine; the two generated docs taken from that binary's `--print-schema`; then commit and merge.
-  - For the migration note: a module built against the old `plugins/setting.h` must be rebuilt (`Setting` grew a member);
-    a `peers.*` override makes a `peers` section, so a file still using `cluster:` stops being read for it.
-  - Found: the reader takes `true`, `yes`, `on` and `1` in lower case only, where yaml-cpp also takes `True` and `y`, so a
-    file with `enable: True` would be refused at start. YAML 1.2's core schema allows `True` and `TRUE`. Asked
-    2026-12-24: Dannan will put it to the maintainer as a 0.17.0 candidate, so the migration note says to write these
-    values in lower case.
-  - Found: `--print-config` prints `turn_shared_secret` and the URLs' passwords in clear. Unchanged by this; a question for
-    the maintainer once `secrets.yaml` is read.
+  once hosted CI has passed on the `dannan::config` merge.
+- Next, in order: the rest of Next. The harness items left need no work now (The harnesses, below).
+- `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
+  toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
+  maintainer as a 0.17.0 candidate); a plugin module must be rebuilt, since `plugins::Setting` grew a member; and an
+  environment or command-line `peers.*` setting makes a `peers` section, so a file still using `cluster:` stops being read.
+- A question for the maintainer: `--print-config` prints `turn_shared_secret` and the passwords in URLs in clear, and its
+  output can be loaded again. With `secrets.yaml` read, they could be masked instead.
 - Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
   datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside

@@ -4598,3 +4598,22 @@ piped over ssh needs no space there).
 
 Hosted CI passed in full on the merge (run 51672116287): release on amd64 and arm64, clang, ASan with UBSan, TSan,
 coverage, check and the console.
+
+## Settings from secrets.yaml, the environment and the command line (2026-12-25)
+
+`c0278fc` reads the configuration through `dannan::config`: the file, `secrets.yaml` beside it, `ATHENASIP_<KEY>`, then
+`--<key>`, each over the one before. `src/config_layers.*` makes the reader from the settings `src/config_schema.cpp`
+already lists, and `Config::load` reads the one document they come to, with the checks it had. With no file, a node runs
+on the environment and the command line. Decided: a setting that holds a credential (`Setting::secret`) has a variable and
+no option, since other processes can read a command line; the old `cluster.*` keys gain neither; `http.api.ice_servers`,
+`plugins.path` and a loaded module's settings stay in the files. `log.level` takes `all`. The user's side is
+`docs/configuration.md`, Where a setting comes from.
+
+Gate on jupiter, one core, trixie container, with a Redis and a broker that also listens on TLS: release 1775 passed, 3
+skipped, of 1778 (14 new tests). The run before had one failure: `EverySettingIsReadWhereTheSchemaPutsIt` sampled
+`log.level: all`, which is printed as `debug`; it samples another level now. The new tests were not seen red first, since
+they came with the code. Run by hand: a node from variables and options alone, and the refusals. Not run: the e2e
+harnesses, the Dockerfile and the sanitizers (hosted CI's).
+
+The first build ran without its claim, possibly from 22:52Z to 23:26Z on 2026-12-24, until a check-in found the claim gone
+and the container was paused.

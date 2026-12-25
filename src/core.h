@@ -119,6 +119,10 @@ class Core : public std::enable_shared_from_this<Core> {
                            bool push = false, std::string call_id = "", std::uint64_t cseq = 0);
   void subscriber_unregister(std::shared_ptr<Subscriber> subscriber, std::shared_ptr<SIPUri> contact, std::shared_ptr<Channel> channel,
                              plugins::StatusHandler handler);
+
+  // Waits, off the strand, until every binding being written to or removed from the store with its connection is done.
+  // False when `limit` passed first. A stopping node calls it before it closes the store.
+  bool bindings_settle(std::chrono::milliseconds limit);
   void location_list(std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler);
 
   // Channels
@@ -362,6 +366,14 @@ class Core : public std::enable_shared_from_this<Core> {
  private:
   // Builds the transaction users on first use: they need shared_from_this.
   void _ensure_transaction_users();
+
+  // A binding goes when the stream connection it was made on closes: removed from the store if it still names that flow.
+  void _binding_remove_with_flow(const std::shared_ptr<Subscriber>& subscriber, const std::shared_ptr<SIPUri>& contact, const std::string& flow_id);
+  void _binding_settled();
+
+  // The bindings on connections being written or removed now, and who waits for there to be none.
+  std::size_t _bindings_unsettled = 0;
+  std::function<void()> _on_bindings_settled;
 
   // Creates, files and starts a server transaction, which delivers the request to its TU.
   std::shared_ptr<transactions::TransactionBase> _server_transaction_start(const std::shared_ptr<SIPMessage>& request);

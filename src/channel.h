@@ -7,16 +7,17 @@
 #pragma once
 
 #include <array>
-#include <vector>
 #include <boost/asio/dispatch.hpp>
 #include <boost/asio/post.hpp>
 #include <boost/system/error_code.hpp>
 #include <chrono>
 #include <cstddef>
 #include <deque>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "core.h"
 #include "events/event_system.h"
@@ -73,6 +74,25 @@ class Channel : public std::enable_shared_from_this<Channel> {
   // Whether a REGISTER has authenticated anyone over this connection.
   bool is_authenticated() const { return !_authenticated.empty(); }
 
+  // Whether the far end's going is seen: true for every connection, false for UDP, which has none to close.
+  bool is_stream() const { return !_flow_id.starts_with("udp://"); }
+
+  bool is_closed() const { return state == State::Closing || state == State::Closed; }
+
+  // A binding made over this flow, and whether it goes when the flow closes (Core::subscriber_register says).
+  struct Binding {
+    std::shared_ptr<types::Subscriber> subscriber;
+    std::shared_ptr<types::SIPUri> contact;
+    bool goes_with_flow = false;
+    std::chrono::steady_clock::time_point expires_at;
+  };
+  void binding_add(Binding binding);
+  void binding_drop(const types::Subscriber& subscriber, const types::SIPUri& contact);
+  bool holds_binding(const types::Subscriber& subscriber, const types::SIPUri& contact) const;
+
+  // The bindings that go with the flow, which is closing: they are the caller's to remove.
+  std::vector<Binding> bindings_take();
+
   // Whether a whole message has ever arrived on this flow, and when the flow opened: a connection that has said
   // nothing for sip.flow_first_message_timeout is closed by the sweep.
   bool has_spoken() const { return _spoke; }
@@ -94,6 +114,12 @@ class Channel : public std::enable_shared_from_this<Channel> {
   std::string _flow_token;
 
   std::set<std::string> _authenticated;
+
+  // By subscriber and contact, as a store keys them. Expired ones are pruned when there are this many, so a proxy's
+  // long-lived connection does not gather every contact it ever registered.
+  std::map<std::string, Binding> _bindings;
+  std::size_t _bindings_prune_at = 64;
+  static std::string _binding_key(const types::Subscriber& subscriber, const types::SIPUri& contact);
 
   // Allocated by the first stream read: a UDP flow, which the server reads for, never pays for it.
   std::vector<char> _read_buffer;

@@ -104,7 +104,8 @@ class SyncDatastore {
   }
 
   bool reoffer_record(const std::string& subscriber, athenasip::media::Profile rejected, std::optional<athenasip::media::Profile> took) {
-    return _status([this, subscriber, rejected, took](auto on, auto handler) { _store->reoffer_record(std::move(on), subscriber, rejected, took, std::move(handler)); });
+    return _status(
+        [this, subscriber, rejected, took](auto on, auto handler) { _store->reoffer_record(std::move(on), subscriber, rejected, took, std::move(handler)); });
   }
 
   std::vector<athenasip::media::Reoffer> reoffer_list() {
@@ -193,11 +194,17 @@ class SyncDatastore {
         [this, subscriber, contact](auto on, auto handler) { _store->subscriber_unregister(std::move(on), subscriber, contact, std::move(handler)); });
   }
 
+  bool subscriber_unregister_flow(std::shared_ptr<athenasip::types::Subscriber> subscriber, std::shared_ptr<athenasip::types::SIPUri> contact,
+                                  const std::string& node_id, const std::string& flow_id) {
+    return _value<bool>([this, subscriber, contact, node_id, flow_id](auto on, auto handler) {
+      _store->subscriber_unregister_flow(std::move(on), subscriber, contact, node_id, flow_id, std::move(handler));
+    });
+  }
+
   std::vector<athenasip::types::Location> location_list(std::uint64_t subscriber_id) {
     return _value<std::vector<athenasip::types::Location>>(
         [this, subscriber_id](auto on, auto handler) { _store->location_list(std::move(on), subscriber_id, std::move(handler)); });
   }
-
 
   bool call_create(std::shared_ptr<athenasip::Call> call) {
     return _status([this, call](auto on, auto handler) { _store->call_create(std::move(on), call, std::move(handler)); });

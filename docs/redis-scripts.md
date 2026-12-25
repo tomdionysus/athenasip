@@ -3,7 +3,7 @@
 Every Lua script `redis://` sends with `EVAL`, exactly as sent: the body is given once as a JSON
 string (every byte, the leading newline and indentation included) and once as text. Mimir's
 differential gate replays them against Valkey; `TODO/2026-11-23-redis-scripts-audit.md` says which
-declare every key they touch. Each script lives as a `static constexpr` string in
+declare every key they touch. Each script lives as a `constexpr` string in
 `src/datastores/redis_datastore.cpp`; a change to one changes this file in the same commit.
 
 The driver sends `EVAL <body> <numkeys> <keys...> <args...>`, every argument a bulk string.
@@ -78,9 +78,9 @@ As text:
     return #KEYS
 ```
 
-## `presence_put` and `presence_delete`
+## `presence_put`, `presence_delete` and `subscriber_unregister_flow`
 
-`RedisDatastore::_presence_change`, `kChange`. Write or delete a presence record and move it between its indexes, if
+`RedisDatastore::_presence_change` and `_flow_removal`, `kChange`. Write or delete a presence record and move it between its indexes, if
 the record still holds what the driver expects. KEYS[1] is the record; each further key is an index. ARGV[1] is the
 value expected (empty for no record), ARGV[2] the new value (empty deletes), ARGV[3] the lifetime in seconds, then for
 each index key its command, `SADD` or `SREM`, and the member. Returns 1 when done. Otherwise it changes nothing and
@@ -89,6 +89,10 @@ returns what the record holds (empty for none), and the driver tries again with 
 - KEYS: 1 to 5
 - Example KEYS: `athena:presence:subscription:sub-1`, `athena:index:presence:subscription:sip:alice@example.com`, `athena:index:presence-node:node-a`
 - Example ARGV: an empty string, `{"kind":"subscription","id":"sub-1","aor":"sip:alice@example.com","node_id":"node-a","content_type":"","body":"","expires_at":1795000000}`, `3600`, `SADD`, `sub-1`, `SADD`, `subscription:sub-1`
+
+`subscriber_unregister_flow` deletes a binding with it, once the driver has read the record and seen that it names the
+node and flow given: KEYS are the binding and the subscriber's index of bindings, ARGV the record as read, an empty
+string, `0`, `SREM` and the binding's key.
 
 Body, exactly:
 

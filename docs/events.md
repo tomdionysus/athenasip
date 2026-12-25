@@ -73,7 +73,9 @@ registry: a TCP, TLS or WebSocket connection, or a UDP peer address. It says not
 authentication.
 
 - A flow appears as soon as anything connects or sends a datagram.
-- One flow can carry several registrations, and a binding outlives its flow.
+- One flow can carry several registrations.
+- A binding made over UDP outlives its flow, and so does one for push or with a Path. Any
+  other goes when its connection closes.
 - A UDP flow is forgotten after `sip.flow_idle_timeout` seconds idle and publishes
   `closed`; the peer's next datagram publishes `registered` again.
 
@@ -117,7 +119,7 @@ The payload says why, for a log, and may grow fields:
 
 | Payload | Cause |
 |---|---|
-| `{"binding":"written"}` or `{"binding":"removed"}` | The subscriber registered or unregistered |
+| `{"binding":"written"}` or `{"binding":"removed"}` | The subscriber registered, or a binding was removed: unregistered, or its connection closed |
 | `{"call":"<call_id>"}` | A call it is on was written, or closed by the orphan sweep |
 | `{"publication":"<etag>"}` | It published, or a publication was removed (RFC 3903) |
 

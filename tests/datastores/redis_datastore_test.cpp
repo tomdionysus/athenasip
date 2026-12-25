@@ -488,6 +488,38 @@ TEST(RedisDatastoreTest, RegistrationsAreListedFromTheLocationIndex) {
   EXPECT_TRUE(datastore->location_list(5150).empty());
 }
 
+// A closed connection takes its binding with it only while the binding still names that node and that flow.
+TEST(RedisDatastoreTest, UnregisterFlowRemovesOnlyABindingThatStillNamesTheFlow) {
+  REQUIRE_REDIS(datastore);
+  const auto realm = "flow-" + unique_suffix() + ".example";
+  auto subscriber = make_subscriber(5290, "sip:bob@" + realm);
+  ASSERT_TRUE(datastore->subscriber_create(subscriber));
+
+  types::Location binding;
+  binding.contact = std::make_shared<types::SIPUri>("sip:bob@192.0.2.10:5060");
+  binding.node_id = "node-a";
+  binding.flow_id = "tcp://192.0.2.10:40001";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  types::Location other;
+  other.contact = std::make_shared<types::SIPUri>("sip:bob@192.0.2.11:5060");
+  other.node_id = "node-a";
+  other.flow_id = "tcp://192.0.2.11:40001";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, other, 3600));
+
+  EXPECT_FALSE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-b", "tcp://192.0.2.10:40001"));
+  EXPECT_FALSE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-a", "tcp://192.0.2.10:40002"));
+  EXPECT_EQ(datastore->location_list(5290).size(), 2u);
+
+  EXPECT_TRUE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-a", "tcp://192.0.2.10:40001"));
+  const auto left = datastore->location_list(5290);
+  ASSERT_EQ(left.size(), 1u);
+  EXPECT_EQ(left[0].contact->host, "192.0.2.11");
+
+  EXPECT_FALSE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-a", "tcp://192.0.2.10:40001"));
+  datastore->subscriber_delete(subscriber->identity);
+}
+
 // The SHA-256 credential round-trips, and a subscriber without one reads back without one.
 TEST(RedisDatastoreTest, TheSha256CredentialRoundTripsAndIsOptional) {
   REQUIRE_REDIS(datastore);

@@ -135,7 +135,8 @@ The broker publishes a `down` status for a node whose connection drops, and a no
 stops publishing for three `events.status_interval` periods counts as gone. Other nodes
 stop forwarding to it.
 
-Bindings survive in Redis, but the connections the dead node held do not. Its clients
+A dead node's bindings survive in Redis until they expire, but the connections it held do
+not (a node stopped cleanly removes the bindings on its connections). Its clients
 have to register again through a node that is up. There are three ways to get them
 there; use whichever your clients support:
 

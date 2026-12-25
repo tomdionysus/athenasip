@@ -18,11 +18,12 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <sstream>
-#include <limits>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "call.h"
@@ -157,6 +158,34 @@ void Channel::close() {
 
     state = State::Closed;
   });
+}
+
+std::string Channel::_binding_key(const types::Subscriber& subscriber, const types::SIPUri& contact) {
+  return std::to_string(subscriber.id) + " " + contact.user + "@" + contact.host + ":" + std::to_string(contact.port.value_or(0));
+}
+
+void Channel::binding_add(Binding binding) {
+  if (_bindings.size() >= _bindings_prune_at) {
+    std::erase_if(_bindings, [now = _core->now()](const auto& entry) { return entry.second.expires_at <= now; });
+    _bindings_prune_at = std::max<std::size_t>(64, _bindings.size() * 2);
+  }
+
+  const auto key = _binding_key(*binding.subscriber, *binding.contact);
+  _bindings.insert_or_assign(key, std::move(binding));
+}
+
+void Channel::binding_drop(const types::Subscriber& subscriber, const types::SIPUri& contact) { _bindings.erase(_binding_key(subscriber, contact)); }
+
+bool Channel::holds_binding(const types::Subscriber& subscriber, const types::SIPUri& contact) const {
+  return _bindings.contains(_binding_key(subscriber, contact));
+}
+
+std::vector<Channel::Binding> Channel::bindings_take() {
+  std::vector<Binding> going;
+  for (auto& [key, binding] : std::exchange(_bindings, {})) {
+    if (binding.goes_with_flow) going.push_back(binding);
+  }
+  return going;
 }
 
 void Channel::write(std::string message) {

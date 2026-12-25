@@ -976,6 +976,24 @@ void RedisDatastore::subscriber_unregister(plugins::Executor on, std::shared_ptr
   });
 }
 
+void RedisDatastore::subscriber_unregister_flow(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
+                                                std::string node_id, std::string flow_id, plugins::Handler<bool> handler) {
+  if (!subscriber || !contact) return _complete(on, handler, plugins::Result<bool>::failure("subscriber_unregister_flow: no subscriber or contact"));
+
+  FlowRemoval removal;
+  removal.key = _location_key(subscriber->id, contact->user, contact->host, contact->port.value_or(0));
+  removal.index = _location_index_key(subscriber->id);
+  removal.node_id = std::move(node_id);
+  removal.flow_id = std::move(flow_id);
+
+  const auto key = removal.key;
+  _async_get(key, [this, on, handler, removal = std::move(removal)](RedisError error, std::optional<std::string> held) mutable {
+    if (error) return _complete(on, handler, plugins::Result<bool>::failure(error.message()));
+    removal.held = held.value_or("");
+    _flow_removal(std::move(removal), on, handler);
+  });
+}
+
 void RedisDatastore::location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) {
   using Answer = plugins::Result<std::vector<types::Location>>;
 
@@ -1752,20 +1770,54 @@ std::optional<types::PresenceRecord> RedisDatastore::_parse_presence(const std::
   return record;
 }
 
-// One script, so a record and its indexes change together: a subscription moving to another holder leaves the old
-// holder's index in the same step. Every key is declared, and the old indexes are named only by the old record, so the
-// script changes nothing unless the record holds what is expected; otherwise it answers with what it does hold, and that
-// is tried next. A refusal means somebody else's write went through, so there is nothing to back off from.
-void RedisDatastore::_presence_change(PresenceChange change, plugins::Executor on, plugins::StatusHandler handler) {
-  static constexpr const char* kChange = R"lua(
+namespace {
+
+// One script, so a record and its indexes change together. Every key is declared, and the script changes nothing unless
+// the record holds what is expected; otherwise it answers with what it does hold, and that is tried next. A refusal means
+// somebody else's write went through, so there is nothing to back off from.
+constexpr const char* kChange = R"lua(
     local held = redis.call('GET', KEYS[1]) or ''
     if held ~= ARGV[1] then return held end
     if ARGV[2] == '' then redis.call('DEL', KEYS[1]) else redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end
     for i = 2, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end
     return 1
   )lua";
-  static constexpr int kMaxTries = 10;
+constexpr int kMaxTries = 10;
 
+}  // namespace
+
+// Removes the binding while it is still the one on this flow, and answers false as soon as it is not.
+void RedisDatastore::_flow_removal(FlowRemoval removal, plugins::Executor on, plugins::Handler<bool> handler) {
+  using Answer = plugins::Result<bool>;
+
+  if (removal.held.empty()) return _complete(on, handler, Answer::success(false));
+  try {
+    const auto location = parse_location(removal.held);
+    if (location.node_id != removal.node_id || location.flow_id != removal.flow_id) return _complete(on, handler, Answer::success(false));
+  } catch (const std::exception& ex) {
+    return _complete(on, handler, Answer::failure("subscriber_unregister_flow: " + removal.key + " is unreadable: " + ex.what()));
+  }
+
+  const std::vector<std::string> command{kChange, "2", removal.key, removal.index, removal.held, "", "0", "SREM", removal.key};
+  resp::Request request;
+  request.push_range("EVAL", command);
+
+  _exec("EVAL", std::move(request), [this, on, handler, removal = std::move(removal)](RedisError error, std::vector<resp::Reply> replies) mutable {
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
+    auto& reply = replies.at(0);
+    if (reply.type == resp::Reply::Type::Integer) return _complete(on, handler, Answer::success(true));
+    if (reply.type != resp::Reply::Type::Bulk) return _complete(on, handler, Answer::failure(unexpected("EVAL", "an integer or a string").message()));
+    if (++removal.tries >= kMaxTries) {
+      return _complete(on, handler, Answer::failure(removal.key + " changed under every one of " + std::to_string(kMaxTries) + " tries"));
+    }
+    removal.held = std::move(reply.text);
+    _flow_removal(std::move(removal), on, handler);
+  });
+}
+
+// A subscription moving to another holder leaves the old holder's index in the same step: the old indexes are named only
+// by the old record.
+void RedisDatastore::_presence_change(PresenceChange change, plugins::Executor on, plugins::StatusHandler handler) {
   std::vector<std::string> keys{_presence_key(change.kind, change.id)};
   std::vector<std::string> args{change.expected, change.value, std::to_string(change.seconds)};
   const auto index = [&](const char* command, std::string key, const std::string& member) {

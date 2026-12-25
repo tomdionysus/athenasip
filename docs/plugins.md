@@ -141,6 +141,10 @@ is never on the call path, so callers do not wait on it. Use
 - `trunk_status_set` and `trunk_status_get` keep what the node registering a trunk last
   reported of it, one record per trunk, replaced whole and deleted with the trunk; the
   API on any node reads it. Optional, as the `trunk_*` operations are.
+- `subscriber_unregister_flow` removes a binding only if it still names the node and flow
+  given, comparing and removing in one step, and answers whether it did. A node calls it when
+  a connection closes. Optional: without it such a binding lasts until it expires, and the
+  node logs a warning for each.
 - `realm_delete` also deletes the realm's subscribers and their bindings.
 - A session's absolute expiry and a binding's `expires_seconds` are the store's to
   enforce.

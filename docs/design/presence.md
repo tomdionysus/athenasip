@@ -252,7 +252,8 @@ second in the record would be too coarse to keep to the window and not needed to
 state.
 
 **Registration changes.** The core signals `presence/<aor>/changed` when a binding is
-written or removed (`Core::subscriber_register`, `subscriber_unregister`), beside the
+written or removed (`Core::subscriber_register`, `subscriber_unregister`, and the closing of
+the connection it was made on), beside the
 `subscribers/<uri>/status` event it already published on a write. Expiry happens inside the
 datastore and signals nothing; the reconcile below sees it on its next pass, which is soon
 enough for a buddy list. A publication lapsing is the same.

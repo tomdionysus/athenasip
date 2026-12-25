@@ -328,6 +328,8 @@ What the node does:
 - A call or other new request for a push binding sends a push and holds the request until
   the client registers again, then sends it down the new connection. Any node of a cluster
   can do this, and the client may register again through any node.
+- A push binding stays when the client's connection closes, unlike any other: it is what
+  wakes the client.
 - The `pn-*` parameters are never shown in the admin API or on the event bus.
 
 `push.fcm`, for Android through [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging).

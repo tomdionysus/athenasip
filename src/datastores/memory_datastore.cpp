@@ -287,6 +287,20 @@ bool MemoryDatastore::_subscriber_unregister(std::shared_ptr<types::Subscriber> 
   return _locations.erase(_location_key(subscriber->id, contact->user, contact->host, port)) > 0;
 }
 
+bool MemoryDatastore::_subscriber_unregister_flow(const std::shared_ptr<types::Subscriber>& subscriber, const std::shared_ptr<types::SIPUri>& contact,
+                                                  const std::string& node_id, const std::string& flow_id) {
+  if (!subscriber || !contact) return false;
+
+  std::lock_guard<std::mutex> lock(_mutex);
+  _prune_expired();
+
+  const auto it = _locations.find(_location_key(subscriber->id, contact->user, contact->host, contact->port.value_or(0)));
+  if (it == _locations.end() || it->second.node_id != node_id || it->second.flow_id != flow_id) return false;
+
+  _locations.erase(it);
+  return true;
+}
+
 std::vector<types::Location> MemoryDatastore::_location_list(std::uint64_t subscriber_id) {
   std::lock_guard<std::mutex> lock(_mutex);
   _prune_expired();
@@ -630,6 +644,11 @@ void MemoryDatastore::subscriber_register(plugins::Executor on, std::shared_ptr<
 void MemoryDatastore::subscriber_unregister(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
                                             plugins::StatusHandler handler) {
   _complete(std::move(on), std::move(handler), _status(_subscriber_unregister(std::move(subscriber), std::move(contact)), "subscriber_unregister"));
+}
+
+void MemoryDatastore::subscriber_unregister_flow(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
+                                                 std::string node_id, std::string flow_id, plugins::Handler<bool> handler) {
+  _complete(std::move(on), std::move(handler), plugins::Result<bool>::success(_subscriber_unregister_flow(subscriber, contact, node_id, flow_id)));
 }
 
 void MemoryDatastore::location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) {

@@ -114,6 +114,8 @@ class RedisDatastore : public Datastore {
                            plugins::StatusHandler handler) override;
   void subscriber_unregister(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
                              plugins::StatusHandler handler) override;
+  void subscriber_unregister_flow(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
+                                  std::string node_id, std::string flow_id, plugins::Handler<bool> handler) override;
   void location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) override;
 
   void call_create(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;
@@ -202,6 +204,18 @@ class RedisDatastore : public Datastore {
   static std::string _presence_aor_index_prefix(types::PresenceRecord::Kind kind);
   static std::string _presence_node_index_prefix();
   static std::string _serialise_presence(const types::PresenceRecord& record);
+
+  // A binding to remove if it names this node and flow: the record as last read, empty for none, and how often it has
+  // changed under the attempt.
+  struct FlowRemoval {
+    std::string key;
+    std::string index;
+    std::string node_id;
+    std::string flow_id;
+    std::string held;
+    int tries = 0;
+  };
+  void _flow_removal(FlowRemoval removal, plugins::Executor on, plugins::Handler<bool> handler);
 
   // A presence record to write, or to delete when there is no value, and what it was last seen to hold.
   struct PresenceChange {

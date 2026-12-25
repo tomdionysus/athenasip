@@ -15,9 +15,11 @@
 #include <boost/asio/steady_timer.hpp>
 #include <boost/json.hpp>
 #include <chrono>
+#include <future>
 #include <optional>
 #include <tuple>
 #include <unordered_set>
+#include <utility>
 
 #include "channel.h"
 #include "events/topics.h"
@@ -256,9 +258,29 @@ void Core::subscriber_register(std::shared_ptr<Subscriber> subscriber, std::shar
   binding.cseq = cseq;
   if (channel) binding.flow_id = channel->flow_id();
 
+  // A connection takes its bindings with it. Two stay: one for push, which is what wakes a client whose connection has
+  // closed (RFC 8599), and one with a Path, whose connection is the edge proxy's and not the client's (RFC 3327).
+  // Noted before the write, so a connection that closes during it is known to have had one.
+  const bool on_stream = channel && channel->is_stream();
+  const bool goes = on_stream && !push && binding.path.empty();
+  if (on_stream) {
+    const auto expires_at = expires_seconds > 0 ? now() + std::chrono::seconds(expires_seconds) : std::chrono::steady_clock::time_point::max();
+    channel->binding_add({subscriber, contact, goes, expires_at});
+  }
+  if (goes) _bindings_unsettled++;
+
+  auto self = shared_from_this();
+
   // The event waits for the write.
   datastore->subscriber_register(_strand, subscriber, std::move(binding), expires_seconds,
-                                 [this, subscriber, contact, channel, handler](plugins::Status status) mutable {
+                                 [this, self, subscriber, contact, channel, handler, goes](plugins::Status status) mutable {
+                                   // The connection closed during the write, and its removal may have reached the store first.
+                                   // A write reported as failed may still have been made.
+                                   if (goes) {
+                                     if (channel->is_closed()) _binding_remove_with_flow(subscriber, contact, channel->flow_id());
+                                     _binding_settled();
+                                   }
+
                                    if (!status.ok) {
                                      _logger->error("Cannot register subscriber " + subscriber->identity->to_string() + " - " + status.error);
                                      if (handler) handler(status);
@@ -278,7 +300,7 @@ void Core::subscriber_register(std::shared_ptr<Subscriber> subscriber, std::shar
 
 void Core::subscriber_unregister(std::shared_ptr<Subscriber> subscriber, std::shared_ptr<SIPUri> contact, std::shared_ptr<Channel> channel,
                                  plugins::StatusHandler handler) {
-  (void)channel;
+  if (channel) channel->binding_drop(*subscriber, *contact);
 
   auto self = shared_from_this();
 
@@ -294,6 +316,45 @@ void Core::subscriber_unregister(std::shared_ptr<Subscriber> subscriber, std::sh
     }
     if (handler) handler(status);
   });
+}
+
+void Core::_binding_remove_with_flow(const std::shared_ptr<Subscriber>& subscriber, const std::shared_ptr<SIPUri>& contact, const std::string& flow_id) {
+  // A client back from the same address and port has the same flow ID, and its newer connection holds the binding now.
+  if (const auto newer = _channels.find(flow_id); newer != _channels.end() && newer->second->holds_binding(*subscriber, *contact)) return;
+
+  _bindings_unsettled++;
+  auto self = shared_from_this();
+  datastore->subscriber_unregister_flow(
+      _strand, subscriber, contact, config->sip_node_id, flow_id, [this, self, subscriber, flow_id](plugins::Result<bool> removed) {
+        const auto aor = subscriber->identity->uri->to_string();
+        if (!removed.ok) {
+          _logger->warn("The binding of " + aor + " on " + flow_id + ", which has closed, is left to expire - " + removed.error);
+        } else if (removed.value) {
+          _logger->debug("Removed the binding of " + aor + " with its connection " + flow_id);
+          events->publish(events::topics::presence_changed(aor), "{\"binding\":\"removed\"}");
+        }
+        _binding_settled();
+      });
+}
+
+void Core::_binding_settled() {
+  if (--_bindings_unsettled > 0) return;
+  if (auto settled = std::exchange(_on_bindings_settled, nullptr)) settled();
+}
+
+bool Core::bindings_settle(std::chrono::milliseconds limit) {
+  auto settled = std::make_shared<std::promise<void>>();
+  auto future = settled->get_future();
+
+  call_on_strand([this, settled]() {
+    if (_bindings_unsettled == 0) {
+      settled->set_value();
+    } else {
+      _on_bindings_settled = [settled]() { settled->set_value(); };
+    }
+  });
+
+  return future.wait_for(limit) == std::future_status::ready;
 }
 
 std::string Core::channel_key(const std::string& transport, const std::string& host, std::uint16_t port) {
@@ -373,6 +434,8 @@ bool Core::channel_unregister(std::string endpoint, std::shared_ptr<Channel> cha
     }
     if (_channel_count > 0) _channel_count--;
   }
+
+  for (const auto& binding : channel->bindings_take()) _binding_remove_with_flow(binding.subscriber, binding.contact, channel->flow_id());
 
   _logger->debug("Unregistered Channel " + endpoint + (removed > 1 ? " and " + std::to_string(removed - 1) + " alias(es)" : ""));
   return true;

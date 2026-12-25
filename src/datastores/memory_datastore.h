@@ -85,8 +85,9 @@ class MemoryDatastore : public Datastore {
                            plugins::StatusHandler handler) override;
   void subscriber_unregister(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
                              plugins::StatusHandler handler) override;
+  void subscriber_unregister_flow(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
+                                  std::string node_id, std::string flow_id, plugins::Handler<bool> handler) override;
   void location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) override;
-
 
   void call_create(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;
   void call_update(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;
@@ -134,8 +135,9 @@ class MemoryDatastore : public Datastore {
 
   bool _subscriber_register(const std::shared_ptr<types::Subscriber>& subscriber, types::Location binding, std::uint32_t expires_seconds);
   bool _subscriber_unregister(std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact);
+  bool _subscriber_unregister_flow(const std::shared_ptr<types::Subscriber>& subscriber, const std::shared_ptr<types::SIPUri>& contact,
+                                   const std::string& node_id, const std::string& flow_id);
   std::vector<types::Location> _location_list(std::uint64_t subscriber_id);
-
 
   bool _call_create(std::shared_ptr<Call> call);
   void _call_prune(std::time_t now);

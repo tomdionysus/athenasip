@@ -523,7 +523,10 @@ void Registrar::_store_binding(std::shared_ptr<SIPMessage> request, std::shared_
         }
 
         if (auto core = _core.lock()) {
-          if (channel) core->qualifier()->watch(subscriber->identity->uri->to_string(), binding.contact, channel->flow_id(), binding.qualify, binding.expires);
+          // A binding whose connection closed during the write has gone with it, and there is nothing to probe.
+          if (channel && !channel->is_closed()) {
+            core->qualifier()->watch(subscriber->identity->uri->to_string(), binding.contact, channel->flow_id(), binding.qualify, binding.expires);
+          }
 
           if (binding.push) {
             core->push_refresher()->watch(subscriber->id, binding.contact, binding.expires);

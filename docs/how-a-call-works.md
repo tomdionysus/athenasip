@@ -51,7 +51,9 @@ A phone tells the node where it is with a REGISTER, for a limited time.
 
 The realm is found from the domain in the REGISTER's `To`. A binding lasts what the phone
 asked for, capped by the realm's `registration_timeout` (5000 seconds for a new realm),
-and the phone refreshes it before it runs out. `GET /api/v1/registrations` lists bindings.
+and the phone refreshes it before it runs out. Over TCP, TLS or WebSocket it also goes as soon
+as the connection it was made on closes, since nothing can reach the phone there any more; UDP
+has no connection to close. `GET /api/v1/registrations` lists bindings.
 
 What the log says:
 

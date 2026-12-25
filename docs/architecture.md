@@ -156,6 +156,13 @@ node takes over when that one stops.
 client registered on lives on one node, recorded as `Location.node_id` and
 `Location.flow_id`.
 
+A binding made over TCP, TLS or WebSocket goes when that connection closes (RFC 5626 section 7).
+The node holding it asks the store to remove it only if it still names that node and flow, so a
+client that has already come back, here or on another node, keeps its new one. Two stay until
+they expire: a binding for push, which is what wakes its client, and one with a Path, whose
+connection is an edge proxy's and not the client's. A stopping node removes its own the same way,
+waiting up to two seconds for the store. A node that dies removes nothing.
+
 Forwarding rules:
 
 - A node that reads a binding it does not own forwards the request, unchanged and still

@@ -49,7 +49,7 @@ client uses the transport and port the node listens on.
 | 403 | `Request from <caller> authenticated as <user> - 403` | The caller proved it is one subscriber but calls as another. The client's `From` and its authentication user name must match. |
 | 403 | `Request from <caller> to <uri>, neither of them here - 403` | Neither end is in a realm on this node, so it will not relay. Usually the caller's domain is not the realm name. |
 | 404 | `No subscriber for <uri> - 404` | Nobody of that name in the callee's realm. |
-| 480 | `No bindings for <uri> - 480` | The callee exists but is not registered. Check `GET /api/v1/registrations`. |
+| 480 | `No bindings for <uri> - 480` | The callee exists but is not registered. Check `GET /api/v1/registrations`. A client on TCP, TLS or WebSocket is registered only while its connection is open: `Removed the binding of <uri> with its connection` in the debug log says it closed. |
 | 480 | `Nothing to send <uri> to - DNS has no SIP service there` | Calling a domain elsewhere that has no SIP service in DNS, or the node has no nameserver. |
 | 480 | `<contact> did not register again within push.timeout - 480` | The callee's phone was pushed and did not wake in time. |
 | 408 | `No response from target - trying the next` | The callee's device did not answer at all, and no other device did better. Often a phone whose NAT mapping has closed: set `behaviour.qualify_interval` (say 30) to keep it open. |

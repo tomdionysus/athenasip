@@ -763,6 +763,11 @@ int main(int argc, char* argv[]) {
         core->server_stop_all();
         core->admin_stop();
 
+        // The connections that just closed take their bindings with them, which needs the store.
+        if (!core->bindings_settle(std::chrono::seconds(2))) {
+          logger->warn("The datastore has not answered - some bindings on this node's connections are left to expire");
+        }
+
         // Replaces the retained status with "stopped".
         core->node_status_stop();
 

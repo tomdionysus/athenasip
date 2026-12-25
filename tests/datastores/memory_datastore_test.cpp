@@ -216,6 +216,27 @@ TEST(MemoryDatastoreTest, UnregisterRemovesOnlyThatContact) {
   EXPECT_FALSE(datastore->subscriber_unregister(subscriber, first));
 }
 
+// A closed connection takes its binding with it only while the binding still names that node and that flow.
+TEST(MemoryDatastoreTest, UnregisterFlowRemovesOnlyABindingThatStillNamesTheFlow) {
+  auto datastore = make_datastore();
+  auto subscriber = make_subscriber(7, "sip:bob@example.com");
+
+  types::Location binding;
+  binding.contact = std::make_shared<types::SIPUri>("sip:bob@192.168.1.50:5060");
+  binding.node_id = "node-a";
+  binding.flow_id = "tcp://192.168.1.50:40001";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  EXPECT_FALSE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-b", "tcp://192.168.1.50:40001"));
+  EXPECT_FALSE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-a", "tcp://192.168.1.50:40002"));
+  EXPECT_EQ(datastore->location_list(7).size(), 1u);
+
+  EXPECT_TRUE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-a", "tcp://192.168.1.50:40001"));
+  EXPECT_TRUE(datastore->location_list(7).empty());
+
+  EXPECT_FALSE(datastore->subscriber_unregister_flow(subscriber, binding.contact, "node-a", "tcp://192.168.1.50:40001"));
+}
+
 TEST(MemoryDatastoreTest, ExpiredRegistrationsAreNotReturned) {
   auto datastore = make_datastore();
 

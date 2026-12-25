@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AdminApi } from '../api/AdminApi';
 import { retryAfter } from '../api/errors';
-import type { Call, CallLeg, CallState } from '../api/types';
+import type { Call, CallLeg, CallRecord, CallState } from '../api/types';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 
@@ -27,13 +27,33 @@ export function callParties(call: Call): { from: string; to: string } {
   };
 }
 
+function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 /** How long a call has been talking, or ringing when it has not been answered. */
 export function callDuration(call: Call, now: number): string {
   const since = call.answered_at ?? call.created_at;
   if (!since) return '-';
-  const seconds = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
-  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  return call.answered_at ? clock : `${clock} unanswered`;
+  const lasted = clock(Math.max(0, Math.floor((now - Date.parse(since)) / 1000)));
+  return call.answered_at ? lasted : `${lasted} unanswered`;
+}
+
+/** The trunks a call came in by and left by, each once. Several when it was forked to more than one. */
+function callTrunks(call: Call): { inward: string[]; outward: string[] } {
+  const named = (originator: boolean) => [...new Set(call.participants
+    .filter((participant) => participant.originator === originator)
+    .flatMap((participant) => participant.trunk ?? []))];
+  return { inward: named(true), outward: named(false) };
+}
+
+function Trunks({ inward, outward }: { inward: string[]; outward: string[] }) {
+  return (
+    <>
+      {inward.length > 0 && <span className="record-detail">In by trunk {inward.join(', ')}</span>}
+      {outward.length > 0 && <span className="record-detail">Out by trunk {outward.join(', ')}</span>}
+    </>
+  );
 }
 
 export type Flow = 'moving' | 'still' | 'unreported' | 'unknown';
@@ -110,6 +130,7 @@ function CallRow({ call, previous, now }: { call: Call; previous?: Call; now: nu
           <span className={`state-dot state-${tone}`} aria-hidden="true" />
           {from} to {to}
         </span>
+        <Trunks {...callTrunks(call)} />
         <span className="record-detail">Call-ID <code>{call.id}</code></span>
         {call.media && call.media.idle_seconds !== null && call.media.idle_seconds >= 5 && (
           <span className="record-detail">No media in either direction for {call.media.idle_seconds}s.</span>
@@ -130,6 +151,60 @@ function CallRow({ call, previous, now }: { call: Call; previous?: Call; now: nu
   );
 }
 
+function EndedCallRow({ record }: { record: CallRecord }) {
+  return (
+    <li className="record-row">
+      <div className="record-main" role="group" aria-label={`Ended call ${record.id}`}>
+        <span className="record-name">{record.caller || 'unknown caller'} to {record.callee || 'unknown callee'}</span>
+        {record.ended_at && <span className="record-detail">Ended {new Date(record.ended_at).toLocaleString()}</span>}
+        <Trunks
+          inward={record.caller_trunk ? [record.caller_trunk] : []}
+          outward={record.callee_trunk ? [record.callee_trunk] : []}
+        />
+        {record.nodes.length > 0 && <span className="record-detail">Carried by {record.nodes.join(', ')}</span>}
+        <span className="record-detail">Call-ID <code>{record.id}</code></span>
+      </div>
+      {/* A duration of 0 is also a call answered and hung up within the second. */}
+      <span className="record-tag">{record.answered_at ? clock(record.duration) : 'Not answered'}</span>
+    </li>
+  );
+}
+
+/** The newest calls that have ended, from the whole cluster, read again whenever `ended` changes. */
+function EndedCalls({ api, ended }: { api: AdminApi; ended: number }) {
+  const result = useRefreshableAsync((signal) => api.listCallRecords(undefined, signal), [api]);
+  const { refresh } = result;
+  const [seen, setSeen] = useState(ended);
+  useEffect(() => {
+    if (ended === seen) return;
+    setSeen(ended);
+    refresh();
+  }, [ended, seen, refresh]);
+
+  return (
+    <section className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Ended calls</h2>
+          <p>The last hundred calls to end, on any node, newest first. A call that never rang is not kept.</p>
+        </div>
+        <button className="secondary-button" type="button" aria-label="Refresh ended calls" onClick={refresh} disabled={result.refreshing}>
+          {result.refreshing ? 'Refreshing...' : 'Refresh'}
+        </button>
+      </div>
+
+      {result.error && <ErrorMessage error={result.error} />}
+      {!result.value ? (result.loading && <Loading />) : result.value.length === 0 ? (
+        <Empty>No ended calls on record.</Empty>
+      ) : (
+        <ul className="record-list">
+          {result.value.map((record) => <EndedCallRow key={record.id} record={record} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /**
  * The calls this node is carrying, polled every `POLL_MS`.
  *
@@ -140,8 +215,12 @@ function CallRow({ call, previous, now }: { call: Call; previous?: Call; now: nu
 export function CallsScreen({ api }: { api: AdminApi }) {
   const result = useRefreshableAsync((signal) => api.listCalls(signal), [api]);
   const { refresh } = result;
-  const [samples, setSamples] = useState<{ current?: Call[]; previous?: Call[] }>({});
-  if (result.value !== samples.current) setSamples({ current: result.value, previous: samples.current });
+  const [samples, setSamples] = useState<{ current?: Call[]; previous?: Call[]; ended: number }>({ ended: 0 });
+  if (result.value !== samples.current) {
+    const live = new Set(result.value?.map((call) => call.id));
+    const gone = result.value ? (samples.current ?? []).filter((call) => !live.has(call.id)).length : 0;
+    setSamples({ current: result.value, previous: samples.current, ended: samples.ended + gone });
+  }
 
   // A 429 holds the poll for as long as the node asked, then reads once and resumes.
   const holdFor = retryAfter(result.error);
@@ -187,6 +266,8 @@ export function CallsScreen({ api }: { api: AdminApi }) {
           </ul>
         )}
       </section>
+
+      <EndedCalls api={api} ended={samples.ended} />
     </>
   );
 }

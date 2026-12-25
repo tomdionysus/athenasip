@@ -271,6 +271,38 @@ TEST(CallsApiTest, CallRecordsListTheCallsThatHaveEndedNewestFirst) {
   EXPECT_EQ(f.get("/api/v1/call-records", "").status, 401u);
 }
 
+// A record says which trunk each side of the call ran over, as the live call did, and null for a side that ran over none.
+TEST(CallsApiTest, ACallRecordNamesTheTrunkEachSideRanOver) {
+  CallsFixture f;
+
+  auto out = f.add_call("out-by-acme");
+  auto in = f.add_call("in-by-acme");
+
+  f.on_strand([&]() {
+    out->state = Call::State::Closed;
+    out->ended_at = 1790000900;
+    out->participants[1].trunk = "acme";
+
+    in->state = Call::State::Closed;
+    in->ended_at = 1790000065;
+    in->participants[0].trunk = "acme";
+  });
+
+  const auto response = f.get("/api/v1/call-records");
+  ASSERT_EQ(response.status, 200u);
+
+  const auto records = response.json().as_array();
+  ASSERT_EQ(records.size(), 2u);
+
+  ASSERT_TRUE(records[0].as_object().contains("caller_trunk"));
+  ASSERT_TRUE(records[0].as_object().contains("callee_trunk"));
+  EXPECT_TRUE(records[0].at("caller_trunk").is_null());
+  EXPECT_EQ(records[0].at("callee_trunk").as_string(), "acme");
+
+  EXPECT_EQ(records[1].at("caller_trunk").as_string(), "acme");
+  EXPECT_TRUE(records[1].at("callee_trunk").is_null());
+}
+
 TEST(CallsApiTest, ReadingCallsTakesACredential) {
   CallsFixture f;
 

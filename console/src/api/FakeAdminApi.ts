@@ -533,6 +533,7 @@ export class FakeAdminApi implements AdminApi {
     const { age_s, answered_age_s, media, ...rest } = call;
     return {
       ...rest,
+      participants: rest.participants.map((participant) => ({ trunk: null, ...participant })),
       created_at: instant(age_s),
       answered_at: instant(answered_age_s),
       media: media && {
@@ -564,6 +565,8 @@ export class FakeAdminApi implements AdminApi {
       const now = Date.now();
       const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
       return this.records.slice(0, limit).map(({ ended_ago_s, rang_s, answered, ...record }) => ({
+        caller_trunk: null,
+        callee_trunk: null,
         ...record,
         ended_at: at(ended_ago_s),
         answered_at: record.duration || answered ? at(ended_ago_s + record.duration) : null,

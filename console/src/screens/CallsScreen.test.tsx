@@ -106,6 +106,64 @@ describe('CallsScreen', () => {
     expect(screen.queryByText('Not relayed')).toBeNull();
   });
 
+  it('names the trunk a live call came in or went out by, and none for a call that used none', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval'] });
+    const api = new FakeAdminApi();
+    const [a, b] = call().participants;
+    vi.spyOn(api, 'listCalls').mockResolvedValue([
+      call({ id: 'out@x', participants: [{ ...a, trunk: null }, { ...b, trunk: 'acme' }] }),
+      call({ id: 'in@x', participants: [{ ...a, trunk: 'backup' }, { ...b, trunk: null }] }),
+      call({ id: 'neither@x', participants: [{ ...a, trunk: null }, { ...b, trunk: null }] }),
+      // A node older than trunks does not say.
+      call({ id: 'old@x' }),
+    ]);
+    render(<CallsScreen api={api} />);
+    expect((await screen.findByRole('group', { name: 'out@x' })).textContent).toContain('Out by trunk acme');
+    expect(screen.getByRole('group', { name: 'in@x' }).textContent).toContain('In by trunk backup');
+    expect(screen.getByRole('group', { name: 'neither@x' }).textContent).not.toContain('trunk');
+    expect(screen.getByRole('group', { name: 'old@x' }).textContent).not.toContain('trunk');
+  });
+
+  it('lists the calls that have ended, with how long they lasted and the trunk they used', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval'] });
+    const api = new FakeAdminApi();
+    const record = {
+      created_at: '2026-10-01T10:00:00.000Z', ended_at: '2026-10-01T10:03:10.000Z',
+      caller: 'sip:a@x', callee: 'sip:+15550100@carrier.example', nodes: ['node-a', 'node-b'], media_engine: null,
+    };
+    vi.spyOn(api, 'listCallRecords').mockResolvedValue([
+      { ...record, id: 'talked@x', answered_at: '2026-10-01T10:00:05.000Z', duration: 185, caller_trunk: null, callee_trunk: 'acme' },
+      { ...record, id: 'missed@x', answered_at: null, duration: 0 },
+      // Answered and hung up within the second.
+      { ...record, id: 'brief@x', answered_at: '2026-10-01T10:03:10.000Z', duration: 0, caller_trunk: 'backup', callee_trunk: null },
+    ]);
+    render(<CallsScreen api={api} />);
+    const talked = (await screen.findByRole('group', { name: 'Ended call talked@x' })).closest('li')!;
+    expect(talked.textContent).toContain('sip:a@x to sip:+15550100@carrier.example');
+    expect(talked.textContent).toContain('3:05');
+    expect(talked.textContent).toContain('Out by trunk acme');
+    expect(talked.textContent).toContain('node-a, node-b');
+    const missed = screen.getByRole('group', { name: 'Ended call missed@x' }).closest('li')!;
+    expect(missed.textContent).toContain('Not answered');
+    expect(missed.textContent).not.toContain('trunk');
+    const brief = screen.getByRole('group', { name: 'Ended call brief@x' }).closest('li')!;
+    expect(brief.textContent).toContain('0:00');
+    expect(brief.textContent).toContain('In by trunk backup');
+  });
+
+  it('reads the ended calls again when a live one ends, and not at every poll', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = new FakeAdminApi();
+    const listCallRecords = vi.spyOn(api, 'listCallRecords');
+    render(<CallsScreen api={api} />);
+    await screen.findByText('Not relayed');
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 2); });
+    expect(listCallRecords).toHaveBeenCalledTimes(1);
+    api.endCallElsewhere('3848276298220188511@203.0.113.40');
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 2); });
+    expect(listCallRecords).toHaveBeenCalledTimes(2);
+  });
+
   it('stops polling for as long as a 429 asks, then reads again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const api = new FakeAdminApi();

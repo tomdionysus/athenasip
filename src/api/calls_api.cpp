@@ -304,6 +304,8 @@ boost::json::object CallsAPI::_record_json(const Call& call) {
 
   out["caller"] = nullptr;
   out["callee"] = nullptr;
+  out["caller_trunk"] = nullptr;
+  out["callee_trunk"] = nullptr;
 
   // The nodes that carried it, the caller's first, each once.
   boost::json::array nodes;
@@ -319,6 +321,7 @@ boost::json::object CallsAPI::_record_json(const Call& call) {
   for (const auto& participant : call.participants) {
     const auto uri = participant.identity && participant.identity->uri ? participant.identity->uri->to_string() : std::string();
     out[participant.originator ? "caller" : "callee"] = uri;
+    if (!participant.trunk.empty()) out[participant.originator ? "caller_trunk" : "callee_trunk"] = participant.trunk;
     add_node(participant.node_id);
   }
   out["nodes"] = std::move(nodes);

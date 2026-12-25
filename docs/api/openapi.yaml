@@ -2213,7 +2213,7 @@ components:
 
     CallRecord:
       type: object
-      required: [id, created_at, answered_at, ended_at, duration, caller, callee, nodes, media_engine]
+      required: [id, created_at, answered_at, ended_at, duration, caller, callee, caller_trunk, callee_trunk, nodes, media_engine]
       properties:
         id:
           type: string
@@ -2237,6 +2237,14 @@ components:
         callee:
           type: string
           nullable: true
+        caller_trunk:
+          type: string
+          nullable: true
+          description: The trunk the call came in by, by name, or null
+        callee_trunk:
+          type: string
+          nullable: true
+          description: The trunk the call left by, by name, or null
         nodes:
           type: array
           description: The nodes that carried the call, the caller's first

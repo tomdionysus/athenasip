@@ -1001,6 +1001,9 @@ Unblocked since the console moved into this repository (2026-11-20):
             as they are. Our release notes name the change for the API paths it touches.
           - No page is released or deployed before it follows the design (the maintainer's order, relayed); a change of the
             API alone may merge to `develop`.
+            Asked of the coordinating session, 2026-12-25, not answered: whether that holds back node-b's fix release. The Debian package
+            holds no page; node-b's is an older build in `/usr/local/share/athenasip/admin`, served whenever the node runs. We
+            propose the package alone, that page left as it is, and no new one until step A is done.
           - `softphone.html`, the harness's page, is a file at the base, which the design does not allow. Our leaning: take it out of the
             admin's build, since a live admin needs no harness; the e2e fixture and `test/interop/browser.sh` then load it from
             its own build, with the same query string.

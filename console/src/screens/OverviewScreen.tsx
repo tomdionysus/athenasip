@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { AdminApi } from '../api/AdminApi';
 import { ApiError } from '../api/errors';
-import type { ClusterNode, Health, NodeTransport } from '../api/types';
+import type { ClusterNode, Health, NodePolicy, NodeTransport } from '../api/types';
 import { isEncrypted } from '../api/types';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { ErrorMessage, Loading } from '../components/Status';
@@ -36,6 +36,27 @@ export function selfNode(nodes: readonly ClusterNode[]): ClusterNode | undefined
   return nodes.find((node) => node.self) ?? nodes[0];
 }
 
+/** What a policy decides by: its scripts, or for one without scripts the driver, whatever its version. */
+function policyRules({ driver, fingerprint }: NodePolicy): string {
+  return fingerprint ?? driver.split(' ')[0];
+}
+
+/** A policy in words, its fingerprint cut to the twelve characters the node logs. */
+function policyLabel({ driver, fingerprint }: NodePolicy): string {
+  return fingerprint ? `${driver}, scripts ${fingerprint.slice(0, 12)}` : driver;
+}
+
+/**
+ * The IDs of the serving nodes whose routing policy is not the one most of
+ * them run. With no majority nothing says which is right, so it is all of them.
+ */
+export function oddPolicies(nodes: readonly ClusterNode[]): string[] {
+  const reporting = nodes.flatMap(({ id, policy, stale, status }) =>
+    policy && !stale && status !== 'stopped' && status !== 'down' ? [{ id, rules: policyRules(policy) }] : []);
+  const runningAs = (rules: string) => reporting.filter((node) => node.rules === rules).length;
+  return reporting.filter(({ rules }) => runningAs(rules) * 2 <= reporting.length).map(({ id }) => id);
+}
+
 /**
  * What this node is and whether it is serving.
  *
@@ -52,6 +73,7 @@ export function OverviewScreen({ api }: { api: AdminApi }) {
   const refresh = () => { health.refresh(); nodes.refresh(); registrations.refresh(); realms.refresh(); };
   const refreshing = health.refreshing || nodes.refreshing || registrations.refreshing || realms.refreshing;
   const self = nodes.value && selfNode(nodes.value);
+  const odd = oddPolicies(nodes.value ?? []);
 
   return (
     <>
@@ -106,7 +128,13 @@ export function OverviewScreen({ api }: { api: AdminApi }) {
         {notForThisLogin(nodes.error)
           ? <p className="field-hint">This login&apos;s roles do not include the node&apos;s status.</p>
           : nodes.error && <ErrorMessage error={nodes.error} />}
-        {!nodes.value ? (nodes.loading && <Loading />) : (
+        {odd.length > 0 && (
+          <p className="field-hint field-problem">
+            The nodes do not all run the same routing policy, so a call may be routed differently
+            by each. Copy the same scripts to every node and reload each.
+          </p>
+        )}
+        {!nodes.value ?(nodes.loading && <Loading />) : (
           <ul className="record-list">
             {nodes.value.map((node) => {
               const state = nodeState(node);
@@ -118,7 +146,9 @@ export function OverviewScreen({ api }: { api: AdminApi }) {
                       {node.id}
                     </span>
                     {node.at && <span className="record-detail">Reported {new Date(node.at).toLocaleString()}</span>}
+                    {node.policy && <span className="record-detail">Policy: {policyLabel(node.policy)}</span>}
                   </div>
+                  {odd.includes(node.id) && <span className="record-tag state-tag-warn">Different policy</span>}
                   {node.self && <span className="record-tag">This node</span>}
                   {node.version && <span className="record-tag">{node.version}</span>}
                   <span className={`record-tag state-tag-${state.tone}`}>{state.label}</span>

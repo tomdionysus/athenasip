@@ -153,7 +153,7 @@ for one request.
 | 500 | `The policy could not route <method> to <uri> - <file>:<line>: <error>`, with a traceback; `The policy could not authorise ...` from `authorize` | A hook raised. A failing `on_failure` is taken as `"next"` instead. |
 | 500 | `route() ran past its limit of <n> instructions` or `route() took longer than <n> ms` | A loop that does not end, or a store that is slow. Raise `policy.lua.instruction_limit` or `timeout_ms` only for a script that needs it. |
 | A change to a script makes no difference | `The policy did not reload, and the rules in force stay - <error>` | The new scripts did not load; the old ones still run. Or the node was never told: `systemctl reload athenasip`. |
-| Nodes of a cluster decide differently | Their `policy.fingerprint` in the node status differs | They run different scripts. Copy the same ones to each and reload each. |
+| Nodes of a cluster decide differently | Their `policy.fingerprint` in the node status differs, and the console's Overview marks them | They run different scripts. Copy the same ones to each and reload each. |
 
 ## Trunks
 

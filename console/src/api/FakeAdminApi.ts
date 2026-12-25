@@ -400,11 +400,11 @@ export class FakeAdminApi implements AdminApi {
 
   nodes(signal?: AbortSignal): Promise<ClusterNode[]> {
     return this.settle(STATUS, () => [
-      { id: 'sip-0001', self: true, status: 'ok', version: '0.7.0', transports: FAKE_TRANSPORTS },
+      { id: 'sip-0001', self: true, status: 'ok', version: '0.7.0', transports: FAKE_TRANSPORTS, policy: { driver: 'builtin 1.0.0' } },
       // A node that went quiet: still listed, so it can be told from one never heard of.
       {
         id: 'sip-0002', self: false, status: 'ok', stale: true, version: '0.7.0',
-        at: new Date(Date.now() - 95_000).toISOString(), transports: FAKE_TRANSPORTS_2,
+        at: new Date(Date.now() - 95_000).toISOString(), transports: FAKE_TRANSPORTS_2, policy: { driver: 'builtin 1.0.0' },
       },
     ], signal);
   }

@@ -159,6 +159,15 @@ export interface ClusterNode {
   at?: string;
   /** One per enabled SIP transport. A transport that is off is absent, not listed as off. */
   transports: NodeTransport[];
+  /** The routing policy the node runs; absent for a node that has reported none. */
+  policy?: NodePolicy;
+}
+
+export interface NodePolicy {
+  /** The driver and its version, such as `lua 1.0.0`. */
+  driver: string;
+  /** SHA-256 of the scripts loaded; absent for a policy without scripts. */
+  fingerprint?: string;
 }
 
 /** What the media engine is asked to produce for a leg that has not said what it speaks. */

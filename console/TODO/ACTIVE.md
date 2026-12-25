@@ -103,7 +103,9 @@ Not reopened without asking the maintainer.
 - **Truth on the server.** No state that matters only in the browser; nothing shown the API
   cannot supply. Nothing added to the API for the UI's sake.
 - **Low dependency.** React, React Router, JsSIP, hand-written CSS. Playwright is dev only.
-- **Secrets.** Tokens and passwords in memory only. The phone remembers its SIP address,
+- **Secrets.** Tokens and passwords in memory only. (Once this console moves onto the shared page of
+  `tir-admin-ui`, that page keeps the token in `sessionStorage` for the tab, on the maintainer's
+  word of 2026-12-25; not before.) The phone remembers its SIP address,
   WebSocket and devices, never a password.
 - **The API seam.** Only `HttpAdminApi` knows HTTP. `FakeAdminApi` serves development and
   every test. Screens take their `AdminApi` as a prop.

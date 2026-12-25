@@ -28,10 +28,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on
   `feature/binding-close` (worktree `build/dtmf`), with node-b's mend merged into it. The new binding tests ran red against
   stub bodies on jupiter (2026-12-25): 10 failed as they should, 6 that guard bindings which stay passed. Both together
-  are being built, then the whole suite once (`build/flows/green-run.sh`, log
-  `/root/athenasip-repin/build-close-green.log`, releases the claim by itself). The build ran on without its claim, so its
-  container `athenasip-green` was paused at 20:04Z at 72%; a wait in jupiter's queue unpauses it (`docker unpause
-  athenasip-green`, only with two cores claimed). Then the Redis tests' red, the record, the
+  are to be built, then the whole suite once. The first build ran on without its claim, so its container was paused at 73%
+  at 20:04Z; jupiter went down at 20:14Z and came back at 20:41Z (cause not known), which removed the container but not the
+  objects. A wait for two of jupiter's cores is queued; when it is granted, `build/flows/green-now.sh <worktree>
+  close-green` finishes the build, runs the suite and releases the claim (log
+  `/root/athenasip-repin/build-close-green.log`). Then the Redis tests' red, the record, the
   merge into `develop`, and the four things for node-b taken to the coordinating session together.
 - In progress beside it: `--print-config` masks its secrets, on `feature/print-config-mask` (worktree `build/mask`, off
   `develop`). Tests, code and docs are written, uncommitted, and nothing is built or run yet: `build/flows/red-mask/`

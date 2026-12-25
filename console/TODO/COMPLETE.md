@@ -4,6 +4,8 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **The automated browser call rings (2026-12-25).** The callee waits 3 s before answering (`ATHENA_INTEROP_RING_SECONDS`)
+  in the second call, and both ends are checked to be still ringing, so a call that fails only after ringing is caught.
 - **A new realm's nonces last 5 minutes (2026-12-25).** The console filled in an hour, where the server's default is 300 s.
   Realms already made keep what they have: set Nonce lifetime in the realm's dialogue.
 - **Key presses and the limit on phones (2026-12-25).** A realm and a subscriber say how phones send key presses (DTMF):

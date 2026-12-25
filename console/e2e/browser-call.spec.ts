@@ -11,8 +11,9 @@ import type { SoftphoneReadout } from '../src/softphone/page';
  * The server's harness asserts on rtpengine's counters; this asserts on the
  * browsers' own.
  *
- * Every wait is a predicate over the page's readout, except the fixed pause
- * that lets media flow before its counters are read.
+ * Every wait is a predicate over the page's readout, except two fixed pauses:
+ * one lets a call ring before it is answered, the other lets media flow before
+ * its counters are read.
  */
 
 declare global {
@@ -101,12 +102,14 @@ test('the first subscriber calls the second, and the caller hangs up', async ({ 
 });
 
 test('the second subscriber calls the first, and the callee hangs up', async ({ browser }, info) => {
+  test.setTimeout(info.timeout + fixture.ringSeconds * 1000);
   const [calleeUser, callerUser] = fixture.subscribers;
   const callee = await open(browser, calleeUser, {});
   const caller = await open(browser, callerUser, { target: sipUri(fixture, calleeUser) });
 
   await caller.page.evaluate((target) => window.__athenaSoftphone!.call(target), sipUri(fixture, calleeUser));
   await callee.page.waitForFunction(() => window.__athenaSoftphone?.state().call === 'incoming');
+  await ring(caller.page, callee.page);
   await callee.page.getByTestId('softphone-answer').click();
   await connected(caller.page);
   await connected(callee.page);
@@ -148,6 +151,19 @@ async function open(browser: Parameters<Parameters<typeof test>[2]>[0]['browser'
   const state = await readState(page);
   expect(state.registration, `${user}: ${state.notice ?? 'registration failed'}`).toBe('registered');
   return { user, page };
+}
+
+/**
+ * Lets the call ring as long as a person would take, and checks both ends still are. An answer
+ * within milliseconds hides what goes wrong only once a call has rung, as a DTLS role once did.
+ */
+async function ring(caller: Page, callee: Page): Promise<void> {
+  await caller.waitForFunction(() => ['ringing', 'failed', 'ended'].includes(window.__athenaSoftphone?.state().call ?? ''));
+  await caller.waitForTimeout(fixture.ringSeconds * 1000);
+  for (const [name, page, expected] of [['caller', caller, 'ringing'], ['callee', callee, 'incoming']] as const) {
+    const state = await readState(page);
+    expect(state.call, `${name}, after ringing ${fixture.ringSeconds} s: ${state.notice ?? state.cause ?? 'no cause given'}`).toBe(expected);
+  }
 }
 
 async function connected(page: Page): Promise<void> {

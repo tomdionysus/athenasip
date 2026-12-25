@@ -17,6 +17,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
 - The console gives a new realm the node's nonce lifetime, 300 s, not 3600 s (2026-12-25, in `TODO/COMPLETED.md`). Realms
   already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
+- The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
+- Next, in order: the Phone's `registration.expires` and then its flows (`console/TODO/ACTIVE.md`, The phone, has the
+  design), and the round of questions to the maintainer: bindings that outlive their connection (A binding outlives the
+  connection it was made on, below) and whether `--print-config` masks secrets (Waiting on the maintainer).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -58,7 +62,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of The console (the ringing call),
+- Next, in order: the rest of The console (the Phone's registration),
   Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
@@ -769,9 +773,6 @@ Built 2026-10-26, and proved against rtpengine by the sipp scenarios 2026-12-24 
 
 Unblocked since the console moved into this repository (2026-11-20):
 
-- [ ] Ring the automated browser call: `browser.sh` answers within milliseconds and so
-      never rang long enough to hit the DTLS-role bug the live call found; a delay of a
-      few seconds before the callee answers would have caught it. A knob on the spec.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard
       rule): Lugh is on Dannan 0.12 on its `develop` and `lugh_client` builds on it (0.7.0 was in
       its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C
@@ -812,6 +813,24 @@ Unblocked since the console moved into this repository (2026-11-20):
         so change it in one minor release or serve both for one; which area each role maps to in
         `athenasip:<area>.write`; and whether the softphone and the subscriber's pages belong in an
         administration console at all, a question of purpose only.
+
+### A binding outlives the connection it was made on (found 2026-12-25)
+
+Found by reading, for the console's "the Phone unregisters on tab close" (the maintainer, 2026-10-11); not reproduced yet.
+
+- When a connection closes, the node forgets the flow (`Core::channel_unregister`) and leaves the binding in the store
+  until it expires. Until then a call to it goes 430 and then 480, presence shows the subscriber there, and the binding
+  counts towards `registration_max_bindings`. RFC 5626 section 7: on a flow known to be gone, a TCP socket closing for
+  one, "the proxy MUST invalidate all the bindings in the target set that use that flow". It is not among the known
+  deviations above.
+- The browser cannot do it alone. JsSIP sends every un-REGISTER unsigned and signs it only after the 401, and a closing
+  page is gone by then. A crash or a lost network sends nothing at all.
+- Recommended: the node removes the binding when its connection closes, if the client registered with outbound (`reg-id` and
+  an instance) or over a WebSocket, whose Contact nothing else can reach (RFC 7118). It keeps a TCP or TLS binding made
+  without outbound, which its Contact still reaches; one with push parameters, which a push wakes; and UDP, whose
+  flows are reopened. The store removes it only while it still names that flow and node, in one step, so a client that has
+  already come back keeps its new one: an optional call in the plugin contract. AthenaPhone's session is told first.
+- [ ] The maintainer's word on that, then tests first.
 
 ### Smaller, unblocked
 

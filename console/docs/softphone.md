@@ -131,6 +131,7 @@ Each test writes its descriptions, state history and counters to `e2e/results/`.
 | `ATHENA_INTEROP_WS_URL` | `ws://127.0.0.1:<ws port>` | The socket, outright. |
 | `ATHENA_INTEROP_RTPENGINE_ADVERTISE` | the public address | The address rtpengine advertises. Any other value selects the relay phase. |
 | `ATHENA_INTEROP_TURN_MIN`, `_MAX` | none | coturn's relay port range. Required in the relay phase. |
+| `ATHENA_INTEROP_RING_SECONDS` | `3` | How long the second call rings before it is answered. The first answers at once. |
 
 If the default ports are taken, `up.sh` suggests alternates, and `browser.sh` passes every
 `ATHENA_INTEROP_*` through:

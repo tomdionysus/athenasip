@@ -26,11 +26,14 @@ import type {
   Role,
   SessionInfo,
   SubscriberLine,
+  CreateTrunk,
+  Trunk,
   UpdateSubscriber,
   UpdateAdminUser,
   UpdateRealm,
+  UpdateTrunk,
 } from './types';
-import { MEDIA_PROFILES, QUALIFY_MAX, QUALIFY_MIN, ROLES } from './types';
+import { MEDIA_PROFILES, QUALIFY_MAX, QUALIFY_MIN, ROLES, TRUNK_EXPIRES_MAX, TRUNK_EXPIRES_MIN, TRUNK_NAME } from './types';
 
 /** The server's shipped `behaviour:` defaults, which a realm inherits where it sets nothing. */
 const SERVER_BEHAVIOUR: BehaviourEffective = { media_anchor: true, media_profile: 'mirror', qualify_interval: 0, rewrite_contact: false };
@@ -62,6 +65,7 @@ const REALMS: readonly Role[] = ['manage-realms'];
 const REALMS_READ: readonly Role[] = ['manage-realms', 'manage-realm-subscribers'];
 const SUBSCRIBERS: readonly Role[] = ['manage-realm-subscribers'];
 const USERS: readonly Role[] = ['manage-admin-users'];
+const TRUNKS: readonly Role[] = ['manage-trunks'];
 /** Any authenticated caller. */
 const ANYONE: readonly Role[] = [];
 
@@ -104,6 +108,7 @@ export class FakeAdminApi implements AdminApi {
   private reoffers: Array<Omit<MediaReoffer, 'last_at'> & { age_s: number }> = [{
     subscriber: 'sip:reception@example.org', rejected: 'webrtc', took: 'rtp', count: 2, age_s: 420, suggested_media_profile: 'rtp',
   }];
+  private trunks: StoredTrunk[] = TRUNK_RECORDS.map((trunk) => structuredClone(trunk));
   private readonly madeAt = Date.now();
   private users: StoredUser[];
   /** Session token to username and expiry. */
@@ -600,6 +605,63 @@ export class FakeAdminApi implements AdminApi {
     }), signal);
   }
 
+  private trunk(name: string): StoredTrunk {
+    const trunk = this.trunks.find((candidate) => same(candidate.name, name));
+    if (!trunk) throw new ApiError(`no trunk ${name}`, 404, 'not_found');
+    return trunk;
+  }
+
+  private presentTrunk({ reported, ...trunk }: StoredTrunk): Trunk {
+    const now = Date.now();
+    return {
+      ...trunk,
+      registration: reported && trunk.register.enabled ? {
+        node: reported.node,
+        state: reported.state,
+        detail: reported.detail,
+        expires_at: reported.expires_in_s ? Math.floor(now / 1000) + reported.expires_in_s : 0,
+        at: new Date(now - reported.age_s * 1000).toISOString(),
+      } : null,
+    };
+  }
+
+  listTrunks(signal?: AbortSignal): Promise<Trunk[]> {
+    return this.settle(TRUNKS, () => this.trunks.map((trunk) => this.presentTrunk(trunk)), signal);
+  }
+
+  createTrunk(trunk: CreateTrunk, signal?: AbortSignal): Promise<Trunk> {
+    return this.settle(TRUNKS, () => {
+      const { name, ...settings } = trunk;
+      if (typeof name !== 'string' || !TRUNK_NAME.test(name)) {
+        throw refused("name is required: letters, digits, '.', '-' and '_', at most 64");
+      }
+      if (this.trunks.some((candidate) => same(candidate.name, name))) throw new ApiError(`trunk ${name} already exists`, 409, 'conflict');
+      const created = changedTrunk({
+        name, uri: '', proxy: '', username: '', password_set: false, register: { enabled: false, expires: 300, contact_user: '' },
+        inbound_addresses: [], tls_ca: '', tls_allow_rsa: false, attributes: {}, created_at: Math.floor(Date.now() / 1000), reported: null,
+      }, settings);
+      this.trunks.push(created);
+      return this.presentTrunk(created);
+    }, signal);
+  }
+
+  updateTrunk(name: string, changes: UpdateTrunk, signal?: AbortSignal): Promise<Trunk> {
+    return this.settle(TRUNKS, () => {
+      const trunk = this.trunk(name);
+      const changed = changedTrunk(trunk, changes);
+      this.trunks = this.trunks.map((candidate) => (candidate === trunk ? changed : candidate));
+      return this.presentTrunk(changed);
+    }, signal);
+  }
+
+  deleteTrunk(name: string, signal?: AbortSignal): Promise<void> {
+    return this.settle(TRUNKS, () => {
+      const trunk = this.trunk(name);
+      this.trunks = this.trunks.filter((candidate) => candidate !== trunk);
+      return undefined;
+    }, signal);
+  }
+
   /** Ends a call, for tests. Not part of `AdminApi`. */
   endCallElsewhere(id: string): void {
     this.calls = this.calls.filter((call) => call.id !== id);
@@ -734,6 +796,58 @@ function same(a: string, b: string): boolean {
 function publicUser({ password: _password, ...user }: StoredUser): AdminUser {
   return { ...user, roles: [...user.roles] };
 }
+
+function refused(message: string): ApiError {
+  return new ApiError(message, 400, 'invalid_request');
+}
+
+/** A trunk as held, its registration's times as offsets from now. The password itself is not kept. */
+type StoredTrunk = Omit<Trunk, 'registration'> & {
+  reported: { node: string; state: 'registering' | 'registered' | 'failed'; detail: string; expires_in_s: number; age_s: number } | null;
+};
+
+const SIP_URI = /^sips?:([^@\s]+@)?[^@\s;?]+/i;
+const ADDRESS = /^(\d{1,3}(\.\d{1,3}){3}(\/([12]?\d|3[0-2]))?|[0-9a-f]*:[0-9a-f:.]*(\/(\d{1,2}|1[01]\d|12[0-8]))?)$/i;
+
+/** A trunk with changes made to it, or the node's 400, which changes nothing. The rules are `src/api/trunks_api.cpp`'s. */
+function changedTrunk(trunk: StoredTrunk, { password, register, ...changes }: UpdateTrunk): StoredTrunk {
+  if ('name' in changes) throw refused("a trunk's name cannot change; create another");
+  const changed: StoredTrunk = { ...trunk, ...changes, register: { ...trunk.register, ...register } };
+  if (password !== undefined) changed.password_set = password !== '';
+  if (!changed.uri) throw refused('uri is required');
+  if (!SIP_URI.test(changed.uri)) throw refused('uri is a sip: or sips: URI with a host');
+  if (changed.proxy && !SIP_URI.test(changed.proxy)) throw refused('proxy is a sip: or sips: URI with a host');
+  const { enabled, expires, contact_user } = changed.register;
+  if (!Number.isInteger(expires) || expires < TRUNK_EXPIRES_MIN || expires > TRUNK_EXPIRES_MAX) {
+    throw refused(`register.expires is ${TRUNK_EXPIRES_MIN} to ${TRUNK_EXPIRES_MAX} seconds`);
+  }
+  const wrong = changed.inbound_addresses.find((address) => !ADDRESS.test(address));
+  if (wrong !== undefined) throw refused(`inbound_addresses: ${wrong} is not an address or CIDR range`);
+  if (changed.attributes === null || typeof changed.attributes !== 'object' || Array.isArray(changed.attributes)) throw refused('attributes is an object');
+  if (enabled && !changed.username && !contact_user) throw refused('a trunk that registers needs a username or a contact_user to register as');
+  return changed;
+}
+
+/** One registered, one whose registration fails, and a PBX known by its address. */
+const TRUNK_RECORDS: StoredTrunk[] = [
+  {
+    name: 'acme', uri: 'sip:sip.acme.example;transport=tls', proxy: '', username: '442079460000', password_set: true,
+    register: { enabled: true, expires: 300, contact_user: '' }, inbound_addresses: ['203.0.113.0/24'], tls_ca: '', tls_allow_rsa: false,
+    attributes: { prefixes: ['+44'], priority: 100 }, created_at: 1_760_000_000,
+    reported: { node: 'sip-0001', state: 'registered', detail: '', expires_in_s: 240, age_s: 60 },
+  },
+  {
+    name: 'backup', uri: 'sip:sip.backup.example', proxy: '', username: 'athena', password_set: true,
+    register: { enabled: true, expires: 600, contact_user: '' }, inbound_addresses: [], tls_ca: '', tls_allow_rsa: false,
+    attributes: {}, created_at: 1_760_000_000,
+    reported: { node: 'sip-0001', state: 'failed', detail: 'no answer', expires_in_s: 0, age_s: 20 },
+  },
+  {
+    name: 'office-pbx', uri: 'sip:198.51.100.7', proxy: '', username: '', password_set: false,
+    register: { enabled: false, expires: 300, contact_user: '' }, inbound_addresses: ['198.51.100.7'], tls_ca: '', tls_allow_rsa: false,
+    attributes: {}, created_at: 1_760_000_000, reported: null,
+  },
+];
 
 /** What the probes of each seeded binding have found. */
 const QUALIFY_SEEN: Record<string, { answered_age_s?: number; unanswered: number; said?: 'rtp' | 'webrtc' | 'srtp' }> = {

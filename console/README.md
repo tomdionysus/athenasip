@@ -10,13 +10,13 @@ The administration console for [AthenaSIP](https://github.com/tomdionysus/athena
 a browser phone. It is a static React bundle that the SIP server serves beside its admin API.
 
 It needs an AthenaSIP node at 0.9.0 or later, and is tested against 0.12.0. Routing scripts,
-trunks, the attributes scripts read and presence are not managed here yet: use the server's admin API and its
+the attributes scripts read off realms and subscribers, and presence are not managed here yet: use the server's admin API and its
 [scripting guide](https://github.com/tomdionysus/athenasip/blob/main/docs/scripting.md). See
 [what the console does not manage](docs/configuration.md#what-the-console-does-not-manage).
 
 ## Features
 
-* **Provisioning** - realms, subscribers, users and roles.
+* **Provisioning** - realms, subscribers, trunks, users and roles.
 * **Live view** - registrations, calls, the media engine and the cluster.
 * **A browser phone** - audio and video calls, dial pad, hold, mute, history and directory.
 * **Low dependency** - React, React Router and JsSIP, with hand-written CSS.

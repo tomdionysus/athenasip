@@ -27,7 +27,8 @@ on both. 10.102.1.50 is the address to deploy to; `node-b.example.net` refused S
 
 **Decided by the maintainer (2026-10-11), in this order of work:**
 
-1. Milestone 5 now: Trunks screen, attributes, trunk per leg (the policy fingerprint flag is done).
+1. Milestone 5 now: attributes on realms and subscribers, trunk per leg (the policy fingerprint flag and
+   the Trunks screen are done).
 2. The event stream (`GET /events`) now, alongside, in place of polling.
 3. A Hang up button on Calls (`manage-cluster`).
 4. The Phone unregisters on tab close.
@@ -86,9 +87,9 @@ The server's `docs/api/openapi.yaml` and `docs/authentication.md` are the refere
   registration, outbound and push policy), `/subscriber/{realm}/registrations`,
   `PUT /subscriber/{realm}/password`. Signed with HTTP Digest using the subscriber's SIP
   credentials (HTTP realm = SIP realm); a Bearer token is refused there.
-- **Not in the console yet:** `/trunks` (`manage-trunks`), `POST /policy/reload`
+- **Not in the console yet:** `POST /policy/reload`
   (`manage-cluster`, gives the driver and the scripts' fingerprint), `DELETE /calls/{call}`
-  (`manage-cluster`), `GET /events`, and `attributes` on realms, subscribers and trunks
+  (`manage-cluster`), `GET /events`, and `attributes` on realms and subscribers
   (replaced whole when given; the console never sends them), and presence (node 0.12.0):
   `GET /realms/{realm}/subscribers/{user}/presence` (`manage-realm-subscribers`, 404
   `presence_off`), `GET /presence/subscriptions` (`view-cluster-status`), and
@@ -172,12 +173,9 @@ Not reopened without asking the maintainer.
 
 ## Trunks and scripts (server Milestone 5)
 
-- [ ] A Trunks screen over `/trunks` (`manage-trunks`): list, add, change, remove, and set a
-      password (never returned; `password_set` says whether one is held). Show each trunk's
-      `registration` (`node`, `state` registering, registered or failed, `detail`,
-      `expires_at`, `at`, or null).
-- [ ] Attributes on realms, subscribers and trunks: show them and edit them as a whole, since
-      the node replaces `attributes` whole when given.
+- [ ] Attributes on realms and subscribers: show them and edit them as a whole, since the node
+      replaces `attributes` whole when given. `components/AttributesField.tsx`, which Trunks uses,
+      is the field, and like Trunks they are sent only when changed.
 - [ ] The trunk a call leg ran over on Calls and in call records: each participant's `trunk`
       (string or null).
 

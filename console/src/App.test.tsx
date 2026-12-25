@@ -96,6 +96,15 @@ describe('App', () => {
     expect(screen.queryByRole('link', { name: 'Realms' })).toBeNull();
   });
 
+  it('sends somebody who manages only trunks to the trunks', async () => {
+    const node = securedNode();
+    node.api.alterUserElsewhere('newhire', { roles: ['manage-trunks'] });
+    show(routes.sip, node);
+    signIn('newhire');
+    expect(await screen.findByRole('heading', { name: 'Trunks', level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Registrations' })).toBeNull();
+  });
+
   it('says a screen needs a role rather than rendering a 403, when reached directly', async () => {
     show(routes.users, await signedInAs('helpdesk'));
     expect(await screen.findByText(/needs the Manage users role/)).toBeTruthy();

@@ -9,6 +9,7 @@ export const routes = {
   realms: '/sip/realms',
   subscribers: '/sip/subscribers',
   registrations: '/sip/registrations',
+  trunks: '/sip/trunks',
 
   calls: '/calls',
 

@@ -4,6 +4,9 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **Trunks (2026-12-25).** SIP has a Trunks page for Manage trunks: each trunk with its registration, the node that
+  holds it and why one failed; add, change and remove. A change sends only the fields that were changed. The password is
+  never shown, a blank one keeps the one held, and removing it is a box of its own. Attributes are edited as JSON.
 - **A node on a different policy is marked (2026-12-25).** Overview shows each node's routing policy, and marks a node
   whose scripts are not those most of the serving nodes run; with no majority it marks them all. Nodes that are stopped,
   down, stale or have reported no policy are left out.

@@ -51,6 +51,11 @@ describe('the stand-in node', () => {
     expect((await api.listMediaReoffers()).length).toBeGreaterThan(0);
     expect((await api.listQualifiedClients()).length).toBeGreaterThan(0);
 
+    await api.createTrunk({ name: 'new', uri: 'sip:new.example' });
+    expect((await api.updateTrunk('new', { proxy: 'sip:192.0.2.1' })).proxy).toBe('sip:192.0.2.1');
+    await api.deleteTrunk('new');
+    expect((await api.listTrunks()).map(({ name }) => name)).not.toContain('new');
+
     await api.createUser({ username: 'new', display_name: 'New', password: 'p', roles: [] });
     expect((await api.updateUser('new', { display_name: 'Newer' })).display_name).toBe('Newer');
     await api.changePassword('new', { password: 'q' });

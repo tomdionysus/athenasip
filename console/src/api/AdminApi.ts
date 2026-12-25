@@ -18,9 +18,12 @@ import type {
   Registration,
   SessionInfo,
   SubscriberLine,
+  CreateTrunk,
+  Trunk,
   UpdateSubscriber,
   UpdateAdminUser,
   UpdateRealm,
+  UpdateTrunk,
 } from './types';
 
 /**
@@ -82,6 +85,11 @@ export interface AdminApi {
   listMediaReoffers(signal?: AbortSignal): Promise<MediaReoffer[]>;
   /** The registered clients this node is probing with OPTIONS. */
   listQualifiedClients(signal?: AbortSignal): Promise<QualifiedClient[]>;
+
+  listTrunks(signal?: AbortSignal): Promise<Trunk[]>;
+  createTrunk(trunk: CreateTrunk, signal?: AbortSignal): Promise<Trunk>;
+  updateTrunk(name: string, changes: UpdateTrunk, signal?: AbortSignal): Promise<Trunk>;
+  deleteTrunk(name: string, signal?: AbortSignal): Promise<void>;
 
   listUsers(signal?: AbortSignal): Promise<AdminUser[]>;
   createUser(user: CreateAdminUser, signal?: AbortSignal): Promise<AdminUser>;

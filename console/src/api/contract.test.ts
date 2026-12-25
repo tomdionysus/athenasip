@@ -74,6 +74,10 @@ describe.skipIf(!present)('HttpAdminApi against the server OpenAPI document', ()
     await api.mediaEngine();
     await api.listMediaReoffers();
     await api.listQualifiedClients();
+    await api.listTrunks();
+    await api.createTrunk({ name: 't', uri: 'sip:t.example' });
+    await api.updateTrunk('t', { proxy: '' });
+    await api.deleteTrunk('t');
     await api.listUsers();
     await api.createUser({ username: 'u', display_name: '', password: 'p', roles: [] });
     await api.updateUser('u', { roles: [] });

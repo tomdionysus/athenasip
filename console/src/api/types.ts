@@ -82,6 +82,71 @@ export interface ChangePassword {
   old_password?: string;
 }
 
+/** What routing scripts read off a record. The node keeps it and reads none of it. */
+export type Attributes = Record<string, unknown>;
+
+/** What a trunk may be called. Matched without regard to case. */
+export const TRUNK_NAME = /^[A-Za-z0-9._-]{1,64}$/;
+/** The seconds a trunk's registration may ask for. */
+export const TRUNK_EXPIRES_MIN = 60;
+export const TRUNK_EXPIRES_MAX = 86_400;
+
+export interface TrunkRegister {
+  enabled: boolean;
+  expires: number;
+  /** The user part of the Contact registered; the username where empty. */
+  contact_user: string;
+}
+
+/** What the node that registers to a trunk last said of it. */
+export interface TrunkRegistration {
+  node: string;
+  state: 'registering' | 'registered' | 'failed';
+  detail: string;
+  /** Unix seconds; zero while not registered. */
+  expires_at: number;
+  /** ISO 8601. */
+  at: string;
+}
+
+/** A connection to a carrier or another PBX. An empty string is a setting not made. */
+export interface Trunk {
+  name: string;
+  uri: string;
+  proxy: string;
+  username: string;
+  /** Whether a password is held. The node never returns it. */
+  password_set: boolean;
+  register: TrunkRegister;
+  /** Addresses and CIDR ranges a request from this trunk arrives from. */
+  inbound_addresses: string[];
+  tls_ca: string;
+  tls_allow_rsa: boolean;
+  attributes: Attributes;
+  /** Unix seconds. */
+  created_at: number;
+  /** Null where the trunk does not register, or no node has reported yet. */
+  registration: TrunkRegistration | null;
+}
+
+/** Only the fields given are changed. `inbound_addresses` and `attributes` are replaced whole; an empty string clears. */
+export interface UpdateTrunk {
+  uri?: string;
+  proxy?: string;
+  username?: string;
+  password?: string;
+  register?: Partial<TrunkRegister>;
+  inbound_addresses?: string[];
+  tls_ca?: string;
+  tls_allow_rsa?: boolean;
+  attributes?: Attributes;
+}
+
+export interface CreateTrunk extends UpdateTrunk {
+  name: string;
+  uri: string;
+}
+
 /** `GET /health`. Open, with no token. */
 export interface Health {
   /** `degraded` when the datastore is not connected; the server answers that with a 503. */

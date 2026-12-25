@@ -22,9 +22,12 @@ import type {
   Registration,
   SessionInfo,
   SubscriberLine,
+  CreateTrunk,
+  Trunk,
   UpdateSubscriber,
   UpdateAdminUser,
   UpdateRealm,
+  UpdateTrunk,
 } from './types';
 import { ROLES, type Role } from './types';
 
@@ -206,6 +209,17 @@ export class HttpAdminApi implements AdminApi {
   mediaEngine(signal?: AbortSignal) { return this.request<MediaEngine>('GET', '/media', { signal }); }
   listMediaReoffers(signal?: AbortSignal) { return this.request<MediaReoffer[]>('GET', '/media/reoffers', { signal }); }
   listQualifiedClients(signal?: AbortSignal) { return this.request<QualifiedClient[]>('GET', '/qualify', { signal }); }
+
+  listTrunks(signal?: AbortSignal) { return this.request<Trunk[]>('GET', '/trunks', { signal }); }
+  createTrunk(trunk: CreateTrunk, signal?: AbortSignal) {
+    return this.request<Trunk>('POST', '/trunks', { body: trunk, signal });
+  }
+  updateTrunk(name: string, changes: UpdateTrunk, signal?: AbortSignal) {
+    return this.request<Trunk>('PUT', `/trunks/${segment(name)}`, { body: changes, signal });
+  }
+  deleteTrunk(name: string, signal?: AbortSignal) {
+    return this.request<void>('DELETE', `/trunks/${segment(name)}`, { signal });
+  }
 
   listUsers(signal?: AbortSignal) { return this.request<AdminUser[]>('GET', '/users', { signal }); }
   createUser(user: CreateAdminUser, signal?: AbortSignal) {

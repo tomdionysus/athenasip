@@ -12,15 +12,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - State: hosted CI passed in full on `a59ac33`. `develop` was pushed at `075c9c5` (2026-12-25, the Redis connect and MQTT
   fixes), run 51712222300: read it once when it ends, and only then push again, since a push cancels the run in progress.
 - Merged to `develop` after that, not pushed: the console's policy flag, its Trunks page, attributes on realms and
-  subscribers, and the trunk per leg with ended calls on Calls.
-- In progress: the Hang up button on Calls, on `feature/console-hang-up` (2026-12-25), console only; the server has had
-  `DELETE /calls/{call}` since `ed9141f`. Nothing written yet. The design:
-  - `hangUpCall(id)` in `AdminApi`, `HttpAdminApi`, the in-memory node (404 no such call, 409 `not_answered` for a ringing
-    one, 403 without `manage-cluster`) and the stand-in (`DELETE /calls/*`), and in `api/contract.test.ts`.
-  - `CallsScreen` takes `mayHangUp`, which `AdminScreens` sets from the role. The button is on connected calls only, and asks
-    first. After a 202 the call is marked Ending until it leaves the list. A 404 means it had already ended, so it is no error.
-  - The role texts in `console/src/auth/roles.ts` and `console/docs/configuration.md` that say no screen uses Manage cluster,
-    and the one in `roles.ts` that still says so of Manage trunks, are corrected with it.
+  subscribers, the trunk per leg with ended calls on Calls, and the Hang up button there.
+- In progress: nothing. Next is `GET /events` in place of polling in the console (`console/TODO/ACTIVE.md`, Live view).
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -60,7 +53,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of The console (Hang up, presence, the generated client, the ringing call),
+- Next, in order: the rest of The console (`GET /events`, presence, the generated client, the ringing call),
   Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the

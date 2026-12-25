@@ -4693,3 +4693,15 @@ looked at in a browser, nor tried against a real node.
   the three new console tests failed and the 11 beside them passed. Green: the server suite 1779 passed, 3 skipped (the
   real-domain lookup and two conference tests); the console 333 of 333 in 40 files, types and both builds.
 - Not looked at in a browser, nor tried against a real node.
+
+## A Hang up button on the console's Calls page (2026-12-25)
+
+- An answered call has a Hang up button for a user with `manage-cluster` (`8741c26`), over the server's `DELETE /calls/{call}`,
+  which is unchanged. It asks first. After the node's 202 the call is marked Ending until both ends have answered and it
+  leaves the list. A 404 means it had already ended, so it is no error; any other refusal is shown in the dialogue. A
+  ringing call has no button, since only its caller can cancel it.
+- The role texts no longer say that nothing in the console uses Manage cluster or Manage trunks.
+- Gates, on jupiter with one core. Red against the old code: 13 failed and 63 passed of 76 in the six files named; 11 were
+  the new and extended tests, and two were a mistake in a test helper, put right before the green run. Green: those 76, then
+  the whole console suite once, 342 of 342 in 41 files, with types and both builds.
+- Not looked at in a browser, nor tried against a real node.

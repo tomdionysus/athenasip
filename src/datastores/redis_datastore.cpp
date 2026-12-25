@@ -140,22 +140,24 @@ std::string RedisDatastore::name() const { return "redis"; }
 std::string RedisDatastore::version() const { return "0.0.1"; }
 
 void RedisDatastore::close() {
-  if (!_started.exchange(false)) {
-    return;
-  }
+  _stop();
+
+  // Joined even when _started is already false: a connect that failed stops from the thread itself.
+  if (!_io_thread.joinable()) return;
+  _io_thread.join();
+
+  _connection.reset();
+  _io_context.restart();
+}
+
+void RedisDatastore::_stop() {
+  if (!_started.exchange(false)) return;
 
   // The connection answers everything still waiting on its own thread, and the thread stops once it has.
   if (_connection) _connection->stop();
   boost::asio::post(_io_context, [this]() { _io_context.stop(); });
 
   _work_guard.reset();
-
-  if (_io_thread.joinable()) {
-    _io_thread.join();
-  }
-
-  _connection.reset();
-  _io_context.restart();
 }
 
 bool RedisDatastore::is_connected() const { return _started.load(); }
@@ -168,6 +170,9 @@ void RedisDatastore::connect(plugins::Executor on, plugins::StatusHandler handle
   }
 
   _logger->debug("URL: " + _host + ":" + std::to_string(_port));
+
+  // A connect that failed leaves its thread to be joined.
+  close();
 
   try {
     _work_guard = std::make_unique<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>>(_io_context.get_executor());
@@ -202,7 +207,8 @@ void RedisDatastore::connect(plugins::Executor on, plugins::StatusHandler handle
   _async_ping([this, on, handler](RedisError error, bool ok) mutable {
     if (error || !ok) {
       _logger->error("Initial PING failed.");
-      close();
+      // Not close(): this is the connection's own thread, which cannot join itself.
+      _stop();
       return _complete(on, handler, plugins::Status::failure(error ? error.message() : "initial PING failed"));
     }
 

@@ -9,10 +9,14 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
+#include <boost/asio.hpp>
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -97,7 +101,89 @@ types::Session make_session(const std::string& token_hash, const std::string& us
   return session;
 }
 
+// A server that answers the first request of each connection with the next of <answers>, and nothing after it.
+class ScriptedRedis {
+ public:
+  explicit ScriptedRedis(std::vector<std::string> answers)
+      : _answers(std::move(answers)), _listener(_io, {boost::asio::ip::address_v4::loopback(), 0}), _port(_listener.local_endpoint().port()) {
+    _accept(0);
+    _thread = std::thread([this]() { _io.run(); });
+  }
+
+  ~ScriptedRedis() {
+    _io.stop();
+    _thread.join();
+  }
+
+  std::string url() const { return "redis://127.0.0.1:" + std::to_string(_port); }
+
+ private:
+  struct Peer {
+    explicit Peer(boost::asio::io_context& io) : socket(io) {}
+    boost::asio::ip::tcp::socket socket;
+    std::array<char, 1024> buffer{};
+  };
+
+  void _accept(std::size_t index) {
+    if (index == _answers.size()) return;
+    auto peer = std::make_shared<Peer>(_io);
+    _peers.push_back(peer);
+    _listener.async_accept(peer->socket, [this, peer, index](boost::system::error_code failed) {
+      if (failed) return;
+      peer->socket.async_read_some(boost::asio::buffer(peer->buffer), [this, peer, index](boost::system::error_code failed, std::size_t) {
+        if (failed) return;
+        boost::system::error_code ignored;
+        boost::asio::write(peer->socket, boost::asio::buffer(_answers[index]), ignored);
+      });
+      _accept(index + 1);
+    });
+  }
+
+  std::vector<std::string> _answers;
+  boost::asio::io_context _io;
+  boost::asio::ip::tcp::acceptor _listener;
+  std::uint16_t _port;
+  std::vector<std::shared_ptr<Peer>> _peers;
+  std::thread _thread;
+};
+
+// connect()'s answer, or nothing if none came: a blocking view would wait for ever.
+std::optional<plugins::Status> connect_within(RedisDatastore& datastore, std::chrono::seconds limit) {
+  auto answer = std::make_shared<std::promise<plugins::Status>>();
+  auto answered = answer->get_future();
+  datastore.connect(detail::get_global_io_context().get_executor(), [answer](plugins::Status status) { answer->set_value(std::move(status)); });
+  if (answered.wait_for(limit) != std::future_status::ready) return std::nullopt;
+  return answered.get();
+}
+
 }  // namespace
+
+// The contract of connect(): it answers, whatever the server says. A node starting while Redis refuses it must be told.
+TEST(RedisDatastoreTest, AConnectTheServerRefusesIsAnsweredWithTheFailure) {
+  ScriptedRedis server({"-NOAUTH Authentication required.\r\n"});
+  RedisDatastore datastore(std::make_shared<MockLogger>(), std::make_shared<types::URL>(server.url()));
+
+  const auto status = connect_within(datastore, std::chrono::seconds(3));
+  ASSERT_TRUE(status) << "connect() never answered";
+  EXPECT_FALSE(status->ok);
+  EXPECT_NE(status->error.find("NOAUTH"), std::string::npos) << status->error;
+  EXPECT_FALSE(datastore.is_connected());
+}
+
+// The owner may try again once the server is ready, without calling close() between.
+TEST(RedisDatastoreTest, AConnectThatFailedMayBeTriedAgain) {
+  ScriptedRedis server({"-LOADING Redis is loading the dataset in memory\r\n", "+PONG\r\n"});
+  RedisDatastore datastore(std::make_shared<MockLogger>(), std::make_shared<types::URL>(server.url()));
+
+  const auto first = connect_within(datastore, std::chrono::seconds(3));
+  ASSERT_TRUE(first) << "connect() never answered";
+  EXPECT_FALSE(first->ok);
+
+  const auto second = connect_within(datastore, std::chrono::seconds(3));
+  ASSERT_TRUE(second) << "the second connect() never answered";
+  EXPECT_TRUE(second->ok) << second->error;
+  EXPECT_TRUE(datastore.is_connected());
+}
 
 #define REQUIRE_REDIS(datastore)                                                      \
   auto datastore = make_datastore();                                                  \

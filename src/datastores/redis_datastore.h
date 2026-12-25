@@ -145,6 +145,9 @@ class RedisDatastore : public Datastore {
 
   void _apply_url(std::shared_ptr<types::URL> url);
 
+  // Asks the connection and its thread to end, from any thread; close() joins the thread.
+  void _stop();
+
   // How long the record of an ended call is kept, in seconds; zero for ever.
   std::uint32_t _call_retention = 30 * 24 * 60 * 60;
   void _realm_delete_record(plugins::Executor on, plugins::StatusHandler handler, std::string realm_name);

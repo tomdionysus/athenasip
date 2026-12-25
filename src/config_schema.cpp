@@ -78,8 +78,9 @@ Settings build() {
                       "(docs/authentication.md, Guessing)."));
   for (const auto& [name, what, burst, per_minute] : std::initializer_list<std::tuple<const char*, const char*, const char*, const char*>>{
            {"failures_source", "Wrong answers from one address; past it the address is banned for ban_seconds.", "10", "5"},
-           {"failures_aor", "Wrong answers for one address of record; past it the AOR is closed for ban_seconds to addresses that have not lately "
-                            "authenticated as it.",
+           {"failures_aor",
+            "Wrong answers for one address of record; past it the AOR is closed for ban_seconds to addresses that have not lately "
+            "authenticated as it.",
             "10", "5"},
            {"challenges_source", "Challenges sent to one address; past it a request needing one is answered 403.", "200", "600"}}) {
     const std::string key = std::string("sip.auth_limits.") + name;
@@ -119,8 +120,9 @@ Settings build() {
   s.push_back(text("websocket.cert_pem_filename", "", "The wss certificate, PEM. Empty uses the tls section's."));
   s.push_back(text("websocket.key_pem_filename", "", "The wss certificate's key, PEM. Empty uses the tls section's."));
 
-  s.push_back(section("peers", "SIP between nodes: mutual TLS under the cluster CA (docs/certificates.md), on the inter-node listener and on the "
-                               "flows this node opens to its peers."));
+  s.push_back(section("peers",
+                      "SIP between nodes: mutual TLS under the cluster CA (docs/certificates.md), on the inter-node listener and on the "
+                      "flows this node opens to its peers."));
   s.push_back(boolean("peers.enable", "false", "Join a cluster. Needs a shared datastore, an event bus, and tls.ca, tls.certificate and tls.key."));
   s.push_back(section("peers.listen", "The inter-node listener, named as Dannan names a listener's settings."));
   s.push_back(text("peers.listen.address", "0.0.0.0", "The address to bind."));
@@ -144,10 +146,10 @@ Settings build() {
   s.push_back(text("cluster.key", "", "Moved to peers.tls.key."));
 
   s.push_back(section("datastore", "Where users, registrations and calls are kept. Each driver may have a section of its own here, named after it.", true));
-  s.push_back(required(text("datastore.url", "memory://", "memory:// keeps nothing over a restart and serves one node; a cluster shares redis://.")));
+  s.push_back(secret(required(text("datastore.url", "memory://", "memory:// keeps nothing over a restart and serves one node; a cluster shares redis://."))));
 
   s.push_back(section("events", "The event bus: observability, presence and discovery. Each driver may have a section of its own here.", true));
-  s.push_back(required(text("events.url", "local://", "local:// stays in this process; nodes find each other over mqtt://.")));
+  s.push_back(secret(required(text("events.url", "local://", "local:// stays in this process; nodes find each other over mqtt://."))));
   s.push_back(integer("events.status_interval", "30", "Seconds between this node's status reports on the bus. 0 reports once."));
 
   s.push_back(section("media", "The media engine that relays calls. Each driver may have a section of its own here.", true));
@@ -163,7 +165,7 @@ Settings build() {
   s.push_back(plugin_path);
 
   s.push_back(section("push", "RFC 8599 push notifications. Off with no urls. Each driver may have a section of its own here.", true));
-  s.push_back(list("push.urls", "One push service per entry: apns://, fcm://, webpush://."));
+  s.push_back(secret(list("push.urls", "One push service per entry: apns://, fcm://, webpush://.")));
   s.push_back(integer("push.timeout", "10", "Seconds a request waits for the client to re-register after a push (RFC 8599 5.6.2).", 1, 30));
   s.push_back(integer("push.refresh", "180",
                       "Seconds before a push binding expires that a push asks the client to refresh it (RFC 8599 5.5). A push binding must "
@@ -182,7 +184,7 @@ Settings build() {
   s.push_back(boolean("behaviour.rewrite_contact", "false", "Rewrite a registering client's Contact to the address it was seen at."));
 
   s.push_back(section("log", "What the node logs, and how."));
-  s.push_back(choice("log.level", "debug", {"debug", "info", "warn", "error"}, "The least severe message logged."));
+  s.push_back(choice("log.level", "debug", {"all", "debug", "info", "warn", "error"}, "The least severe message logged. all is debug."));
   s.push_back(choice("log.format", "text", {"text", "json"}, "One line of text per message, or one JSON object."));
 
   s.push_back(section("presence", "The node as the notifier for the dialog package (BLF) and presence (docs/design/presence.md)."));
@@ -220,9 +222,9 @@ Settings build() {
       list("http.api.ice_servers", "STUN and TURN URLs handed to web clients, each a URL or a map with url. They do not affect this node's own media.");
   ice.entry_key = "url";
   s.push_back(ice);
-  s.push_back(text("http.api.turn_shared_secret", "",
-                   "The secret shared with the TURN server (coturn's static-auth-secret), from which expiring credentials are minted. Empty "
-                   "serves turn: URLs without credentials."));
+  s.push_back(secret(text("http.api.turn_shared_secret", "",
+                          "The secret shared with the TURN server (coturn's static-auth-secret), from which expiring credentials are minted. Empty "
+                          "serves turn: URLs without credentials.")));
   s.push_back(integer("http.api.turn_credential_ttl", "3600", "How long a minted TURN credential lasts, in seconds.", 1));
 
   s.push_back(section("http.api.rate_limits", "A burst allowance, then a rate per minute. 0 in either turns that limit off."));
@@ -544,7 +546,17 @@ std::string config_reference_markdown(const Settings& settings) {
       << "`athenasip --print-schema=markdown`, so edit `src/config_schema.cpp` rather than this.\n"
       << "`athenasip --print-schema` prints the same as a JSON Schema\n"
       << "([configuration.schema.json](configuration.schema.json)), which an editor can check a\n"
-      << "file against as it is written.\n";
+      << "file against as it is written.\n\n"
+      << "A setting may also be given in the environment or on the command line, under a name made\n"
+      << "from its key: `udp.port` is `ATHENASIP_UDP_PORT` and `--udp-port`\n"
+      << "([Where a setting comes from](configuration.md#where-a-setting-comes-from)). These hold, or\n"
+      << "may hold, a credential, so they have no flag:\n\n";
+
+  std::string secrets;
+  for (const auto& setting : settings) {
+    if (setting.secret) secrets += "- `" + setting.key + "`\n";
+  }
+  out << secrets;
 
   for (const auto& owner : settings) {
     if (owner.type != Setting::Type::Section) continue;

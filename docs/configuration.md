@@ -1,10 +1,15 @@
 # AthenaSIP - Configuration
 
-One YAML file. With no `--config`, the node reads:
+One YAML file, over which `secrets.yaml`, the environment and the command line may each be
+laid ([Where a setting comes from](#where-a-setting-comes-from)). With no `--config`, the
+node reads:
 
 1. `$ATHENASIP_CONFIG`, when it is set
 2. otherwise `/etc/athenasip/config.yaml`, when it exists
 3. otherwise `~/.athenasip/config.yaml`
+
+A file named by `--config` or `$ATHENASIP_CONFIG` must exist. With none of the others, the
+settings may all come from the environment and the command line.
 
 [`config/config.example.yaml`](../config/config.example.yaml) shows the settings in place,
 and the [reference](configuration-reference.md) lists every one with its default and limits.
@@ -42,11 +47,38 @@ needs a `port`; a node with no listener section listens for nothing. The plugin 
 default to `memory://`, `local://` and `builtin://`, which need no external service. The
 admin API and console need an [`http`](#http) section.
 
+## Where a setting comes from
+
+Each of these overrides the ones above it, one setting at a time:
+
+1. the default
+2. the configuration file
+3. `secrets.yaml` in the same directory as that file, when there is one: the same keys, for
+   what should not be in a file that is shared or kept in version control
+4. the environment: `ATHENASIP_` and the key in capitals, with `_` for each `.`
+5. the command line: `--` and the key, with `-` for each `.` and `_`
+
+| Key | Variable | Option |
+|---|---|---|
+| `udp.port` | `ATHENASIP_UDP_PORT=5060` | `--udp-port 5060` or `--udp-port=5060` |
+| `sip.log_messages` | `ATHENASIP_SIP_LOG_MESSAGES=true` | `--sip-log-messages` |
+| `sip.localnet` | `ATHENASIP_SIP_LOCALNET=10.0.0.0/8,192.168.0.0/16` | `--sip-localnet 10.0.0.0/8 --sip-localnet 192.168.0.0/16` |
+
+- A list given in the environment or on the command line replaces the whole list below it.
+- A setting that holds, or may hold, a credential has a variable and no option, since other
+  users of the machine can read a command line. The [reference](configuration-reference.md)
+  names them; `datastore.url` and `events.url` are among them.
+- `http.api.ice_servers`, `plugins.path`, and the settings of a driver loaded from
+  `plugins.path`, are read from the files only. So is the older `cluster` section.
+- Giving any setting of a listener makes its section, which enables the listener.
+- The node logs which settings the environment and the command line gave, and from which
+  variable or option, never the value. `--print-config` lists them the same way at its top.
+
 ## Inspecting a node
 
 | Command | What it does |
 |---|---|
-| `athenasip --print-config` | Prints the effective configuration (file, search path and defaults resolved) as YAML, names the file it came from, and exits. Plugin sections are copied through as written. The output is itself a configuration: saved and loaded, it runs the same node. |
+| `athenasip --print-config` | Prints the effective configuration (files, environment, command line and defaults resolved) as YAML, names where it came from, and exits. Plugin sections are copied through as written. The output is itself a configuration: saved and loaded, it runs the same node. |
 | `athenasip --print-schema` | Prints every setting with its type, default and limits as a JSON Schema; `--print-schema=markdown` prints the [reference](configuration-reference.md). Reads no file. |
 | `athenasip --check` | Tries the datastore, event bus, media engine, each certificate a listener needs and, in a cluster, a mutual-TLS handshake with each node that reports itself up. Prints `ok` or `FAIL` per item; exits 0 if all passed, 1 otherwise. With a `stun:` server in `http.api.ice_servers`, also asks it what address the node is seen from and compares that with `sip.public_address`. Push services are not tried. Starts and changes nothing, so it is safe beside a running node. Passwords in URLs are masked. |
 

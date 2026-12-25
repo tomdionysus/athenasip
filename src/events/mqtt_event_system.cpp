@@ -171,7 +171,7 @@ plugins::Settings MQTTEventSystem::settings() {
       integer("mqtt.keep_alive", "30", "MQTT keep-alive, in seconds.", 1, 65535),
       integer("mqtt.connect_timeout_ms", "5000", "How long startup waits for the broker before failing, in milliseconds.", 1),
       text("mqtt.username", "", "The broker username, if not in the URL."),
-      text("mqtt.password", "", "The broker password, if not in the URL."),
+      secret(text("mqtt.password", "", "The broker password, if not in the URL.")),
       text("mqtt.prefix", "athenasip/", "Put before every topic, so clusters can share a broker."),
       text("mqtt.ca_file", "",
            "For mqtts://: more CA certificates to trust for the broker, beside the system's. The broker's name is checked against its certificate."),

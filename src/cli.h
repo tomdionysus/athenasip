@@ -6,8 +6,11 @@
 //
 #pragma once
 
+#include <algorithm>
 #include <string>
 #include <vector>
+
+#include "dannan/config/config.h"
 
 namespace athenasip::cli {
 
@@ -58,13 +61,22 @@ struct Options {
   std::vector<std::string> sans;
   bool replace = false;
 
+  // The flags that give a setting (--udp-port 5060), as they came, for the settings reader.
+  std::vector<std::string> settings;
+
   // False stops the node before it starts. An unknown argument is an error, never ignored.
   bool ok = true;
   std::string error;
 };
 
-inline Options parse(int argc, char* argv[]) {
+// `settings` are those that may be given as flags (config_reader).
+inline Options parse(int argc, char* argv[], const std::vector<dannan::config::Setting>& settings = {}) {
   Options options;
+
+  const auto setting_named = [&settings](const std::string& argument) {
+    const auto name = argument.substr(0, argument.find('='));
+    return std::find_if(settings.begin(), settings.end(), [&name](const auto& setting) { return !setting.flag.empty() && setting.flag == name; });
+  };
 
   const auto needs_value = [&options](const std::string& name, const std::string& what) {
     options.ok = false;
@@ -135,6 +147,16 @@ inline Options parse(int argc, char* argv[]) {
       if (!san.empty()) options.sans.push_back(san);
     } else if (argument == "--replace") {
       options.replace = true;
+    } else if (const auto setting = setting_named(argument); setting != settings.end()) {
+      options.settings.push_back(argument);
+      // A toggle's flag alone means true.
+      if (setting->kind != dannan::config::Setting::Kind::toggle && argument.find('=') == std::string::npos) {
+        if (i + 1 >= argc) {
+          needs_value(argument, "a value");
+        } else {
+          options.settings.push_back(argv[++i]);
+        }
+      }
     } else {
       options.ok = false;
       options.error = "unknown option: " + argument;
@@ -195,7 +217,12 @@ inline std::string usage() {
          "\n"
          "  $ATHENASIP_CONFIG\n"
          "  /etc/athenasip/config.yaml\n"
-         "  ~/.athenasip/config.yaml\n";
+         "  ~/.athenasip/config.yaml\n"
+         "\n"
+         "Any setting may also be given in secrets.yaml beside that file, in the environment\n"
+         "or as an option, each over the one before: udp.port is ATHENASIP_UDP_PORT, or\n"
+         "--udp-port 5060. One that holds a credential has no option. --print-schema=markdown\n"
+         "lists every setting.\n";
 }
 
 }  // namespace athenasip::cli

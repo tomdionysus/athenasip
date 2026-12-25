@@ -7,6 +7,18 @@ them; this page is generated from the settings the server reads by
 ([configuration.schema.json](configuration.schema.json)), which an editor can check a
 file against as it is written.
 
+A setting may also be given in the environment or on the command line, under a name made
+from its key: `udp.port` is `ATHENASIP_UDP_PORT` and `--udp-port`
+([Where a setting comes from](configuration.md#where-a-setting-comes-from)). These hold, or
+may hold, a credential, so they have no flag:
+
+- `datastore.url`
+- `events.url`
+- `events.mqtt.password`
+- `push.urls`
+- `push.webpush.vapid_private_key`
+- `http.api.turn_shared_secret`
+
 ## `sip`
 
 The node, and how it treats SIP.
@@ -344,7 +356,7 @@ What the node logs, and how.
 
 | Setting | Takes | Default | |
 |---|---|---|---|
-| `log.level` | one of `debug`, `info`, `warn`, `error` | `debug` | The least severe message logged. |
+| `log.level` | one of `all`, `debug`, `info`, `warn`, `error` | `debug` | The least severe message logged. all is debug. |
 | `log.format` | one of `text`, `json` | `text` | One line of text per message, or one JSON object. |
 
 ## `presence`

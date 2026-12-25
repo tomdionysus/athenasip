@@ -41,8 +41,11 @@
 #include "cli_explain.h"
 #include "cluster_ca.h"
 #include "config.h"
+#include "config_layers.h"
 #include "config_schema.h"
 #include "core.h"
+#include "dannan/config/config.h"
+#include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
 #include "dannan/crypto/openssl/standard.h"
 #include "datastores/datastore.h"
@@ -157,7 +160,18 @@ void wait_for_signal(boost::asio::signal_set& signals, std::function<void(int)> 
 int main(int argc, char* argv[]) {
   auto version = std::make_shared<Version>(ATHENA_VERSION_MAJOR, ATHENA_VERSION_MINOR, ATHENA_VERSION_PATCH);
 
-  const auto options = cli::parse(argc, argv);
+  // The drivers' settings may be given on the command line, so the drivers register before it is read. The level is set
+  // once the command line has said what this run is.
+  auto logger = std::make_shared<loggers::LoggerStdIO>(LogLevel::WARN);
+  register_builtin_datastores(logger);
+  register_builtin_event_systems(logger);
+  media::register_builtin_media_engines(logger);
+  policy::register_builtin_policies(logger);
+  push::register_builtin_push_services(logger);
+
+  const dannan::config::ProcessEnvironment environment;
+  const auto reader = config_reader(all_config_settings(), environment);
+  const auto options = cli::parse(argc, argv, reader.settings);
 
   // Usage errors, --version and --help are answered before anything starts.
   if (!options.ok) {
@@ -198,7 +212,7 @@ int main(int argc, char* argv[]) {
   const auto administering = !options.add_user.empty() || !options.reset_password.empty() || options.print_config || options.check || options.list_plugins ||
                              !options.print_schema.empty() || !options.explain.empty() || options.check_trunks;
 
-  auto logger = std::make_shared<loggers::LoggerStdIO>(administering ? LogLevel::WARN : LogLevel::DEBUG);
+  if (!administering) logger->set_level(LogLevel::DEBUG);
 
   if (!administering) {
     auto title = " AthenaSIP v" + version->to_string() + " ";
@@ -207,12 +221,6 @@ int main(int argc, char* argv[]) {
     logger->raw(title);
     logger->raw(lines);
   }
-
-  register_builtin_datastores(logger);
-  register_builtin_event_systems(logger);
-  media::register_builtin_media_engines(logger);
-  policy::register_builtin_policies(logger);
-  push::register_builtin_push_services(logger);
 
   // The settings are the server's and the drivers' built in, whatever the file says, so no
   // file is read.
@@ -225,25 +233,35 @@ int main(int argc, char* argv[]) {
   auto config = std::make_shared<Config>(logger);
 
   // Configuration search order: --config, ATHENASIP_CONFIG, /etc/athenasip/config.yaml,
-  // ~/.athenasip/config.yaml.
+  // ~/.athenasip/config.yaml. One that is named must exist; with none of the others, the settings may all come from the
+  // environment and the command line.
   const auto config_path = [&]() -> std::filesystem::path {
     if (!options.config.empty()) return Util::expand_path(options.config);
 
-    if (const auto* from_environment = std::getenv("ATHENASIP_CONFIG"); from_environment != nullptr && *from_environment != '\0') {
-      return Util::expand_path(from_environment);
-    }
+    if (const auto named = environment.get("ATHENASIP_CONFIG"); named && !named->empty()) return Util::expand_path(*named);
 
     std::error_code ec;
-    const std::filesystem::path system_path = "/etc/athenasip/config.yaml";
-    if (std::filesystem::exists(system_path, ec)) return system_path;
-
-    return Util::expand_path("~/.athenasip/config.yaml");
+    for (const auto& path : {std::filesystem::path("/etc/athenasip/config.yaml"), Util::expand_path("~/.athenasip/config.yaml")}) {
+      if (std::filesystem::exists(path, ec)) return path;
+    }
+    return {};
   }();
 
-  logger->info("Configuration: " + config_path.string());
+  const auto config_source = config_path.empty() ? std::string("no file (none in /etc/athenasip or ~/.athenasip)") : config_path.string();
+  logger->info("Configuration: " + config_source);
 
-  if (!config->load_from_yaml(config_path)) {
-    logger->error("Cannot load configuration from " + config_path.string());
+  LayeredConfig layers;
+  try {
+    layers = read_config_layers(reader, config_path.string(), options.settings);
+    if (!layers.secrets_path.empty()) logger->info("Configuration: " + layers.secrets_path);
+    for (const auto& override_given : layers.overrides) logger->info("Configuration: " + override_given);
+
+    if (!config->load(layers.document)) {
+      logger->error("Cannot load configuration: " + config_source);
+      return -1;
+    }
+  } catch (const std::exception& error) {
+    logger->error("Cannot load configuration: " + std::string(error.what()));
     return -1;
   }
 
@@ -255,7 +273,9 @@ int main(int argc, char* argv[]) {
   // the datastore is unreachable.
   if (options.print_config) {
     std::cout << "# AthenaSIP " << version->to_string() << " effective configuration\n";
-    std::cout << "# from " << config_path.string() << ", with defaults resolved\n";
+    std::cout << "# from " << config_source << ", with defaults resolved\n";
+    if (!layers.secrets_path.empty()) std::cout << "# and " << layers.secrets_path << "\n";
+    for (const auto& override_given : layers.overrides) std::cout << "# " << override_given << "\n";
     std::cout << "#\n";
     std::cout << "# What this node would run on.\n";
     std::cout << config->effective_yaml() << "\n";
@@ -299,7 +319,7 @@ int main(int argc, char* argv[]) {
     auto lines = cli::check(logger, config, connect_and_wait, peer_transport);
 
     // The configuration loaded, or this would not be reached.
-    lines.insert(lines.begin(), cli::CheckLine{true, "configuration", config_path.string()});
+    lines.insert(lines.begin(), cli::CheckLine{true, "configuration", config_source});
     std::cout << cli::report(lines);
     return cli::passed(lines) ? 0 : 1;
   }

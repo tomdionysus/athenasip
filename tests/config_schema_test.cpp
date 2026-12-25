@@ -91,6 +91,8 @@ YAML::Node sample(const Setting& setting) {
     }
     case Setting::Type::Choice:
       for (const auto& value : setting.choices) {
+        // Another name for debug, and printed as debug: ConfigLayersTest.LogLevelAllIsTheStacksNameForEverything.
+        if (setting.key == "log.level" && value == "all") continue;
         if (value != setting.fallback) return YAML::Node(value);
       }
       return YAML::Node(setting.fallback);

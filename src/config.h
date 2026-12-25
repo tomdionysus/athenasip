@@ -331,6 +331,10 @@ class Config {
   // How long a minted TURN credential lasts, in seconds. Cannot be zero.
   std::uint32_t turn_credential_ttl = 3600;
 
+  // Reads a whole configuration, its layers already laid over one another (config_layers.h).
+  bool load(const YAML::Node& config);
+
+  // Reads one file, with nothing over it.
   bool load_from_yaml(const std::string& filename);
 
   // A plugin's own section: the one named after the driver's name(), inside the section
@@ -342,7 +346,7 @@ class Config {
   //       health_check_interval: 5
   YAML::Node plugin_root(const std::string& kind, const std::string& name) const;
 
-  // The whole file as read.
+  // The whole document as read.
   const YAML::Node& root() const { return _root; }
 
   // The configuration in effect, defaults included, as YAML: what `athenasip --print-config`

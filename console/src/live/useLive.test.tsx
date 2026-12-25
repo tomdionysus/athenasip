@@ -111,6 +111,14 @@ describe('the topics a screen follows', () => {
     expect(topics.registrations('calls/x/state')).toBe(false);
   });
 
+  it('names one subscriber\'s presence as the node encodes it in a topic', () => {
+    const phone = topics.presence('sip:+442079460000@example.com');
+    expect(phone('presence/sip:%2B442079460000@example.com/changed')).toBe(true);
+    expect(phone('presence/sip:442079460000@example.com/changed')).toBe(false);
+    // The node leaves only letters, digits and : @ . - _ ~ as they are.
+    expect(topics.presence('sip:o\'neil!(1)*~a/b@x')('presence/sip:o%27neil%21%281%29%2A~a%2Fb@x/changed')).toBe(true);
+  });
+
   it('knows an ended call from one that changed', () => {
     expect(topics.calls('calls/a@b/state')).toBe(true);
     expect(topics.endedCalls('calls/a@b/state')).toBe(false);

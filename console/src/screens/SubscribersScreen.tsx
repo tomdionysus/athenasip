@@ -11,6 +11,7 @@ import { AttributesField } from '../components/AttributesField';
 import { attributesChange, attributesText, parseAttributes } from '../components/attributes';
 import { ConfirmModal, FormModal } from '../components/Modal';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
+import { SubscriberPresence } from './SubscriberPresence';
 
 function NewSubscriberDialogue({ api, realm, realmProfile, onClose, onSaved }: {
   api: AdminApi;
@@ -90,7 +91,7 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
   realmProfile?: MediaProfile;
   onChanged: () => void;
 }) {
-  const [dialogue, setDialogue] = useState<'password' | 'media' | 'attributes' | 'delete'>();
+  const [dialogue, setDialogue] = useState<'presence' | 'password' | 'media' | 'attributes' | 'delete'>();
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState(subscriber.behaviour.media_profile);
   const [attributes, setAttributes] = useState('');
@@ -115,6 +116,14 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
       {/* Only the subscriber's own setting: the realm's is on the realm. */}
       {subscriber.behaviour.media_profile && <span className="record-tag">{MEDIA_PROFILE_TEXT[subscriber.behaviour.media_profile].label}</span>}
       <div className="record-actions">
+        <button
+          className="secondary-button"
+          type="button"
+          aria-label={`Presence for ${subscriber.user}`}
+          onClick={() => setDialogue('presence')}
+        >
+          Presence
+        </button>
         <button
           className="secondary-button"
           type="button"
@@ -151,6 +160,8 @@ function SubscriberRow({ api, subscriber, realmProfile, onChanged }: {
           Delete
         </button>
       </div>
+
+      {dialogue === 'presence' && <SubscriberPresence api={api} subscriber={subscriber} onClose={close} />}
 
       <FormModal
         open={dialogue === 'password'}

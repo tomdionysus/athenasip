@@ -364,6 +364,50 @@ export interface Registration {
   path: string;
 }
 
+/** One of a subscriber's calls, from its own side (RFC 4235). */
+export interface PresenceDialog {
+  id: string;
+  call_id: string;
+  state: 'trying' | 'early' | 'confirmed' | 'terminated';
+  /** The initiator placed the call. */
+  direction: 'initiator' | 'recipient';
+  local: string;
+  remote: string;
+}
+
+/** A subscriber's state as its watchers are told it. */
+export interface Presence {
+  /** The subscriber's URI. */
+  subscriber: string;
+  basic: 'open' | 'closed';
+  /** What its clients published, or, when they published nothing, whether it is registered. */
+  source: 'published' | 'registrations';
+  /** The PIDF document a `presence` watcher is sent. */
+  document: string;
+  publications: Array<{
+    etag: string;
+    content_type: string;
+    /** Unix seconds. */
+    expires_at: number;
+    /** As published. */
+    document: string;
+  }>;
+  dialogs: PresenceDialog[];
+}
+
+/** A phone's subscription to somebody's presence or calls. Read only: only a SUBSCRIBE makes one. */
+export interface PresenceSubscription {
+  id: string;
+  watcher: string;
+  /** Whom they watch. */
+  presentity: string;
+  package: 'presence' | 'dialog';
+  /** The node that holds it, and tells the watcher of a change. */
+  node_id: string;
+  /** Unix seconds. */
+  expires_at: number;
+}
+
 /** Whether a transport carries signalling in the clear. */
 export function isEncrypted(transport: SipTransport): boolean {
   return transport === 'tls' || transport === 'wss';

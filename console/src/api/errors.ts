@@ -60,6 +60,7 @@ export type ApiErrorCode =
   | 'method_not_allowed'
   | 'conflict'
   | 'not_answered'
+  | 'presence_off'
   | 'datastore_error'
   | 'unavailable'
   | 'rate_limited'

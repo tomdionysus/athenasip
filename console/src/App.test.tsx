@@ -83,6 +83,16 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Calls' })).toBeTruthy();
   });
 
+  it('shows a status viewer who watches whom, and not somebody who manages only subscribers', async () => {
+    show(routes.presence, await signedInAs('ops'));
+    expect(await screen.findByRole('heading', { name: 'Presence', level: 1 })).toBeTruthy();
+    cleanup();
+    show(routes.presence, await signedInAs('helpdesk'));
+    await screen.findByRole('link', { name: 'Subscribers' });
+    expect(screen.queryByRole('heading', { name: 'Presence', level: 1 })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Presence' })).toBeNull();
+  });
+
   it('shows a status viewer the media engine, and says the realm policy is not theirs', async () => {
     show(routes.media, await signedInAs('ops'));
     expect(await screen.findByText('builtin, connected')).toBeTruthy();

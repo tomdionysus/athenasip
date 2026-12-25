@@ -90,8 +90,10 @@ const ROUTES: readonly Route[] = [
     answer: async (api, { names: [realm, user], body }) => api.updateSubscriber(realm, user, await body<UpdateSubscriber>()),
   },
   { method: 'DELETE', path: '/realms/*/subscribers/*', answer: (api, { names: [realm, user] }) => api.deleteSubscriber(realm, user) },
+  { method: 'GET', path: '/realms/*/subscribers/*/presence', answer: (api, { names: [realm, user] }) => api.getPresence(realm, user) },
+  { method: 'GET', path: '/presence/subscriptions', answer: (api) => api.listPresenceSubscriptions() },
 
-  { method: 'GET', path: '/registrations', answer: (api, { query }) => api.listRegistrations(query.get('realm') ?? undefined) },
+  { method: 'GET', path: '/registrations',answer: (api, { query }) => api.listRegistrations(query.get('realm') ?? undefined) },
   { method: 'GET', path: '/calls', answer: (api) => api.listCalls() },
   { method: 'GET', path: '/calls/*', answer: (api, { names: [id] }) => api.getCall(id) },
   { method: 'DELETE', path: '/calls/*', answer: (api, { names: [id] }) => api.hangUpCall(id) },

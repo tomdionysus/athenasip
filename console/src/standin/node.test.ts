@@ -52,6 +52,9 @@ describe('the stand-in node', () => {
     expect((await api.mediaEngine()).engine).toBe('builtin');
     expect((await api.listMediaReoffers()).length).toBeGreaterThan(0);
     expect((await api.listQualifiedClients()).length).toBeGreaterThan(0);
+    expect((await api.getPresence('sip.athenasip.org', 'ada')).subscriber).toBe('sip:ada@sip.athenasip.org');
+    await expect(api.getPresence('sip.athenasip.org', 'nobody')).rejects.toMatchObject({ status: 404, code: 'not_found' });
+    expect((await api.listPresenceSubscriptions()).length).toBeGreaterThan(0);
 
     await api.createTrunk({ name: 'new', uri: 'sip:new.example' });
     expect((await api.updateTrunk('new', { proxy: 'sip:192.0.2.1' })).proxy).toBe('sip:192.0.2.1');

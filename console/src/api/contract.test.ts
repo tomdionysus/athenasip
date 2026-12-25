@@ -67,6 +67,8 @@ describe.skipIf(!present)('HttpAdminApi against the server OpenAPI document', ()
     await api.createSubscriber('r', { user: 'u', password: 'p' });
     await api.updateSubscriber('r', 'u', { password: 'p', behaviour: { media_profile: null } });
     await api.deleteSubscriber('r', 'u');
+    await api.getPresence('r', 'u');
+    await api.listPresenceSubscriptions();
     await api.listRegistrations('r');
     await api.listCalls();
     await api.listCallRecords(50);

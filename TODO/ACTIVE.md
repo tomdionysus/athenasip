@@ -24,12 +24,13 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   disabled at boot too since about 16:00Z, on the maintainer's yes (relayed). Do not start or enable it without the
   maintainer's yes; both come with the mended release. The cause is found and the
   coordinating session told; the mend is on `feature/redis-large-replies` (worktree `build/spin`, off `develop`), red first,
-  the decoder, then the record with its index, then the sweep. It is released on the maintainer's yes.
+  and its state is below. It is released on the maintainer's yes.
 - In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on
-  `feature/binding-close`. The new tests ran red against stub bodies on jupiter (2026-12-25): 10 failed as they should, 6
-  that guard bindings which stay passed. Queued again at 17:24Z, first in line, reserved for 18:53Z (the first wait was lost to a cluster network outage,
-  17:09Z to 17:20Z, before it ran): this tree built and the whole suite once (`build/flows/green-run.sh`, log
-  `/root/athenasip-repin/build-close-green.log`, claims and releases by itself); then the record, commit and merge.
+  `feature/binding-close` (worktree `build/dtmf`), with node-b's mend merged into it. The new binding tests ran red against
+  stub bodies on jupiter (2026-12-25): 10 failed as they should, 6 that guard bindings which stay passed. Waiting for
+  jupiter's cores: both together built and the whole suite once (`build/flows/green-run.sh`, log
+  `/root/athenasip-repin/build-close-green.log`, claims and releases by itself). Then the Redis tests' red, the record, the
+  merge into `develop`, and the four things for node-b taken to the coordinating session together.
 - In progress beside it: `--print-config` masks its secrets, on `feature/print-config-mask` (worktree `build/mask`, off
   `develop`). Tests, code and docs are written, uncommitted, and nothing is built or run yet: `build/flows/red-mask/`
   (`src`, `tests`, stub bodies) red, then the worktree green, whole suite, after the binding work has its result. The same
@@ -701,16 +702,15 @@ not past the cutoff. The datastore tests for parts 2 to 4 are written, in
 The driver uses a sorted set for the first time (`ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZREVRANGEBYSCORE`): Mimir must serve
 them before the quickstart moves to it, so its session is told with the script change.
 
-State (2026-12-25): all six parts, their tests and the docs are written on the branch, uncommitted. The decoder is
-proven on jupiter: 4 of its 24 tests failed on the old code, all 24 pass on the new. The other changed files pass a syntax
-check; their tests have not run. Running on
-neptune since 17:24Z, under a claim named `spin` until 20:24Z: `build/flows/spin-run.sh`, the call tests red
-(`red-spin-store/` laid over the branch), then the whole suite green; logs `/root/athenasip-spin/src/build-spin-red.log`
-and `build-spin-green.log`; it releases by itself. neptune's Docker disk is nearly full, so our image is unpacked in
-`/root/athenasip-spin/rootfs` and entered with `chroot`. Then the
-record, commit and merge, and Mimir's session told of the scripts and the sorted set. Two tests to look at:
-`CallRecordsListTheCallsThatHaveEndedNewestFirst` and `ACallRecordNamesTheTrunkEachSideRanOver` change a stored call in
-place through the memory driver, never by `call_update`.
+State (2026-12-25): committed on the branch (`27a075f`) and merged into `feature/binding-close`, whose queued run tests both.
+On neptune the call tests ran red: 14 of 251 failed. The whole suite then ran once: 1,788 passed, 14 failed, 3 skipped, and
+none of the 14 is a fault in the mend. Seven needed `localhost`, which the unpacked image did not name (its `etc/hosts`
+now does), and the script-equivalence test reruns some of those named here. Six were our tests' own faults, now corrected:
+three used a helper that sent before it connected, two dated a call further back than the 30-day retention, and one scripted
+a record without the `focus` field every real record has. The first three therefore proved nothing when they ran red, nor
+did the fourth: `build/flows/spin-again.sh` has their red run, still owed (neptune, `red-spin-store/`). New and not
+yet run: `AServerWithNoMemoryLeftLosesNoEndedCall`. When green: the record, the merge, and Mimir's session told of the
+scripts and the sorted set.
 
 Redis on node-b holds only AthenaSIP's keys, with no other client connected (checked 2026-12-25): nothing else fails
 because it is full. For the maintainer, together, when the gate is green: the release, starting the service and enabling it at boot, and clearing

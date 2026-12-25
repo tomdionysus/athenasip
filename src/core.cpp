@@ -1091,10 +1091,54 @@ void Core::call_subscriber(const std::string& call_id, bool caller, const std::s
   }
 
   // A serial fork moving on to another subscriber frees the line of the one before.
-  if (changed) _call_record_write(call, std::move(was));
+  if (changed) _call_record_begin(call, std::move(was));
+}
+
+void Core::call_refused(const SIPMessage& request, std::uint16_t code) {
+  if (request.header->request_method != "INVITE" || request.authenticated || !request.authenticated_aor.empty() || !request.trunk.empty()) return;
+
+  const auto identity = [&request](const char* name) -> std::shared_ptr<types::SIPIdentity> {
+    if (!request.header->contains(name)) return nullptr;
+    auto header = request.header->headers_map[name][0]->as<SIPIdentityHeader>();
+    return header != nullptr ? header->value : nullptr;
+  };
+
+  if (const auto to = identity("To"); to && to->tags.contains("tag")) return;
+
+  if (request.header->contains("Call-ID")) {
+    if (auto call = call_get(request.header->headers_map["Call-ID"][0]->to_string())) {
+      // Forwarded by a peer: the node the caller reached answers for it.
+      if (!call->from_node.empty()) return;
+      if (!call->recorded) call->refused = true;
+    }
+  }
+
+  _invites_refused[code]++;
+
+  if (_refusal_logged_at && now() - *_refusal_logged_at < std::chrono::minutes(1)) {
+    _refusals_unlogged++;
+    return;
+  }
+
+  const auto from = identity("From");
+  _logger->info("Refused an INVITE from " + (from && from->uri ? from->uri->to_string() : std::string("nobody named")) + " at " + source_of(request) + " to " +
+                (request.header->request_uri ? request.header->request_uri->to_string() : std::string("nobody named")) + " - " + std::to_string(code) +
+                (_refusals_unlogged != 0 ? ", and " + std::to_string(_refusals_unlogged) + " more since the last of these lines" : ""));
+  _refusal_logged_at = now();
+  _refusals_unlogged = 0;
 }
 
 void Core::_call_record_write(const std::shared_ptr<Call>& call, std::vector<std::string> also) {
+  if (!call->recorded && (call->refused || call->state == Call::State::Initial || call->state == Call::State::Trying)) return;
+  _call_record_store(call, std::move(also));
+}
+
+void Core::_call_record_begin(const std::shared_ptr<Call>& call, std::vector<std::string> also) {
+  call->refused = false;
+  _call_record_store(call, std::move(also));
+}
+
+void Core::_call_record_store(const std::shared_ptr<Call>& call, std::vector<std::string> also) {
   // Only the node the caller reached keeps the record, and so signals the lines on it.
   if (!call->from_node.empty()) return;
 
@@ -1102,9 +1146,12 @@ void Core::_call_record_write(const std::shared_ptr<Call>& call, std::vector<std
     if (!participant.subscriber.empty()) also.push_back(participant.subscriber);
   }
 
-  datastore->call_update(_strand, call, [this, self = shared_from_this(), call, also = std::move(also)](plugins::Status status) {
+  const bool first = !call->recorded;
+  call->recorded = true;
+
+  auto written = [this, self = shared_from_this(), call, also = std::move(also), first](plugins::Status status) {
     if (!status.ok) {
-      _logger->error("Cannot update call " + call->id + " - " + status.error);
+      _logger->error(std::string(first ? "Cannot store call " : "Cannot update call ") + call->id + " - " + status.error);
       return;
     }
 
@@ -1115,7 +1162,10 @@ void Core::_call_record_write(const std::shared_ptr<Call>& call, std::vector<std
       signalled.push_back(aor);
       events->publish(events::topics::presence_changed(aor), "{\"call\":\"" + call->id + "\"}");
     }
-  });
+  };
+
+  if (first) return datastore->call_create(_strand, call, std::move(written));
+  datastore->call_update(_strand, call, std::move(written));
 }
 
 std::shared_ptr<Notifier> Core::notifier() {
@@ -1187,6 +1237,7 @@ void Core::_adopt_call(const std::shared_ptr<Call>& call, const std::shared_ptr<
   // The media was anchored by the node the caller reached, and stays there (docs/architecture.md).
   if (call->node != config->sip_node_id) call->media_elsewhere = true;
   call->dialog_revision = dialog->revision;
+  call->recorded = true;
   _calls[call->id] = call;
   _logger->info("Call " + call->id + " taken from its record for a request in its dialog");
 }
@@ -1313,6 +1364,11 @@ std::shared_ptr<transactions::TransactionBase> Core::client_transaction_start(st
   transaction_add(key, transaction);
 
   if (request->header->request_method == "INVITE") {
+    // Sent on, so it is a call to record, whoever made it.
+    if (request->header->contains("Call-ID")) {
+      if (auto call = call_get(request->header->headers_map["Call-ID"][0]->to_string()); call && !call->recorded) _call_record_begin(call);
+    }
+
     std::static_pointer_cast<InviteClientTransaction>(transaction)->start(request);
   } else {
     std::static_pointer_cast<NonInviteClientTransaction>(transaction)->start(request);
@@ -1360,12 +1416,8 @@ bool Core::call_register(std::shared_ptr<Call> call) {
 
   if (call->node.empty()) call->node = config->sip_node_id;
 
-  // Only the node the caller reached writes the call record. Signalling does not wait on it.
-  if (call->from_node.empty()) {
-    datastore->call_create(_strand, call, [this, self = shared_from_this(), call](plugins::Status status) {
-      if (!status.ok) _logger->error("Cannot store call " + call->id + " - " + status.error);
-    });
-  }
+  // Signalling does not wait on the record, and a new attempt has none until it is more than one.
+  _call_record_write(call);
 
   events->publish(events::topics::call_register(call->id), call->id);
 
@@ -1827,20 +1879,32 @@ void Core::_orphan_sweep() {
   // One node does it, so the engine is asked once per call.
   if (*live.begin() != self_id) return;
 
+  // A store slower than the sweep's interval is not asked again on top of its own answer.
+  if (_orphan_sweep_waiting) return;
+  _orphan_sweep_waiting = true;
+
   std::weak_ptr<Core> weak_self = weak_from_this();
 
   datastore->call_list(_strand, [weak_self, live](plugins::Result<std::vector<std::shared_ptr<Call>>> listed) {
     auto self = weak_self.lock();
-    if (!self || !listed.ok) return;
+    if (!self) return;
+    self->_orphan_sweep_waiting = false;
+    if (!listed.ok) return;
 
+    std::set<std::string> not_held;
     for (const auto& call : listed.value) {
       if (!call || call->state == Call::State::Closed || call->node.empty()) continue;
 
-      // This node's own calls from before it restarted have lost their dialogs too.
-      const bool orphan =
-          call->node == self->config->sip_node_id ? !self->call_get(call->id) && call->created_at < self->_constructed_at : live.count(call->node) == 0;
+      bool orphan = live.count(call->node) == 0;
+      if (call->node == self->config->sip_node_id && !self->call_get(call->id)) {
+        // From before a restart, its dialogs are lost; since then, the write that closed it was. A call read a moment
+        // before it was held or closed is neither, so the second needs two sweeps running.
+        orphan = call->created_at < self->_constructed_at || self->_own_calls_not_held.count(call->id) != 0;
+        not_held.insert(call->id);
+      }
       if (orphan) self->_settle_orphan(call);
     }
+    self->_own_calls_not_held = std::move(not_held);
   });
 }
 

@@ -424,6 +424,48 @@ TEST(MemoryDatastoreTest, CallUpdateRequiresAnExistingCallAndListReturnsThem) {
   EXPECT_EQ(datastore->call_list().size(), 1u);
 }
 
+// The list is what is up now, which a sweep reads every minute; what is over is asked for apart, and by how much.
+TEST(MemoryDatastoreTest, AnEndedCallLeavesTheListForTheHistory) {
+  auto datastore = make_datastore();
+  const auto now = std::time(nullptr);
+
+  std::vector<std::shared_ptr<Call>> calls;
+  for (int i = 0; i < 4; ++i) {
+    auto call = std::make_shared<Call>();
+    call->id = "history-" + std::to_string(i);
+    call->state = Call::State::Connected;
+    call->created_at = now - 600;
+    ASSERT_TRUE(datastore->call_create(call));
+    calls.push_back(call);
+  }
+  ASSERT_EQ(datastore->call_list().size(), 4u);
+  EXPECT_TRUE(datastore->call_history(10).empty());
+
+  // Ended out of the order they were made in.
+  const std::vector<std::pair<int, int>> ended = {{1, 30}, {0, 20}, {2, 10}};
+  for (const auto& [index, ago] : ended) {
+    calls[index]->state = Call::State::Closed;
+    calls[index]->ended_at = now - ago;
+    ASSERT_TRUE(datastore->call_update(calls[index]));
+  }
+
+  const auto open = datastore->call_list();
+  ASSERT_EQ(open.size(), 1u);
+  EXPECT_EQ(open[0]->id, "history-3");
+
+  const auto history = datastore->call_history(10);
+  ASSERT_EQ(history.size(), 3u);
+  EXPECT_EQ(history[0]->id, "history-2");
+  EXPECT_EQ(history[1]->id, "history-0");
+  EXPECT_EQ(history[2]->id, "history-1");
+
+  const auto latest = datastore->call_history(2);
+  ASSERT_EQ(latest.size(), 2u);
+  EXPECT_EQ(latest[0]->id, "history-2");
+  EXPECT_EQ(latest[1]->id, "history-0");
+  EXPECT_TRUE(datastore->call_history(0).empty());
+}
+
 // Users and sessions, per docs/authentication.md: usernames are one case-insensitive namespace, and a session
 // is held by the hash of its token, never the token.
 

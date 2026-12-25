@@ -362,9 +362,26 @@ std::vector<std::shared_ptr<Call>> MemoryDatastore::_call_list() {
   std::lock_guard<std::mutex> lock(_mutex);
 
   std::vector<std::shared_ptr<Call>> calls;
-  calls.reserve(_calls.size());
-  for (const auto& [id, call] : _calls) calls.push_back(call);
+  for (const auto& [id, call] : _calls) {
+    if (call->state != Call::State::Closed) calls.push_back(call);
+  }
 
+  return calls;
+}
+
+std::vector<std::shared_ptr<Call>> MemoryDatastore::_call_history(std::size_t limit) {
+  std::lock_guard<std::mutex> lock(_mutex);
+  _call_prune(std::time(nullptr));
+
+  std::vector<std::shared_ptr<Call>> calls;
+  for (const auto& [id, call] : _calls) {
+    if (call->state == Call::State::Closed) calls.push_back(call);
+  }
+
+  const auto kept = std::min(limit, calls.size());
+  std::partial_sort(calls.begin(), calls.begin() + static_cast<std::ptrdiff_t>(kept), calls.end(),
+                    [](const auto& a, const auto& b) { return a->ended_at != b->ended_at ? a->ended_at > b->ended_at : a->id > b->id; });
+  calls.resize(kept);
   return calls;
 }
 
@@ -669,6 +686,10 @@ void MemoryDatastore::call_get(plugins::Executor on, std::string id, plugins::Ha
 
 void MemoryDatastore::call_list(plugins::Executor on, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) {
   _complete(std::move(on), std::move(handler), plugins::Result<std::vector<std::shared_ptr<Call>>>::success(_call_list()));
+}
+
+void MemoryDatastore::call_history(plugins::Executor on, std::size_t limit, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) {
+  _complete(std::move(on), std::move(handler), plugins::Result<std::vector<std::shared_ptr<Call>>>::success(_call_history(limit)));
 }
 
 void MemoryDatastore::call_list_for_subscriber(plugins::Executor on, std::string aor, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) {

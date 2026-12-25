@@ -326,6 +326,12 @@ class Core : public std::enable_shared_from_this<Core> {
   void trunk_response_count(const std::string& trunk, std::uint16_t code) { _trunk_responses[{trunk, code}]++; }
   const std::map<std::pair<std::string, std::uint16_t>, std::uint64_t>& trunk_responses() const { return _trunk_responses; }
 
+  // An INVITE this node's policy refused, from a caller who had proved nothing, before it was sent on to anyone: counted
+  // by code and logged at most once a minute, and its call is not recorded. Said before the dialogs see the answer.
+  // On the strand.
+  void call_refused(const SIPMessage& request, std::uint16_t code);
+  const std::map<std::uint16_t, std::uint64_t>& invites_refused() const { return _invites_refused; }
+
   // RFC 3261 10.3 step 1: a REGISTER for a domain this node does not serve, for the proxy to forward.
   void register_forward(std::shared_ptr<SIPMessage> request, std::shared_ptr<transactions::TransactionBase> transaction);
 
@@ -420,6 +426,9 @@ class Core : public std::enable_shared_from_this<Core> {
   std::size_t _channel_count = 0;
   std::map<std::string, std::size_t> _channels_by_source;
   std::map<std::pair<std::string, std::uint16_t>, std::uint64_t> _trunk_responses;
+  std::map<std::uint16_t, std::uint64_t> _invites_refused;
+  std::optional<std::chrono::steady_clock::time_point> _refusal_logged_at;
+  std::uint64_t _refusals_unlogged = 0;
   std::shared_ptr<AddressDiscovery> _address_discovery;
   std::map<std::string, std::shared_ptr<push::PushService>> _push_services;
   std::shared_ptr<policy::Policy> _policy;
@@ -430,7 +439,10 @@ class Core : public std::enable_shared_from_this<Core> {
   void _on_dialog_change(const std::shared_ptr<types::Dialog>& dialog);
 
   // Writes the call record, then signals each subscriber on it, and any in `also`, that their line changed.
+  // The first write of a call waits until its caller is proven, its INVITE is sent on, or it is answered or ended.
   void _call_record_write(const std::shared_ptr<Call>& call, std::vector<std::string> also = {});
+  void _call_record_begin(const std::shared_ptr<Call>& call, std::vector<std::string> also = {});
+  void _call_record_store(const std::shared_ptr<Call>& call, std::vector<std::string> also);
 
   std::unordered_map<std::string, std::shared_ptr<Call>> _calls;
 
@@ -459,6 +471,10 @@ class Core : public std::enable_shared_from_this<Core> {
   // When the sweep began, by the timer source: a node judges another gone only after three status intervals.
   std::optional<std::chrono::steady_clock::time_point> _watching_since;
   std::time_t _constructed_at = std::time(nullptr);
+
+  // One sweep at a time, and this node's own calls the last sweep found open in the store and not held here.
+  bool _orphan_sweep_waiting = false;
+  std::set<std::string> _own_calls_not_held;
 
   // channel_connect's TLS to a peer: the client side of the cluster's mutual TLS, over Dannan's connector.
   void _connect_peer(std::string host, std::uint16_t port, std::string key, plugins::Handler<std::shared_ptr<Channel>> handler);

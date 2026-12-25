@@ -222,6 +222,11 @@ class SyncDatastore {
     return _value<std::vector<std::shared_ptr<athenasip::Call>>>([this](auto on, auto handler) { _store->call_list(std::move(on), std::move(handler)); });
   }
 
+  std::vector<std::shared_ptr<athenasip::Call>> call_history(std::size_t limit) {
+    return _value<std::vector<std::shared_ptr<athenasip::Call>>>(
+        [this, limit](auto on, auto handler) { _store->call_history(std::move(on), limit, std::move(handler)); });
+  }
+
   std::vector<std::shared_ptr<athenasip::Call>> call_list_for_subscriber(const std::string& aor) {
     return _value<std::vector<std::shared_ptr<athenasip::Call>>>(
         [this, aor](auto on, auto handler) { _store->call_list_for_subscriber(std::move(on), aor, std::move(handler)); });

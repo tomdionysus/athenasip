@@ -241,7 +241,13 @@ class Datastore : public plugins::Plugin {
   virtual void call_create(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) = 0;
   virtual void call_update(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) = 0;
   virtual void call_get(plugins::Executor on, std::string id, plugins::Handler<std::shared_ptr<Call>> handler) = 0;
+
+  // Every call not yet closed, whichever node carries it. A sweep asks for it every minute or so: its cost is that of
+  // the calls up now, never of the history kept.
   virtual void call_list(plugins::Executor on, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) = 0;
+
+  // The calls that have ended and are still kept (calls.history_retention), the latest to end first, `limit` at most.
+  virtual void call_history(plugins::Executor on, std::size_t limit, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) = 0;
 
   // Every call not yet closed with a participant whose `subscriber` is this address of record, at either end: what
   // the dialog package (RFC 4235) reports for it. A closed call is not returned, though its record is kept.

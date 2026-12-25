@@ -120,7 +120,7 @@ void Connection::_answer(const PendingPtr& pending, boost::system::error_code ec
 
 void Connection::_connect() {
   const auto generation = ++_generation;
-  _decoder = Decoder();
+  _decoder = Decoder(_settings.limits);
 
   _connect_timer.expires_after(_settings.connect_timeout);
   _connect_timer.async_wait([self = shared_from_this(), generation](boost::system::error_code ec) {
@@ -253,6 +253,9 @@ void Connection::_read() {
         self->_on_reply(std::move(*reply));
         if (generation != self->_generation) return;
       }
+    } catch (const ReplyTooLarge& error) {
+      self->_logger->error(std::string("Redis sent more than this node will hold: ") + error.what());
+      return self->_lost(error.what());
     } catch (const ProtocolError& error) {
       self->_logger->error(std::string("Redis sent what is not RESP: ") + error.what());
       return self->_lost(error.what());

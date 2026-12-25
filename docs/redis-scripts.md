@@ -55,27 +55,69 @@ As text:
     return value
 ```
 
-## `call subscriber index`
+## `call`
 
-`RedisDatastore::_index_call_subscribers`, `kIndex`. Add the call to, or remove it from, the index of every subscriber on it (1 adds, 0 removes).
+`RedisDatastore::_call_write`, `kCall`. Write a call's record with every index that names it: the open calls, the ended calls by when they ended, and each subscriber on it. The record goes first, so a server with no memory left refuses the whole. 0 when it was to update a call that is not there.
 
-- KEYS: one per subscriber on the call
-- Example KEYS: `athena:index:subscriber-calls:sip:alice@example.com`, `athena:index:subscriber-calls:sip:bob@example.com`
-- Example ARGV: `call-1@example.com`, `1`
+- KEYS: the record, the open calls, the ended calls (a sorted set), then one per subscriber on the call
+- Example KEYS: `athena:call:call-1@example.com`, `athena:index:calls`, `athena:index:calls:ended`, `athena:index:subscriber-calls:sip:alice@example.com`
+- ARGV: the Call-ID, the record, `1` to create or `0` to update, when it ended (empty while it is open), the retention in seconds (`0` for ever), the lowest score kept
+- Example ARGV: `call-1@example.com`, `{"id":"call-1@example.com"}`, `1`, `1798200000`, `2592000`, `(1795608000`
 
 Body, exactly:
 
 ```json
-"\n    for _, key in ipairs(KEYS) do\n      if ARGV[2] == '1' then redis.call('SADD', key, ARGV[1]) else redis.call('SREM', key, ARGV[1]) end\n    end\n    return #KEYS\n  "
+"\n    if ARGV[3] == '0' and redis.call('EXISTS', KEYS[1]) == 0 then return 0 end\n    local closed = ARGV[4] ~= ''\n    if closed and ARGV[5] ~= '0' then\n      redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[5])\n    else\n      redis.call('SET', KEYS[1], ARGV[2])\n    end\n    if closed then\n      redis.call('SREM', KEYS[2], ARGV[1])\n      redis.call('ZADD', KEYS[3], ARGV[4], ARGV[1])\n      redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', ARGV[6])\n    else\n      redis.call('SADD', KEYS[2], ARGV[1])\n      redis.call('ZREM', KEYS[3], ARGV[1])\n    end\n    for i = 4, #KEYS do\n      redis.call(closed and 'SREM' or 'SADD', KEYS[i], ARGV[1])\n    end\n    return 1\n  "
 ```
 
 As text:
 
 ```lua
-    for _, key in ipairs(KEYS) do
-      if ARGV[2] == '1' then redis.call('SADD', key, ARGV[1]) else redis.call('SREM', key, ARGV[1]) end
+    if ARGV[3] == '0' and redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+    local closed = ARGV[4] ~= ''
+    if closed and ARGV[5] ~= '0' then
+      redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[5])
+    else
+      redis.call('SET', KEYS[1], ARGV[2])
     end
-    return #KEYS
+    if closed then
+      redis.call('SREM', KEYS[2], ARGV[1])
+      redis.call('ZADD', KEYS[3], ARGV[4], ARGV[1])
+      redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', ARGV[6])
+    else
+      redis.call('SADD', KEYS[2], ARGV[1])
+      redis.call('ZREM', KEYS[3], ARGV[1])
+    end
+    for i = 4, #KEYS do
+      redis.call(closed and 'SREM' or 'SADD', KEYS[i], ARGV[1])
+    end
+    return 1
+```
+
+## `calls to history`
+
+`RedisDatastore::_calls_to_history`, `kMove`. Move ended calls found among the open ones, where a node before contract 25 left them, to the ended calls.
+
+- KEYS: 2, the open calls and the ended calls
+- Example KEYS: `athena:index:calls`, `athena:index:calls:ended`
+- Example ARGV: `call-1@example.com`, `1798200000` (a Call-ID and when it ended, for each call)
+
+Body, exactly:
+
+```json
+"\n    for i = 1, #ARGV, 2 do\n      if redis.call('SISMEMBER', KEYS[1], ARGV[i]) == 1 then\n        redis.call('ZADD', KEYS[2], ARGV[i + 1], ARGV[i])\n        redis.call('SREM', KEYS[1], ARGV[i])\n      end\n    end\n    return #ARGV / 2\n  "
+```
+
+As text:
+
+```lua
+    for i = 1, #ARGV, 2 do
+      if redis.call('SISMEMBER', KEYS[1], ARGV[i]) == 1 then
+        redis.call('ZADD', KEYS[2], ARGV[i + 1], ARGV[i])
+        redis.call('SREM', KEYS[1], ARGV[i])
+      end
+    end
+    return #ARGV / 2
 ```
 
 ## `presence_put`, `presence_delete` and `subscriber_unregister_flow`

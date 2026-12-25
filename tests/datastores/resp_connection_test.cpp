@@ -224,6 +224,29 @@ TEST(RespConnectionTest, ALostLinkFailsWhatWasWrittenAndComesBack) {
   EXPECT_GE(server.connections(), 2);
 }
 
+// A reply over the bound fails its request and drops the link, which is out of step; the connection comes back and the
+// next request goes through.
+TEST(RespConnectionTest, AReplyOverTheBoundIsRefusedAndTheConnectionComesBack) {
+  ScriptedServer server([](const Command& command, int connection) {
+    if (command[0] == "MGET") return Action::answer("*2\r\n$60\r\n" + std::string(60, 'x') + "\r\n$60\r\n" + std::string(60, 'x') + "\r\n");
+    return answer_ok_and_pong(command, connection);
+  });
+  auto settings = settings_for(server);
+  settings.limits.max_reply = 100;
+  Client client(settings);
+
+  Request mget;
+  mget.push("MGET", "a", "b");
+  const auto refused = client.exec(std::move(mget));
+  EXPECT_EQ(refused.ec, boost::system::errc::not_connected) << refused.what;
+  EXPECT_NE(refused.what.find("100"), std::string::npos) << "says what the bound is: " << refused.what;
+
+  const auto after = client.exec(ping());
+  ASSERT_FALSE(after.ec) << after.what;
+  EXPECT_EQ(after.replies.at(0).text, "PONG");
+  EXPECT_EQ(server.connections(), 2);
+}
+
 // A server that is not there fails a request at its deadline, and nothing is held past it.
 TEST(RespConnectionTest, NoServerFailsRequestsWithinTheirDeadline) {
   Connection::Settings settings;

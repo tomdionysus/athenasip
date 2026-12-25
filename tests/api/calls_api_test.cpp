@@ -13,6 +13,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/json.hpp>
+#include <ctime>
 #include <memory>
 #include <string>
 
@@ -31,6 +32,9 @@ namespace {
 
 namespace beast = boost::beast;
 namespace http = boost::beast::http;
+
+// An hour ago, so a call that ended since is within the retention whenever the test is run.
+const std::time_t kStarted = std::time(nullptr) - 3600;
 
 // An engine that answers with what a test gives it.
 class StubEngine : public media::MediaEngine {
@@ -112,8 +116,8 @@ struct CallsFixture : CoreFixture {
     auto call = std::make_shared<Call>();
     call->id = id;
     call->state = Call::State::Connected;
-    call->created_at = 1790000000;
-    call->answered_at = 1790000005;
+    call->created_at = kStarted;
+    call->answered_at = kStarted + 5;
 
     auto& alice = call->add_participant(std::make_shared<types::SIPIdentity>("sip:alice@example.com"), nullptr, true);
     alice.profile = media::Profile::WebRtc;
@@ -240,12 +244,12 @@ TEST(CallsApiTest, CallRecordsListTheCallsThatHaveEndedNewestFirst) {
 
   f.on_strand([&]() {
     first->state = Call::State::Closed;
-    first->ended_at = 1790000065;
+    first->ended_at = kStarted + 65;
     first->media_engine = "stub 0.0.1";
 
     second->state = Call::State::Closed;
     second->answered_at = 0;
-    second->ended_at = 1790000900;
+    second->ended_at = kStarted + 900;
     second->participants.back().node_id = "node-b";
   });
 
@@ -283,11 +287,11 @@ TEST(CallsApiTest, ACallRecordNamesTheTrunkEachSideRanOver) {
 
   f.on_strand([&]() {
     out->state = Call::State::Closed;
-    out->ended_at = 1790000900;
+    out->ended_at = kStarted + 900;
     out->participants[1].trunk = "acme";
 
     in->state = Call::State::Closed;
-    in->ended_at = 1790000065;
+    in->ended_at = kStarted + 65;
     in->participants[0].trunk = "acme";
   });
 
@@ -433,6 +437,23 @@ TEST(CallsApiTest, MetricsCountWhatEachTrunkCarries) {
   EXPECT_NE(body.find("athenasip_trunk_calls_active{trunk=\"acme\"} 1\n"), std::string::npos) << body;
   EXPECT_NE(body.find("athenasip_trunk_responses_total{trunk=\"acme\",code=\"200\"} 1\n"), std::string::npos) << body;
   EXPECT_NE(body.find("athenasip_trunk_responses_total{trunk=\"acme\",code=\"486\"} 2\n"), std::string::npos) << body;
+}
+
+// Refused strangers leave no call record, so this is where they are seen.
+TEST(CallsApiTest, MetricsCountTheInvitesRefusedFromStrangers) {
+  CallsFixture f;
+  EXPECT_EQ(f.get("/metrics").body.find("athenasip_invites_refused_total"), std::string::npos);
+
+  auto stranger = f.make_channel("192.0.2.40");
+  for (const auto* id : {"scan-1", "scan-2"}) {
+    f.receive(stranger, "INVITE sip:900441@192.0.2.1 SIP/2.0\r\nVia: SIP/2.0/UDP 192.0.2.40:5060;branch=z9hG4bK-" + std::string(id) +
+                            "\r\nFrom: <sip:100@elsewhere.example>;tag=x\r\nTo: <sip:900441@192.0.2.1>\r\nCall-ID: " + id +
+                            "\r\nCSeq: 1 INVITE\r\nContact: <sip:100@192.0.2.40:5060>\r\nMax-Forwards: 70\r\n\r\n");
+  }
+
+  const auto body = f.get("/metrics").body;
+  EXPECT_NE(body.find("# TYPE athenasip_invites_refused_total counter\nathenasip_invites_refused_total{code=\"403\"} 2\n"), std::string::npos) << body;
+  EXPECT_TRUE(f.get("/api/v1/call-records").json().as_array().empty());
 }
 
 // The call's legs say which trunk each ran over.

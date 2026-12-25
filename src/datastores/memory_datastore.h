@@ -93,6 +93,7 @@ class MemoryDatastore : public Datastore {
   void call_update(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;
   void call_get(plugins::Executor on, std::string id, plugins::Handler<std::shared_ptr<Call>> handler) override;
   void call_list(plugins::Executor on, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) override;
+  void call_history(plugins::Executor on, std::size_t limit, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) override;
   void call_list_for_subscriber(plugins::Executor on, std::string aor, plugins::Handler<std::vector<std::shared_ptr<Call>>> handler) override;
 
   bool supports_presence() const override { return true; }
@@ -144,6 +145,7 @@ class MemoryDatastore : public Datastore {
   bool _call_update(std::shared_ptr<Call> call);
   std::shared_ptr<Call> _call_get(const std::string& id);
   std::vector<std::shared_ptr<Call>> _call_list();
+  std::vector<std::shared_ptr<Call>> _call_history(std::size_t limit);
   std::vector<std::shared_ptr<Call>> _call_list_for_subscriber(const std::string& aor);
 
   // Every unlapsed presence record that passes `keep`, pruning the lapsed ones as it goes.

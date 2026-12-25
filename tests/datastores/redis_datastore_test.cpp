@@ -23,6 +23,8 @@
 #include "../helpers/sync_datastore_helper.h"
 #include "../mocks/logger_mock.h"
 #include "call.h"
+#include "config.h"
+#include "datastores/resp_connection.h"
 #include "types/password.h"
 #include "types/presence_record.h"
 #include "types/session.h"
@@ -33,6 +35,7 @@
 
 using namespace athenasip;
 using athenasip::datastores::RedisDatastore;
+namespace resp = athenasip::datastores::resp;
 using athenasip::scripted_resp::Action;
 using athenasip::scripted_resp::Command;
 using athenasip::scripted_resp::ScriptedServer;
@@ -101,6 +104,51 @@ types::Session make_session(const std::string& token_hash, const std::string& us
   session.expires_at = now + 3600;
   session.last_seen_at = now;
   return session;
+}
+
+std::shared_ptr<Call> make_call(const std::string& id, Call::State state) {
+  auto call = std::make_shared<Call>();
+  call->id = id;
+  call->state = state;
+  call->created_at = std::time(nullptr);
+  return call;
+}
+
+// The IDs that begin as given, in the order they came: other tests keep calls in the same Redis.
+std::vector<std::string> ids_with(const std::string& prefix, const std::vector<std::shared_ptr<Call>>& calls) {
+  std::vector<std::string> ids;
+  for (const auto& call : calls) {
+    if (call->id.rfind(prefix, 0) == 0) ids.push_back(call->id);
+  }
+  return ids;
+}
+
+std::string bulk(const std::string& text) { return "$" + std::to_string(text.size()) + "\r\n" + text + "\r\n"; }
+
+// One command to the test Redis beside the driver, to see or arrange what the driver does not show.
+resp::Reply raw(std::vector<std::string> command) {
+  const types::URL url(redis_url());
+  boost::asio::io_context io;
+  resp::Connection::Settings settings;
+  settings.host = url.host;
+  settings.port = url.port.value_or(6379);
+  auto connection = std::make_shared<resp::Connection>(io, std::make_shared<MockLogger>(), settings);
+
+  resp::Request request;
+  const auto name = command.front();
+  command.erase(command.begin());
+  request.push_range(name, command);
+
+  resp::Reply answer;
+  connection->start();
+  connection->exec(std::move(request), [&](boost::system::error_code ec, std::string what, std::vector<resp::Reply> replies) {
+    EXPECT_FALSE(ec) << name << ": " << what;
+    if (!replies.empty()) answer = std::move(replies[0]);
+    connection->stop();
+    io.stop();
+  });
+  io.run();
+  return answer;
 }
 
 std::shared_ptr<types::URL> url_of(const ScriptedServer& server) { return std::make_shared<types::URL>("redis://127.0.0.1:" + std::to_string(server.port())); }
@@ -620,6 +668,167 @@ TEST(RedisDatastoreTest, CallRoundTripsWithItsParticipants) {
   EXPECT_EQ(datastore->call_get(id)->state, Call::State::Connected);
 
   EXPECT_GE(datastore->call_list().size(), 1u);
+}
+
+// The list is what is up now, which a sweep reads every minute; what is over is asked for apart, and by how much.
+TEST(RedisDatastoreTest, AnEndedCallLeavesTheListForTheHistory) {
+  REQUIRE_REDIS(datastore);
+  const auto prefix = "history-" + unique_suffix() + "-";
+  // Later than any other test's calls, so the latest to end are these.
+  const auto later = std::time(nullptr) + 100000;
+
+  std::vector<std::shared_ptr<Call>> calls;
+  for (int i = 0; i < 4; ++i) {
+    calls.push_back(make_call(prefix + std::to_string(i), Call::State::Connected));
+    ASSERT_TRUE(datastore->call_create(calls.back()));
+  }
+
+  const std::vector<std::pair<int, int>> ended = {{1, 10}, {0, 20}, {2, 30}};
+  for (const auto& [index, after] : ended) {
+    calls[index]->state = Call::State::Closed;
+    calls[index]->ended_at = later + after;
+    ASSERT_TRUE(datastore->call_update(calls[index]));
+  }
+
+  EXPECT_EQ(ids_with(prefix, datastore->call_list()), (std::vector<std::string>{prefix + "3"}));
+  EXPECT_EQ(ids_with(prefix, datastore->call_history(1000)), (std::vector<std::string>{prefix + "2", prefix + "0", prefix + "1"}));
+
+  EXPECT_EQ(datastore->call_history(2).size(), 2u);
+  EXPECT_EQ(ids_with(prefix, datastore->call_history(2)), (std::vector<std::string>{prefix + "2", prefix + "0"}));
+  EXPECT_TRUE(datastore->call_history(0).empty());
+
+  for (const auto& call : calls) raw({"DEL", "athena:call:" + call->id});
+}
+
+// A node before contract 25 kept every ended call in the open index. Reading the list puts such a one where it belongs.
+TEST(RedisDatastoreTest, AnEndedCallLeftAmongTheOpenOnesIsMovedToTheHistory) {
+  REQUIRE_REDIS(datastore);
+  const auto id = "left-open-" + unique_suffix();
+
+  auto call = make_call(id, Call::State::Connected);
+  ASSERT_TRUE(datastore->call_create(call));
+  call->state = Call::State::Closed;
+  call->ended_at = std::time(nullptr);
+  ASSERT_TRUE(datastore->call_update(call));
+  raw({"ZREM", "athena:index:calls:ended", id});
+  raw({"SADD", "athena:index:calls", id});
+
+  EXPECT_TRUE(ids_with(id, datastore->call_list()).empty());
+
+  // The move follows the answer, down the same connection, so a further read comes after it.
+  EXPECT_EQ(ids_with(id, datastore->call_history(1000)), std::vector<std::string>{id});
+  EXPECT_EQ(raw({"SISMEMBER", "athena:index:calls", id}).integer, 0);
+}
+
+// A server at its maxmemory refuses what would grow it. A call being moved is then in one index or the other, never in neither.
+TEST(RedisDatastoreTest, AServerWithNoMemoryLeftLosesNoEndedCall) {
+  REQUIRE_REDIS(datastore);
+  const auto id = "no-memory-" + unique_suffix();
+
+  auto call = make_call(id, Call::State::Closed);
+  call->ended_at = std::time(nullptr);
+  ASSERT_TRUE(datastore->call_create(call));
+  raw({"ZREM", "athena:index:calls:ended", id});
+  raw({"SADD", "athena:index:calls", id});
+
+  const auto limit = raw({"CONFIG", "GET", "maxmemory"});
+  ASSERT_EQ(limit.elements.size(), 2u);
+  raw({"CONFIG", "SET", "maxmemory", "1"});
+  datastore->call_list();
+  datastore->call_history(1);
+  raw({"CONFIG", "SET", "maxmemory", limit.elements[1].text});
+
+  const bool open = raw({"SISMEMBER", "athena:index:calls", id}).integer == 1;
+  const bool ended = raw({"ZSCORE", "athena:index:calls:ended", id}).type == resp::Reply::Type::Bulk;
+  EXPECT_NE(open, ended);
+
+  // With memory again, the next reading finishes it.
+  EXPECT_TRUE(ids_with(id, datastore->call_list()).empty());
+  EXPECT_EQ(ids_with(id, datastore->call_history(1000)), std::vector<std::string>{id});
+}
+
+// calls.history_retention: the record expires, and the history forgets it when another call ends.
+TEST(RedisDatastoreTest, AnEndedCallIsForgottenAfterTheRetention) {
+  REQUIRE_REDIS(connected);
+  auto logger = std::make_shared<MockLogger>();
+  auto driver = std::make_shared<RedisDatastore>(logger, std::make_shared<types::URL>(redis_url()));
+  Config config(logger);
+  config.calls_history_retention = 3600;
+  ASSERT_TRUE(driver->configure(YAML::Node(), config));
+  SyncDatastore datastore(driver);
+  ASSERT_TRUE(datastore.connect());
+
+  const auto suffix = unique_suffix();
+  auto old = make_call("long-ago-" + suffix, Call::State::Closed);
+  old->ended_at = std::time(nullptr) - 7200;
+  ASSERT_TRUE(datastore.call_create(old));
+  EXPECT_TRUE(ids_with(old->id, datastore.call_history(1000)).empty());
+
+  // Stored closed from the first, it still expires.
+  const auto ttl = raw({"TTL", "athena:call:" + old->id}).integer;
+  EXPECT_GT(ttl, 0);
+  EXPECT_LE(ttl, 3600);
+
+  auto recent = make_call("just-now-" + suffix, Call::State::Closed);
+  recent->ended_at = std::time(nullptr);
+  ASSERT_TRUE(datastore.call_create(recent));
+  EXPECT_EQ(ids_with(recent->id, datastore.call_history(1000)), std::vector<std::string>{recent->id});
+  EXPECT_EQ(raw({"ZSCORE", "athena:index:calls:ended", old->id}).type, resp::Reply::Type::Null);
+}
+
+// The record and every index entry go in one command: a node that dies, or is answered late, between two would leave a
+// record nothing lists and nothing removes.
+TEST(RedisDatastoreTest, ACallIsWrittenWithItsIndexesInOneCommand) {
+  ScriptedServer server([](const Command& command, int) {
+    if (command[0] == "PING") return Action::answer("+PONG\r\n");
+    if (command[0] == "EVAL") return Action::answer(":1\r\n");
+    if (command[0] == "SET") return Action::answer("+OK\r\n");
+    return Action::answer(":1\r\n");
+  });
+  SyncDatastore datastore(std::make_shared<RedisDatastore>(std::make_shared<MockLogger>(), url_of(server)));
+  ASSERT_TRUE(datastore.connect());
+
+  auto call = make_call("one-command", Call::State::Trying);
+  call->add_participant(std::make_shared<types::SIPIdentity>("sip:alice@example.com"), nullptr, true).subscriber = "sip:alice@example.com";
+
+  auto before = server.commands().size();
+  ASSERT_TRUE(datastore.call_create(call));
+  EXPECT_EQ(server.commands().size() - before, 1u);
+
+  before = server.commands().size();
+  call->state = Call::State::Closed;
+  ASSERT_TRUE(datastore.call_update(call));
+  EXPECT_EQ(server.commands().size() - before, 1u);
+}
+
+// However many calls are up, no one reply holds them all: a large installation's list is read a piece at a time.
+TEST(RedisDatastoreTest, ALongListIsReadInPieces) {
+  constexpr std::size_t kCalls = 1200;
+  ScriptedServer server([](const Command& command, int) {
+    if (command[0] == "PING") return Action::answer("+PONG\r\n");
+    if (command[0] == "SMEMBERS") {
+      std::string reply = "*" + std::to_string(kCalls) + "\r\n";
+      for (std::size_t i = 0; i < kCalls; ++i) reply += bulk("call-" + std::to_string(i));
+      return Action::answer(reply);
+    }
+    if (command[0] == "MGET") {
+      std::string reply = "*" + std::to_string(command.size() - 1) + "\r\n";
+      for (std::size_t i = 1; i < command.size(); ++i) {
+        const auto id = command[i].substr(std::string("athena:call:").size());
+        reply += bulk("{\"id\":\"" + id + "\",\"state\":\"Connected\",\"created_at\":1,\"answered_at\":1,\"ended_at\":0,\"focus\":\"\"}");
+      }
+      return Action::answer(reply);
+    }
+    return Action::answer(":0\r\n");
+  });
+  SyncDatastore datastore(std::make_shared<RedisDatastore>(std::make_shared<MockLogger>(), url_of(server)));
+  ASSERT_TRUE(datastore.connect());
+
+  EXPECT_EQ(datastore.call_list().size(), kCalls);
+
+  for (const auto& command : server.commands()) {
+    if (command[0] == "MGET") EXPECT_LE(command.size() - 1, 500u);
+  }
 }
 
 TEST(RedisDatastoreTest, UpdateOfSomethingAbsentFails) {

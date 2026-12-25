@@ -18,6 +18,12 @@ gone is mended by the reader (`SREM`), so an index may trail its records but nev
 
 ## The five scripts, as they were on 2026-11-23
 
+Since 2026-12-25 `_index_call_subscribers` is gone: `_call_write` writes a call's record and all its
+indexes in one script, and `_calls_to_history` moves the ended calls an older node left among the
+open ones. Both declare every key they touch, and both take several keys. The ended calls are the
+driver's first sorted set: `ZADD`, `ZREM` and `ZREMRANGEBYSCORE` in the scripts, `ZREM` and
+`ZREVRANGEBYSCORE ... LIMIT` sent directly.
+
 Since 2026-12-23 the last two are one, `_presence_change`, which declares every key it touches: see
 "What was done" at the end.
 

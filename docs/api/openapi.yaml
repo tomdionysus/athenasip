@@ -945,8 +945,9 @@ paths:
       description: |
         One record per call, newest first, read from the datastore, so every node of a
         cluster gives the same list. The node the caller reached writes the record; a
-        node the call was forwarded to is named in `nodes`. A call that never reached a
-        dialog has no record.
+        node the call was forwarded to is named in `nodes`. An INVITE refused or
+        challenged before it was sent on, from a caller who proved nothing, has no record:
+        `athenasip_invites_refused_total` in `/metrics` counts those.
 
         Records are kept for `calls.history_retention` seconds, thirty days by default.
       parameters:
@@ -1492,6 +1493,9 @@ paths:
           registration and the carrier granted it, for the trunks this node registers
         - `athenasip_trunk_responses_total{trunk,code}` (counter), the final responses that
           branches sent out by each trunk ended in, since the node started
+        - `athenasip_invites_refused_total{code}` (counter), INVITEs from callers who proved
+          nothing, refused by this node before they were sent on, a challenge (407) included.
+          They leave no call record
       responses:
         "200":
           description: The counters

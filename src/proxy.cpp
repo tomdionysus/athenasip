@@ -7,8 +7,8 @@
 #include "proxy.h"
 
 #include <chrono>
-#include <sstream>
 #include <set>
+#include <sstream>
 #include <utility>
 
 #include "call.h"
@@ -469,6 +469,7 @@ void Proxy::_authorize(const std::shared_ptr<SIPMessage>& request, const std::sh
         request->trunk = decision.trunk;
         return then();
       case policy::AuthDecision::Kind::Reject:
+        if (auto core = _core.lock()) core->call_refused(*request, decision.code);
         return _send_status(transaction, request, decision.code, decision.reason);
       case policy::AuthDecision::Kind::Digest:
         if (!decision.realm) return _authenticate_any(request, transaction, then);
@@ -487,6 +488,7 @@ void Proxy::_authenticate(const std::shared_ptr<SIPMessage>& request, const std:
   auto caller = from != nullptr && from->value != nullptr ? from->value->uri : nullptr;
   if (caller == nullptr) {
     _logger->info("Request with no usable From - 400");
+    core->call_refused(*request, 400);
     return _send_status(transaction, request, 400, "Bad Request");
   }
 
@@ -516,7 +518,8 @@ void Proxy::_authenticate(const std::shared_ptr<SIPMessage>& request, const std:
   }
 
   if (!digest::is_complete(credentials) || !credentials->contains_field("username")) {
-    _logger->info("Request from " + caller->to_string() + " with no credentials for " + realm->name + " - challenging");
+    const auto line = "Request from " + caller->to_string() + " with no credentials for " + realm->name + " - challenging";
+    request->header->request_method == "INVITE" ? _logger->debug(line) : _logger->info(line);
     return _send_proxy_challenge(transaction, request, realm);
   }
 
@@ -543,8 +546,8 @@ void Proxy::_authenticate(const std::shared_ptr<SIPMessage>& request, const std:
   // Verify the credentials first, then that they match the From, so each failure gets its own answer.
   auto claimed = std::make_shared<SIPIdentity>("sip:" + credentials->fields["username"] + "@" + realm->name);
 
-  core->subscriber_get(claimed, [this, self, request, transaction, realm, caller, credentials, answered, from_must_match,
-                                 aor, then](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
+  core->subscriber_get(claimed, [this, self, request, transaction, realm, caller, credentials, answered, from_must_match, aor,
+                                 then](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
     auto core = _core.lock();
     if (!core) return;
 
@@ -560,8 +563,7 @@ void Proxy::_authenticate(const std::shared_ptr<SIPMessage>& request, const std:
       return _send_proxy_challenge(transaction, request, realm);
     }
 
-    if (const auto why = digest::verify(*found.value, *credentials, request->header->request_method, request->header->request_uri->to_string());
-        !why.empty()) {
+    if (const auto why = digest::verify(*found.value, *credentials, request->header->request_method, request->header->request_uri->to_string()); !why.empty()) {
       _logger->info("Request from " + caller->to_string() + " with " + why + " - challenging");
       core->auth_failed(*request, aor, why);
       return _send_proxy_challenge(transaction, request, realm);
@@ -593,7 +595,8 @@ void Proxy::_send_proxy_challenge(const std::shared_ptr<transactions::Transactio
                                   const std::shared_ptr<types::Realm>& realm, bool stale) {
   // Challenges to one address are limited (AuthGuard): past that it is refused, not challenged.
   if (auto core = _core.lock(); core && !core->auth_may_challenge(*request)) {
-    _logger->info("Request from an address past its challenges - 403");
+    request->header->request_method == "INVITE" ? _logger->debug("Request from an address past its challenges - 403")
+                                                : _logger->info("Request from an address past its challenges - 403");
     return _send_refusal(transaction, request, std::chrono::seconds(60));
   }
 
@@ -604,7 +607,10 @@ void Proxy::_send_proxy_challenge(const std::shared_ptr<transactions::Transactio
   // Nothing is kept for the nonce: it carries its own proof, bound to the address it goes to (digest::nonce_mint).
   digest::add_challenges(*response->header, "Proxy-Authenticate", realm->name, digest::nonce_mint(*realm, Core::source_of(*request)), stale);
 
-  if (auto core = _core.lock()) core->dialogs()->observe_response(request, response);
+  if (auto core = _core.lock()) {
+    core->call_refused(*request, 407);
+    core->dialogs()->observe_response(request, response);
+  }
   transaction->send(response);
 }
 
@@ -778,7 +784,11 @@ void Proxy::_determine_targets(const std::shared_ptr<SIPMessage>& request, const
     }
 
     auto& decision = decided.value;
-    if (decision.kind == policy::RouteDecision::Kind::Reply) return _send_status(context->server, request, decision.code, decision.reason);
+    if (decision.kind == policy::RouteDecision::Kind::Reply) {
+      // A script's refusal. Any other answer says how the call went: busy, away, a wrong number.
+      if (decision.code == 403 || decision.code == 603 || decision.code == 607 || decision.code == 608) core->call_refused(*request, decision.code);
+      return _send_status(context->server, request, decision.code, decision.reason);
+    }
 
     context->edits = view->edits;
 
@@ -1880,8 +1890,7 @@ void Proxy::_anchor_media(const std::shared_ptr<SIPMessage>& request, const std:
       }
     }
 
-    if (flags.dtmf_from && flags.dtmf_to && *flags.dtmf_from != *flags.dtmf_to && !core->media->capabilities().transcode &&
-        !call->dtmf_conversion_warned) {
+    if (flags.dtmf_from && flags.dtmf_to && *flags.dtmf_from != *flags.dtmf_to && !core->media->capabilities().transcode && !call->dtmf_conversion_warned) {
       call->dtmf_conversion_warned = true;
       _logger->warn("Call " + call->id + " sends key presses as " + types::MediaPolicy::to_string(*flags.dtmf_from) + " on one leg and " +
                     types::MediaPolicy::to_string(*flags.dtmf_to) + " on the other, and " + core->media->name() +
@@ -2572,8 +2581,8 @@ void Proxy::_authenticate_any(const std::shared_ptr<SIPMessage>& request, const 
     }
 
     auto claimed = std::make_shared<SIPIdentity>("sip:" + credentials->fields["username"] + "@" + realm.value->name);
-    core->subscriber_get(claimed, [this, self, request, transaction, credentials, answered, then,
-                                   aor, realm = realm.value](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
+    core->subscriber_get(claimed, [this, self, request, transaction, credentials, answered, then, aor,
+                                   realm = realm.value](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
       auto core = _core.lock();
       if (!core) return;
 
@@ -2627,7 +2636,14 @@ void Proxy::_send_relay_challenge(const std::shared_ptr<transactions::Transactio
     response->header->response_code = 407;
     response->header->response_message = "Proxy Authentication Required";
 
-    for (const auto& realm : realms.value) digest::add_challenges(*response->header, "Proxy-Authenticate", realm->name, digest::nonce_mint(*realm, Core::source_of(*request)), stale);
+    for (const auto& realm : realms.value)
+      digest::add_challenges(*response->header, "Proxy-Authenticate", realm->name, digest::nonce_mint(*realm, Core::source_of(*request)), stale);
+
+    // A script may ask this of an INVITE too, whose attempt ends here.
+    if (auto core = _core.lock()) {
+      core->call_refused(*request, 407);
+      core->dialogs()->observe_response(request, response);
+    }
     transaction->send(response);
   });
 }
@@ -2791,7 +2807,10 @@ void Proxy::_send_refusal(const std::shared_ptr<transactions::TransactionBase>& 
   response->header->response_message = "Forbidden";
   response->header->add("Retry-After", std::to_string(retry_after.count()));
 
-  if (auto core = _core.lock()) core->dialogs()->observe_response(request, response);
+  if (auto core = _core.lock()) {
+    core->call_refused(*request, 403);
+    core->dialogs()->observe_response(request, response);
+  }
   transaction->send(response);
 }
 

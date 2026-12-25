@@ -154,6 +154,9 @@ is never on the call path, so callers do not wait on it. Use
   it is listed by presentity within its kind and by its holder; a record rewritten with
   another holder is listed under the new one only. `presence_delete` succeeds whether or
   not the record was there. `call_list_for_subscriber` returns only calls not yet closed.
+- `call_list` returns the calls not yet closed, and only those. `call_history` returns the
+  ended ones, newest first and no more than its limit. A call and whatever index lists it are
+  written together: a record nothing lists is never removed.
   The design is [Presence](design/presence.md).
 
 ### EventSystem

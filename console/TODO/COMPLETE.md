@@ -4,6 +4,9 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **The Phone keeps several registrations (2026-12-25).** On an https page, with no WebSocket typed, it keeps the realm's
+  `outbound.flows` (RFC 5626), each to a different node, with the other nodes as spares. It is registered while any is up,
+  calls on the first that is, and takes a call on any. `docs/softphone.md` says where only one is kept.
 - **The Phone registers for the realm's lifetime (2026-12-25).** It names none in its REGISTER, so the node grants the
   realm's `registration.expires` (RFC 3261 10.2.1.1) and JsSIP renews by that. It asked for 600 s before. This holds with a
   typed WebSocket too.

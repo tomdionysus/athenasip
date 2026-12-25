@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Socket, WeightedSocket } from 'jssip/lib/Socket';
 import type { UA, UAConfiguration } from 'jssip/lib/UA';
 import type { AdminApi } from '../api/AdminApi';
 import { ApiError } from '../api/errors';
@@ -46,7 +47,8 @@ function stack(): SipStack & { agents: FakeAgent[] } {
       agents.push(agent);
       return agent as unknown as UA;
     },
-    createSocket: (url) => ({ url } as unknown as UAConfiguration['sockets']),
+    createSocket: (url) => ({ url } as unknown as Socket),
+    createInstance: () => 'instance',
   };
 }
 
@@ -126,6 +128,42 @@ describe('PhoneHost', () => {
     expect(sip.agents[0].configuration).toMatchObject({ uri: 'sip:1001@10.101.1.20', password: 'secret' });
     expect(loadSettings()).toEqual({ uri: 'sip:1001@10.101.1.20' });
     expect(JSON.stringify(window.localStorage)).not.toContain('secret');
+  });
+
+  describe('over the nodes the cluster names', () => {
+    const cluster = {
+      ...CONFIG,
+      websocket_uris: ['wss://10.101.1.20:8089', 'wss://10.101.1.21:8089', 'wss://10.101.1.22:8089'],
+      realm: { name: '10.101.1.20', conferences: [], registration: { expires: 3600, minimum: 0 }, outbound: { flows: 2 }, push: [] },
+    };
+
+    async function nodesUsed(protocol: string, socket = ''): Promise<string[][]> {
+      vi.stubGlobal('location', { ...window.location, protocol });
+      const sip = stack();
+      const api = { ...node(), subscriberConfig: async () => cluster } as unknown as AdminApi;
+      show(sip, true, api, []);
+      fireEvent.change(screen.getByLabelText('SIP address'), { target: { value: 'sip:1001@10.101.1.20' } });
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
+      fireEvent.change(screen.getByLabelText('WebSocket'), { target: { value: socket } });
+      fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+      await vi.waitFor(() => expect(sip.agents).not.toHaveLength(0));
+      return sip.agents.map((agent) => (agent.configuration.sockets as WeightedSocket[]).map((entry) => entry.socket.url));
+    }
+
+    it('keeps the flows the realm asks for on an https page, with the rest as spares', async () => {
+      expect(await nodesUsed('https:')).toEqual([
+        ['wss://10.101.1.20:8089', 'wss://10.101.1.22:8089'],
+        ['wss://10.101.1.21:8089', 'wss://10.101.1.22:8089'],
+      ]);
+    });
+
+    it('keeps one flow on an http page, since the others are named by wss alone', async () => {
+      expect(await nodesUsed('http:')).toEqual([['ws://10.101.1.20:8088']]);
+    });
+
+    it('keeps one flow to a WebSocket that was typed', async () => {
+      expect(await nodesUsed('https:', 'wss://typed:8089')).toEqual([['wss://typed:8089']]);
+    });
   });
 
   it('does not register when the node refuses the line, and says so', async () => {

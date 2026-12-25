@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
+import type { Socket, WeightedSocket } from 'jssip/lib/Socket';
 import type { UA, UAConfiguration } from 'jssip/lib/UA';
 import { Softphone, summarise, videoLine, type SipStack } from './Softphone';
 
@@ -51,20 +52,144 @@ class FakePeer extends EventTarget {
   getStats() { return Promise.resolve(this.report as unknown as RTCStatsReport); }
 }
 
-function stack(): SipStack & { agents: FakeAgent[] } {
+function stack(): SipStack & { agents: FakeAgent[]; regIds: number[] } {
   const agents: FakeAgent[] = [];
+  const regIds: number[] = [];
+  let instances = 0;
   return {
     agents,
-    createUserAgent: (configuration) => {
+    regIds,
+    createInstance: () => `instance-${instances += 1}`,
+    createUserAgent: (configuration, regId) => {
       const agent = new FakeAgent(configuration);
       agents.push(agent);
+      regIds.push(regId);
       return agent as unknown as UA;
     },
-    createSocket: (url) => ({ url } as unknown as UAConfiguration['sockets']),
+    createSocket: (url) => ({ url } as unknown as Socket),
   };
 }
 
 const CONFIG = { socket: 'ws://node:8088', uri: 'sip:1001@example.com', password: 'secret' };
+
+const [A, B, C, D] = ['wss://a:8089', 'wss://b:8089', 'wss://c:8089', 'wss://d:8089'];
+
+/** The nodes a user agent may use, the one it prefers first. */
+function nodesOf(agent: FakeAgent): string[] {
+  const sockets = agent.configuration.sockets as WeightedSocket[];
+  return [...sockets].sort((one, other) => (other.weight ?? 0) - (one.weight ?? 0)).map(({ socket }) => socket.url);
+}
+
+/** A phone keeping two flows, to nodes A and B. */
+function twoFlows() {
+  const sip = stack();
+  const phone = new Softphone(sip);
+  phone.register({ ...CONFIG, socket: A, alternatives: [A, B], flows: 2 });
+  return { sip, phone, first: sip.agents[0], second: sip.agents[1] };
+}
+
+describe('the flows of one phone (RFC 5626)', () => {
+  it('keeps the flows asked for, each to a different node, as one instance with a reg-id of its own (4.2)', () => {
+    const { sip } = twoFlows();
+    expect(sip.agents.map(nodesOf)).toEqual([[A], [B]]);
+    expect(sip.regIds).toEqual([1, 2]);
+    expect(sip.agents.map((agent) => agent.configuration.instance_id)).toEqual(['instance-1', 'instance-1']);
+    expect(sip.agents.map((agent) => agent.started)).toEqual([1, 1]);
+  });
+
+  it('keeps no more flows than there are nodes, and one when told nothing', () => {
+    const few = stack();
+    new Softphone(few).register({ ...CONFIG, socket: A, alternatives: [A, B], flows: 5 });
+    expect(few.agents.map(nodesOf)).toEqual([[A], [B]]);
+
+    const plain = stack();
+    new Softphone(plain).register(CONFIG);
+    expect(plain.agents.map(nodesOf)).toEqual([[CONFIG.socket]]);
+  });
+
+  it('leaves the other nodes as spares, so that no flow moves to a node another flow is on', () => {
+    const one = stack();
+    new Softphone(one).register({ ...CONFIG, socket: A, alternatives: [A, B, C], flows: 1 });
+    expect(one.agents.map(nodesOf)).toEqual([[A, B, C]]);
+
+    const two = stack();
+    new Softphone(two).register({ ...CONFIG, socket: A, alternatives: [A, B, C, D], flows: 2 });
+    expect(two.agents.map(nodesOf)).toEqual([[A, C, D], [B, D, C]]);
+  });
+
+  it('is registered while any flow is', () => {
+    const { phone, first, second } = twoFlows();
+    first.emit('disconnected', { error: true });
+    expect(phone.state.registration).toBe('connecting');
+    second.emit('registered', {});
+    expect(phone.state.registration).toBe('registered');
+    first.emit('registrationFailed', { cause: 'Rejected' });
+    expect(phone.state).toMatchObject({ registration: 'registered', notice: undefined });
+    second.emit('disconnected', { error: true });
+    expect(phone.state).toMatchObject({ registration: 'failed', cause: 'Rejected', notice: 'Registration failed: Rejected' });
+    second.emit('registered', {});
+    expect(phone.state).toMatchObject({ registration: 'registered', notice: undefined });
+  });
+
+  it('keeps what it says about a call when a flow comes back beside another', () => {
+    const { phone, first, second } = twoFlows();
+    first.emit('registered', {});
+    phone.call('sip:1002@example.com');
+    lastSession(first).emit('failed', { originator: 'remote', cause: 'Busy' });
+    second.emit('registered', {});
+    expect(phone.state.notice).toBe('Call failed: Busy');
+  });
+
+  it('calls on the first flow that is up, and takes a call on any, one at a time', () => {
+    const { phone, first, second } = twoFlows();
+    second.emit('registered', {});
+    phone.call('sip:1002@example.com');
+    expect(first.calls).toEqual([]);
+    expect(second.calls).toEqual(['sip:1002@example.com']);
+
+    const refused = new FakeSession();
+    first.emit('newRTCSession', { originator: 'remote', session: refused, request: {} });
+    expect(refused.terminated).toEqual([{ status_code: 486 }]);
+
+    lastSession(second).emit('ended', { originator: 'local', cause: 'Terminated' });
+    const taken = new FakeSession();
+    first.emit('newRTCSession', { originator: 'remote', session: taken, request: {} });
+    expect(phone.state.call).toBe('incoming');
+  });
+
+  it('stops every flow on signing out', () => {
+    const { sip, phone } = twoFlows();
+    phone.unregister();
+    expect(sip.agents.map((agent) => agent.stopped)).toEqual([1, 1]);
+  });
+
+  it('registers again as a new instance, and hears nothing more from the old flows', () => {
+    const { sip, phone, first } = twoFlows();
+    first.emit('registered', {});
+    phone.register(CONFIG);
+    const latest = sip.agents[2];
+    // The old flow's un-REGISTER may arrive last, and must not remove the new binding.
+    expect(latest.configuration.instance_id).toBe('instance-2');
+    latest.emit('registered', {});
+    first.emit('unregistered', {});
+    first.emit('disconnected', { error: false });
+    expect(phone.state.registration).toBe('registered');
+  });
+
+  it('starts none of the flows when one cannot be made', () => {
+    const sip = stack();
+    const phone = new Softphone({
+      ...sip,
+      createUserAgent: (configuration, regId) => {
+        if (regId === 2) throw new Error('no second');
+        return sip.createUserAgent(configuration, regId);
+      },
+    });
+    phone.register({ ...CONFIG, socket: A, alternatives: [B], flows: 2 });
+    expect(phone.state).toMatchObject({ registration: 'failed', notice: 'Could not start: Error: no second' });
+    expect(sip.agents.map((agent) => agent.started)).toEqual([0]);
+  });
+});
 
 describe('Softphone', () => {
   it('starts unregistered and idle, with that as its first recorded state', () => {

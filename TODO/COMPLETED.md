@@ -4796,3 +4796,22 @@ looked at in a browser, nor tried against a real node.
       the realm said. `jssip.test.ts` holds the real JsSIP to it on the wire: an upgrade that sent `Expires: 0` instead
       would remove the binding. Red then green on the build cluster: both new tests failed on the old source, then 36 of 36
       in `src/softphone` and 411 of 411 in 47 files, types and build clean. Not yet tried against a node.
+
+## The Phone's flows (2026-12-25)
+
+- [x] On an https page, with no WebSocket typed, the console's Phone keeps the realm's `outbound.flows` registrations
+      (RFC 5626), each to a different node of `websocket_uris`. Nodes beyond that number are each flow's spares, so two
+      flows do not meet on one node while another is up. The harness page and the diagnostic softphone keep one.
+      - One user agent for each flow, sharing an `instance_id`, each with its own `reg-id`: the proxy rings one flow of an
+        instance at a time, so the Phone rings once.
+      - A new `instance_id` for each registration, since the old one's un-REGISTER can arrive after the new REGISTER and
+        would remove the binding of an instance they shared.
+      - JsSIP 3.15.1 fixes `reg-id` at 1 in a private field, so `softphone/jssip.ts` numbers each REGISTER as its socket
+        sends it. No flow is sent as 1: JsSIP takes the binding with its instance and `reg-id` 1 in the answer for its own,
+        and renewed the second flow by the first one's lifetime (the red run shows it).
+      - Late events from a registration that was stopped are ignored; they could mark the new one unregistered.
+- The first attempt was written from the JsSIP 3.13.8 in the main checkout's `node_modules`, not the pinned 3.15.1, and no
+  phone could start. Read the pinned version (`package-lock.json`), on a build machine if need be.
+- Gates on jupiter, one core: red, 14 of 75 failed on the old source, and the lifetime test failed with the flows numbered
+  from 1; green, 76 of 76, then the whole suite, 425 of 425 in 47 files, with types and the build.
+- Not looked at in a browser, nor tried against a real node: no failover has been seen outside the tests.

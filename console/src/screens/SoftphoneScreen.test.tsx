@@ -2,6 +2,7 @@
 import { EventEmitter } from 'node:events';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Socket } from 'jssip/lib/Socket';
 import type { UA, UAConfiguration } from 'jssip/lib/UA';
 import { READOUT_KEY } from '../softphone/page';
 import type { SipStack } from '../softphone/Softphone';
@@ -41,7 +42,8 @@ function stack(): SipStack & { agents: FakeAgent[] } {
       agents.push(agent);
       return agent as unknown as UA;
     },
-    createSocket: (url) => ({ url } as unknown as UAConfiguration['sockets']),
+    createSocket: (url) => ({ url } as unknown as Socket),
+    createInstance: () => 'instance',
   };
 }
 

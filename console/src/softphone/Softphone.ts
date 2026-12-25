@@ -1,7 +1,7 @@
 /**
  * A WebRTC endpoint over SIP, free of React: registers one subscriber over a
- * WebSocket, places or answers one call, and publishes an immutable snapshot
- * of its state after every change.
+ * WebSocket to one node or to several (RFC 5626), places or answers one call,
+ * and publishes an immutable snapshot of its state after every change.
  *
  * The snapshot carries the session descriptions and the ICE and DTLS state, so
  * a call that connects without media can be diagnosed. JsSIP is injected (see
@@ -9,6 +9,7 @@
  */
 import type { DTMF_TRANSPORT } from 'jssip/lib/Constants';
 import type { RTCSession, EndEvent, PeerConnectionEvent, SDPEvent } from 'jssip/lib/RTCSession';
+import type { Socket } from 'jssip/lib/Socket';
 import type { UA, UAConfiguration, RTCSessionEvent, UnRegisteredEvent } from 'jssip/lib/UA';
 
 export type RegistrationState = 'unregistered' | 'connecting' | 'registered' | 'failed';
@@ -104,6 +105,10 @@ export interface SoftphoneConfig {
   socket: string;
   uri: string;
   password: string;
+  /** The WebSockets of the cluster's nodes, for more flows and to fail over to. */
+  alternatives?: string[];
+  /** RFC 5626 4.2. How many flows to keep, each to a different node; one if omitted. */
+  flows?: number;
 }
 
 /** One entry in the state history. */
@@ -118,8 +123,19 @@ export interface Transition {
 
 /** The part of JsSIP the controller uses; tests supply a fake. */
 export interface SipStack {
-  createUserAgent(configuration: UAConfiguration): UA;
-  createSocket(url: string): UAConfiguration['sockets'];
+  /** `regId` tells one flow of an instance from another (RFC 5626 4.2). */
+  createUserAgent(configuration: UAConfiguration, regId: number): UA;
+  createSocket(url: string): Socket;
+  /** A new instance id, a UUID (RFC 5626 4.1). */
+  createInstance(): string;
+}
+
+/** One registration, kept by a user agent of its own. */
+interface Flow {
+  agent: UA;
+  registration: RegistrationState;
+  /** Why it failed, while it has. */
+  cause?: string;
 }
 
 export type Listener = (state: SoftphoneState) => void;
@@ -155,11 +171,26 @@ function constraints({ video, microphone, camera }: CallMedia): MediaStreamConst
   };
 }
 
+/**
+ * The nodes each flow may use, the one it prefers first. Every flow has a node
+ * of its own; the nodes left over are spares, taken in a different order by
+ * each flow, so that two flows meet on one node only when they must.
+ */
+function nodesByFlow({ socket, alternatives = [], flows = 1 }: SoftphoneConfig): string[][] {
+  const nodes = [...new Set([socket, ...alternatives])];
+  const count = Math.max(1, Math.min(flows, nodes.length));
+  const spares = nodes.slice(count);
+  return nodes.slice(0, count).map((node, index) => {
+    const turn = index % (spares.length || 1);
+    return [node, ...spares.slice(turn), ...spares.slice(0, turn)];
+  });
+}
+
 export class Softphone {
   private current: SoftphoneState = INITIAL;
   private readonly listeners = new Set<Listener>();
   private readonly transitions: Transition[] = [];
-  private agent?: UA;
+  private flows: Flow[] = [];
   private session?: RTCSession;
   private peer?: RTCPeerConnection;
   private remote?: MediaStream;
@@ -212,37 +243,22 @@ export class Softphone {
   }
 
   register(config: SoftphoneConfig): void {
-    this.stopAgent();
+    this.stopFlows();
     this.reset({ registration: 'connecting' });
     try {
-      const agent = this.sip.createUserAgent({
-        sockets: this.sip.createSocket(config.socket),
-        uri: config.uri,
-        password: config.password,
-        // Ask for no lifetime: the registrar grants the realm's, and JsSIP
-        // renews by what it grants. Left out, JsSIP would ask for 600 s.
-        register_expires: 0,
-      });
-      agent.on('registered', () => this.update({ registration: 'registered', notice: undefined }));
-      agent.on('unregistered', () => this.update({ registration: 'unregistered' }));
-      agent.on('registrationFailed', (event: UnRegisteredEvent) => {
-        const cause = event.cause ?? 'no reason given';
-        this.update({ registration: 'failed', cause, notice: `Registration failed: ${cause}` });
-      });
-      agent.on('disconnected', () => {
-        // A dropped socket ends the registration, whatever the registrar still holds.
-        if (this.current.registration !== 'failed') this.update({ registration: 'unregistered' });
-      });
-      agent.on('newRTCSession', (event: RTCSessionEvent) => this.adopt(event));
-      agent.start();
-      this.agent = agent;
+      // A new instance each time: the last one's un-REGISTER can arrive after
+      // this REGISTER, and would remove the binding of an instance they shared.
+      const instance = this.sip.createInstance();
+      this.flows = nodesByFlow(config).map((nodes, index) => this.createFlow(config, nodes, instance, index + 1));
+      for (const flow of this.flows) flow.agent.start();
     } catch (cause) {
+      this.stopFlows();
       this.update({ registration: 'failed', notice: `Could not start: ${String(cause)}` });
     }
   }
 
   unregister(): void {
-    this.stopAgent();
+    this.stopFlows();
     this.reset({ registration: 'unregistered' });
   }
 
@@ -253,14 +269,15 @@ export class Softphone {
 
   /** Audio only unless `media.video` is set. */
   call(target: string, ice: IceOptions = this.ice, media: CallMedia = {}): void {
-    if (!this.agent || this.session) return;
+    const flow = this.flows.find(({ registration }) => registration === 'registered') ?? this.flows[0];
+    if (!flow || this.session) return;
     if (insecure()) {
       this.update({ call: 'failed', notice: `Could not call: ${INSECURE}` });
       return;
     }
     this.update({ notice: undefined, cause: undefined });
     try {
-      this.agent.call(target, {
+      flow.agent.call(target, {
         mediaConstraints: constraints(media),
         pcConfig: peerConfiguration(ice.servers, ice.relayOnly ?? false),
         rtcOfferConstraints: { offerToReceiveAudio: true, offerToReceiveVideo: media.video ?? false },
@@ -321,8 +338,51 @@ export class Softphone {
 
   /** Stops everything. The instance is not reusable afterwards. */
   dispose(): void {
-    this.stopAgent();
+    this.stopFlows();
     this.listeners.clear();
+  }
+
+  private createFlow(config: SoftphoneConfig, nodes: string[], instance: string, regId: number): Flow {
+    const agent = this.sip.createUserAgent({
+      // JsSIP takes the heaviest socket that has not failed.
+      sockets: nodes.map((url, index) => ({ socket: this.sip.createSocket(url), weight: nodes.length - index })),
+      uri: config.uri,
+      password: config.password,
+      instance_id: instance,
+      // Ask for no lifetime: the registrar grants the realm's, and JsSIP
+      // renews by what it grants. Left out, JsSIP would ask for 600 s.
+      register_expires: 0,
+    }, regId);
+    const flow: Flow = { agent, registration: 'connecting' };
+    agent.on('registered', () => this.settle(flow, 'registered'));
+    agent.on('unregistered', () => this.settle(flow, 'unregistered'));
+    agent.on('registrationFailed', (event: UnRegisteredEvent) => this.settle(flow, 'failed', event.cause ?? 'no reason given'));
+    agent.on('disconnected', () => {
+      // A dropped socket ends the registration, whatever the registrar still holds.
+      if (flow.registration !== 'failed') this.settle(flow, 'unregistered');
+    });
+    agent.on('newRTCSession', (event: RTCSessionEvent) => this.adopt(event));
+    return flow;
+  }
+
+  /** Records one flow's registration, and the phone's where that changes it. */
+  private settle(flow: Flow, registration: RegistrationState, cause?: string): void {
+    // A stopped flow still reports the end of its registration.
+    if (!this.flows.includes(flow)) return;
+    flow.registration = registration;
+    flow.cause = cause;
+
+    // The phone is as well registered as its best flow.
+    const order: RegistrationState[] = ['registered', 'connecting', 'failed', 'unregistered'];
+    const overall = order.find((state) => this.flows.some((each) => each.registration === state)) ?? 'unregistered';
+    const refusedAgain = overall === 'failed' && registration === 'failed';
+    if (overall === this.current.registration && !refusedAgain) return;
+    if (overall === 'failed') {
+      const why = cause ?? this.flows.find((each) => each.registration === 'failed')?.cause;
+      this.update({ registration: overall, cause: why, notice: `Registration failed: ${why}` });
+    } else {
+      this.update(overall === 'registered' ? { registration: overall, notice: undefined } : { registration: overall });
+    }
   }
 
   private adopt({ session, originator }: RTCSessionEvent): void {
@@ -408,14 +468,15 @@ export class Softphone {
     this.update({ call, cause, notice });
   }
 
-  private stopAgent(): void {
+  private stopFlows(): void {
     this.session?.terminate();
     this.session = undefined;
     this.peer = undefined;
     this.remote = undefined;
     this.local = undefined;
-    this.agent?.stop();
-    this.agent = undefined;
+    const stopped = this.flows;
+    this.flows = [];
+    for (const flow of stopped) flow.agent.stop();
   }
 
   private reset(patch: Partial<SoftphoneState>): void {

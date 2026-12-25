@@ -32,7 +32,7 @@ elsewhere. Sign in as a user of that node (see [configuration.md](configuration.
 | Overview | The node's health, version and transports, and every node in the cluster with the routing policy it runs. A node that runs a different one from most of the others is marked. |
 | Phone | A browser phone, registered as a subscriber. See [softphone.md](softphone.md). |
 | SIP | Realms and their behaviour, subscribers, registrations and probed clients, and trunks. |
-| Calls | Live calls with per-leg packet rates, and a flag for one-way audio. |
+| Calls | Live calls with per-leg packet rates, the trunk each came in or went out by, and a flag for one-way audio; then the calls that have ended. |
 | Media | The media engine, each realm's media policy, and phones that refused an offer. |
 | Security | Which listeners are encrypted and which are not. |
 | Users | Who can sign in, and their roles. |

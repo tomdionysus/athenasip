@@ -412,7 +412,7 @@ when there is none.
 | `history_retention` | `2592000` (30 days) | Seconds a call record is kept in the datastore. `0` keeps them for ever. |
 
 A record is written when a call that reached ringing ends. `GET /api/v1/call-records`
-lists them, newest first.
+lists them, newest first, with the trunk each side ran over, and the console shows them on Calls.
 
 ## `presence`
 

@@ -380,6 +380,8 @@ export interface CallParticipant {
   originator: boolean;
   /** What this participant's session description said it is; null until it has said. */
   profile: 'webrtc' | 'plain-rtp' | 'srtp-sdes' | null;
+  /** The trunk this leg runs over, by name; null for none, and absent from a node older than trunks. */
+  trunk?: string | null;
 }
 
 /**
@@ -424,6 +426,10 @@ export interface CallRecord {
   duration: number;
   caller: string | null;
   callee: string | null;
+  /** The trunk the call came in by; null for none, and absent from a node that does not say. */
+  caller_trunk?: string | null;
+  /** The trunk it left by, likewise. */
+  callee_trunk?: string | null;
   /** The nodes that carried it, the caller's first. */
   nodes: string[];
   media_engine: string | null;

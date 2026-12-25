@@ -48,6 +48,13 @@ On an https page the phone signals over the node's `wss` listener (`websocket_ur
 http page over `ws`. A node's TURN entries carry their transport (`?transport=udp` or `tcp`)
 and are handed to the browser as given.
 
+On an https page with the WebSocket field left empty, the phone keeps as many registrations as
+the realm asks for (`outbound.flows`, RFC 5626), each to a different node, never more than
+there are nodes in `websocket_uris`. Nodes beyond that number are spares: a registration whose
+node goes away moves to one. The phone is registered while any of them is, so it still rings
+when a node stops. With a typed WebSocket, on an http page and in the diagnostic softphone there
+is one registration, to that address only.
+
 ## The harness page
 
 `/softphone.html` and the diagnostic softphone are the same component. The harness page calls

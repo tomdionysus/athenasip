@@ -9,20 +9,21 @@ update them as files move.
 **Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `d96dc73` (run 51719083436). `develop` was pushed after it (2026-12-25), with the
-  console's work since and the Phone's registration lifetime. Read that push's run once when it ends, and only then push
-  again, since a push cancels the run in progress.
+- State: hosted CI passed in full on `d96dc73` (run 51719083436). `develop` was pushed after it at `4a5e2b8` (2026-12-25,
+  run 51725249856). Read that run once when it ends, and only then push again, since a push cancels the run in progress.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
 - The console gives a new realm the node's nonce lifetime, 300 s, not 3600 s (2026-12-25, in `TODO/COMPLETED.md`). Realms
   already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
 - The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
-- Next, in order: the Phone's flows (`console/TODO/ACTIVE.md`, The phone, has the
-  design), and the round of questions to the maintainer: bindings that outlive their connection (A binding outlives the
-  connection it was made on, below) and whether `--print-config` masks secrets (Waiting on the maintainer).
-- The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
-  the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
+- The Phone keeps the realm's `outbound.flows` registrations, each to a different node (2026-12-25, in
+  `TODO/COMPLETED.md`), merged and to be pushed once the run above has ended.
+- Next, in order: one round of questions to the maintainer (bindings that outlive their connection, in A binding outlives
+  the connection it was made on, below; whether `--print-config` masks secrets, further down this list); then Smaller;
+  then Milestone 7. The harness items left need no work now (The harnesses, below).
+- The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
+  2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -62,8 +63,6 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of The console (the Phone's registration),
-  Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
   maintainer as a 0.17.0 candidate); a plugin module must be rebuilt, since `plugins::Setting` grew a member; and an

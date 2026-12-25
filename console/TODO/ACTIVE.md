@@ -131,17 +131,11 @@ Not reopened without asking the maintainer.
       silence warning. Everything past registration has only met fakes.
 - [ ] Unregister on tab close: the node's part first (the server's `TODO/ACTIVE.md`, A binding outlives the connection it
       was made on), since a closing page cannot answer the challenge to its un-REGISTER.
-- [ ] Keep `outbound.flows` flows, each to a different node, and fail over across `websocket_uris`. From reading JsSIP
-      3.15.1:
-      - one user agent for each flow, with one shared `instance_id` and its own `reg-id`. JsSIP fixes `reg-id` at 1 in
-        `Registrator`, so `softphone/jssip.ts` has to set it, and a test there has to fail if a new JsSIP moves it;
-      - no more flows than there are `websocket_uris` (all `wss`, so one flow on an http page or with a typed WebSocket);
-      - JsSIP takes several sockets with weights and moves on when one fails. Nodes beyond the flow count are each
-        flow's spares, so two flows do not end on one node while another is up;
-      - the phone is registered while any flow is. An outgoing call takes the first that is up, an incoming one comes on any;
-      - keep the `instance_id` in `sessionStorage` (RFC 5626 4.1): today each reload makes a new one and leaves
-        its old binding behind; kept, a reload replaces it. A duplicated tab would share it: settle that first.
-      `push` waits for push support.
+- [ ] Keep the `instance_id` in `sessionStorage` (RFC 5626 4.1), so that a reload replaces its old binding rather than
+      leaving it behind. A duplicated tab would share it, and the old page's un-REGISTER
+      could then arrive after the new REGISTER and remove its binding: settle both first.
+      Less needed if the node removes a binding when its connection closes.
+- [ ] Web push, when the console supports it.
 - [ ] Try the Digest-signed config in Chrome, Firefox and Safari against a node that has it:
       no browser login box on the 401 (`credentials: 'omit'`), MD5 over http, SHA-256 over https.
 - [ ] Use `/subscriber/{realm}/registrations` and `PUT /subscriber/{realm}/password`, if the

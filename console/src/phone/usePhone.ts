@@ -107,7 +107,9 @@ export function usePhone(stack: SipStack, api: AdminApi): PhoneHandle {
             : 'This node has no WebSocket listener.');
           return;
         }
-        phone.register({ socket: found, uri, password });
+        // The other nodes are named by their secure WebSockets alone.
+        const others = https ? { alternatives: config.websocket_uris, flows: config.realm?.outbound.flows } : {};
+        phone.register({ socket: found, uri, password, ...others });
       },
       (cause: unknown) => {
         if (cause instanceof ApiError && cause.status === 401) {

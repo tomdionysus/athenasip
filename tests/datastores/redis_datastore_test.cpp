@@ -9,8 +9,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <array>
-#include <boost/asio.hpp>
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
@@ -21,6 +19,7 @@
 #include <thread>
 #include <vector>
 
+#include "../helpers/scripted_resp_server_helper.h"
 #include "../helpers/sync_datastore_helper.h"
 #include "../mocks/logger_mock.h"
 #include "call.h"
@@ -34,6 +33,9 @@
 
 using namespace athenasip;
 using athenasip::datastores::RedisDatastore;
+using athenasip::scripted_resp::Action;
+using athenasip::scripted_resp::Command;
+using athenasip::scripted_resp::ScriptedServer;
 
 // These run against a real Redis and skip without ATHENA_TEST_REDIS_URL:
 //
@@ -101,51 +103,7 @@ types::Session make_session(const std::string& token_hash, const std::string& us
   return session;
 }
 
-// A server that answers the first request of each connection with the next of <answers>, and nothing after it.
-class ScriptedRedis {
- public:
-  explicit ScriptedRedis(std::vector<std::string> answers)
-      : _answers(std::move(answers)), _listener(_io, {boost::asio::ip::address_v4::loopback(), 0}), _port(_listener.local_endpoint().port()) {
-    _accept(0);
-    _thread = std::thread([this]() { _io.run(); });
-  }
-
-  ~ScriptedRedis() {
-    _io.stop();
-    _thread.join();
-  }
-
-  std::string url() const { return "redis://127.0.0.1:" + std::to_string(_port); }
-
- private:
-  struct Peer {
-    explicit Peer(boost::asio::io_context& io) : socket(io) {}
-    boost::asio::ip::tcp::socket socket;
-    std::array<char, 1024> buffer{};
-  };
-
-  void _accept(std::size_t index) {
-    if (index == _answers.size()) return;
-    auto peer = std::make_shared<Peer>(_io);
-    _peers.push_back(peer);
-    _listener.async_accept(peer->socket, [this, peer, index](boost::system::error_code failed) {
-      if (failed) return;
-      peer->socket.async_read_some(boost::asio::buffer(peer->buffer), [this, peer, index](boost::system::error_code failed, std::size_t) {
-        if (failed) return;
-        boost::system::error_code ignored;
-        boost::asio::write(peer->socket, boost::asio::buffer(_answers[index]), ignored);
-      });
-      _accept(index + 1);
-    });
-  }
-
-  std::vector<std::string> _answers;
-  boost::asio::io_context _io;
-  boost::asio::ip::tcp::acceptor _listener;
-  std::uint16_t _port;
-  std::vector<std::shared_ptr<Peer>> _peers;
-  std::thread _thread;
-};
+std::shared_ptr<types::URL> url_of(const ScriptedServer& server) { return std::make_shared<types::URL>("redis://127.0.0.1:" + std::to_string(server.port())); }
 
 // connect()'s answer, or nothing if none came: a blocking view would wait for ever.
 std::optional<plugins::Status> connect_within(RedisDatastore& datastore, std::chrono::seconds limit) {
@@ -160,8 +118,8 @@ std::optional<plugins::Status> connect_within(RedisDatastore& datastore, std::ch
 
 // The contract of connect(): it answers, whatever the server says. A node starting while Redis refuses it must be told.
 TEST(RedisDatastoreTest, AConnectTheServerRefusesIsAnsweredWithTheFailure) {
-  ScriptedRedis server({"-NOAUTH Authentication required.\r\n"});
-  RedisDatastore datastore(std::make_shared<MockLogger>(), std::make_shared<types::URL>(server.url()));
+  ScriptedServer server([](const Command&, int) { return Action::answer("-NOAUTH Authentication required.\r\n"); });
+  RedisDatastore datastore(std::make_shared<MockLogger>(), url_of(server));
 
   const auto status = connect_within(datastore, std::chrono::seconds(3));
   ASSERT_TRUE(status) << "connect() never answered";
@@ -172,8 +130,9 @@ TEST(RedisDatastoreTest, AConnectTheServerRefusesIsAnsweredWithTheFailure) {
 
 // The owner may try again once the server is ready, without calling close() between.
 TEST(RedisDatastoreTest, AConnectThatFailedMayBeTriedAgain) {
-  ScriptedRedis server({"-LOADING Redis is loading the dataset in memory\r\n", "+PONG\r\n"});
-  RedisDatastore datastore(std::make_shared<MockLogger>(), std::make_shared<types::URL>(server.url()));
+  ScriptedServer server(
+      [](const Command&, int connection) { return Action::answer(connection == 1 ? "-LOADING Redis is loading the dataset in memory\r\n" : "+PONG\r\n"); });
+  RedisDatastore datastore(std::make_shared<MockLogger>(), url_of(server));
 
   const auto first = connect_within(datastore, std::chrono::seconds(3));
   ASSERT_TRUE(first) << "connect() never answered";

@@ -4680,3 +4680,16 @@ Tests first, on jupiter: 5 failed and 47 passed of 52 in the three files named; 
 new tests pass either way, as they say what must not be shown or sent. After the change 134 of 134 in the 13
 files named, and the whole console suite once: 330 of 330 in 40 files, with types and both builds. Not
 looked at in a browser, nor tried against a real node.
+
+## The trunk per leg, and ended calls, on the console's Calls page (2026-12-25)
+
+- `GET /call-records` gives `caller_trunk` and `callee_trunk`, a trunk's name or null, beside `caller` and `callee`
+  (`f7f8bf8`). The datastore already kept each participant's trunk; only the API left it out. Additive: no field changed.
+- The console's Calls page names the trunk a live call came in or went out by, and has an Ended calls panel from
+  `/call-records` (`674c41e`): the parties, when it ended, how long it lasted or that it was not answered, the nodes and the
+  trunks. It is read on opening, on Refresh and when a live call leaves this node's list, not at every poll, so a call
+  that ends on another node shows at the next of those. A node that does not report trunks shows none.
+- Gates, on jupiter with one core. Red against the old code: the one new server test failed and the 18 beside it passed;
+  the three new console tests failed and the 11 beside them passed. Green: the server suite 1779 passed, 3 skipped (the
+  real-domain lookup and two conference tests); the console 333 of 333 in 40 files, types and both builds.
+- Not looked at in a browser, nor tried against a real node.

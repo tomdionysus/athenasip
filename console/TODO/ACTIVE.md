@@ -27,7 +27,7 @@ on both. 10.102.1.50 is the address to deploy to; `node-b.example.net` refused S
 
 **Decided by the maintainer (2026-10-11), in this order of work:**
 
-1. Milestone 5 now: the trunk per leg (the policy fingerprint flag, the Trunks screen and attributes are done).
+1. Milestone 5: done (the policy flag, the Trunks screen, attributes, the trunk per leg).
 2. The event stream (`GET /events`) now, alongside, in place of polling.
 3. A Hang up button on Calls (`manage-cluster`).
 4. The Phone unregisters on tab close.
@@ -160,7 +160,6 @@ Not reopened without asking the maintainer.
       `retry: 5000`. Needs `view-cluster-status` and the Bearer header, so fetch with a
       streaming reader, not `EventSource`. 503 `too_many_streams` past 32 per node: fall back
       to polling.
-- [ ] Finished calls from `/call-records` on the Calls screen. In progress with the trunk per leg.
 - [ ] The cluster entry from `/nodes` on Overview.
 - [ ] Hang up a call from the Calls screen with `DELETE /calls/{call}` (server ed9141f), shown
       only with `manage-cluster`. 202 means BYEs sent and the call leaves `/calls` as the ends
@@ -168,11 +167,6 @@ Not reopened without asking the maintainer.
       caller can CANCEL. The Call-ID is percent-encoded, as for GET.
 - [ ] Match legs to participants, once the node fills `participant`.
 - [ ] The media engine's settings, once the server exposes them.
-
-## Trunks and scripts (server Milestone 5)
-
-- [ ] The trunk a call leg ran over on Calls and in call records: each participant's `trunk`
-      (string or null).
 
 ## Settings and security
 

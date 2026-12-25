@@ -4,6 +4,8 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **Trunks and ended calls on Calls (2026-12-25).** A live call names the trunk it came in or went out by. Below, the
+  calls that have ended: who, when, how long, which nodes and which trunk; read again when a live call ends.
 - **Trunks (2026-12-25).** SIP has a Trunks page for Manage trunks: each trunk with its registration, the node that
   holds it and why one failed; add, change and remove. A change sends only the fields that were changed. The password is
   never shown, a blank one keeps the one held, and removing it is a box of its own. Attributes are edited as JSON.

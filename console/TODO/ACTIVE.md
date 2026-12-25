@@ -28,7 +28,7 @@ on both. 10.102.1.50 is the address to deploy to; `node-b.example.net` refused S
 **Decided by the maintainer (2026-10-11), in this order of work:**
 
 1. Milestone 5: done (the policy flag, the Trunks screen, attributes, the trunk per leg).
-2. The event stream (`GET /events`) now, alongside, in place of polling.
+2. The event stream (`GET /events`) in place of polling: done.
 3. A Hang up button on Calls (`manage-cluster`): done.
 4. The Phone unregisters on tab close.
 5. The Phone registers with the realm's `registration.expires` and keeps `outbound.flows`
@@ -87,8 +87,7 @@ The server's `docs/api/openapi.yaml` and `docs/authentication.md` are the refere
   `PUT /subscriber/{realm}/password`. Signed with HTTP Digest using the subscriber's SIP
   credentials (HTTP realm = SIP realm); a Bearer token is refused there.
 - **Not in the console yet:** `POST /policy/reload`
-  (`manage-cluster`, gives the driver and the scripts' fingerprint), `DELETE /calls/{call}`
-  (`manage-cluster`), `GET /events`, and presence (node 0.12.0):
+  (`manage-cluster`, gives the driver and the scripts' fingerprint), and presence (node 0.12.0):
   `GET /realms/{realm}/subscribers/{user}/presence` (`manage-realm-subscribers`, 404
   `presence_off`), `GET /presence/subscriptions` (`view-cluster-status`), and
   `presence/<aor>/changed` on `/events`. The server's `docs/presence.md` is the reference.
@@ -154,12 +153,6 @@ Not reopened without asking the maintainer.
 
 ## Live view
 
-- [ ] Replace polling of `/nodes` and `/calls` with `GET /events` (on server develop): a
-      `text/event-stream` with one event per message on `nodes/#`, `subscribers/#` and
-      `calls/#` (event name is the topic, data the message JSON), keep-alives every 15 s,
-      `retry: 5000`. Needs `view-cluster-status` and the Bearer header, so fetch with a
-      streaming reader, not `EventSource`. 503 `too_many_streams` past 32 per node: fall back
-      to polling.
 - [ ] The cluster entry from `/nodes` on Overview.
 - [ ] Match legs to participants, once the node fills `participant`.
 - [ ] The media engine's settings, once the server exposes them.

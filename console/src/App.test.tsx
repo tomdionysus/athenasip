@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { routes } from './app/routes';
 import { securedNode, signedInAs } from './test/signedIn';
@@ -103,6 +103,35 @@ describe('App', () => {
     signIn('newhire');
     expect(await screen.findByRole('heading', { name: 'Trunks', level: 1 })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Registrations' })).toBeNull();
+  });
+
+  it('holds one event stream across its screens, and follows it on each', async () => {
+    const node = await signedInAs('admin');
+    const watchEvents = vi.spyOn(node.api, 'watchEvents');
+    const listRegistrations = vi.spyOn(node.api, 'listRegistrations');
+    const listTrunks = vi.spyOn(node.api, 'listTrunks');
+    show(routes.registrations, node);
+    await waitFor(() => expect(listRegistrations).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('link', { name: 'Trunks' }));
+    await screen.findByRole('heading', { name: 'Trunks', level: 1 });
+    node.api.emit('trunks/changed', 'acme');
+    await waitFor(() => expect(listTrunks).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('link', { name: 'Overview' }));
+    await screen.findByRole('heading', { name: 'Overview', level: 1 });
+    listRegistrations.mockClear();
+    node.api.emit('subscribers/sip:ada@x/status', '{}');
+    await waitFor(() => expect(listRegistrations).toHaveBeenCalled());
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for no event stream without the role it needs', async () => {
+    const node = securedNode();
+    node.api.alterUserElsewhere('newhire', { roles: ['manage-trunks'] });
+    const watchEvents = vi.spyOn(node.api, 'watchEvents');
+    show(routes.trunks, node);
+    signIn('newhire');
+    expect(await screen.findByRole('heading', { name: 'Trunks', level: 1 })).toBeTruthy();
+    expect(watchEvents).not.toHaveBeenCalled();
   });
 
   it('offers to hang up a call only to somebody who manages the cluster', async () => {

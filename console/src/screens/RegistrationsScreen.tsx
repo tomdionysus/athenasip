@@ -2,6 +2,8 @@ import type { AdminApi } from '../api/AdminApi';
 import type { QualifiedClient, Registration } from '../api/types';
 import { MEDIA_PROFILE_TEXT, describeSeconds } from '../realms/policy';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
+import { topics } from '../live/topics';
+import { useLive } from '../live/useLive';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 
 /**
@@ -37,6 +39,7 @@ function key(registration: Registration): string {
 export function RegistrationsScreen({ api }: { api: AdminApi }) {
   const result = useRefreshableAsync((signal) => api.listRegistrations(undefined, signal), [api]);
   const probed = useRefreshableAsync((signal) => api.listQualifiedClients(signal), [api]);
+  useLive(topics.registrations, () => { result.refresh(); probed.refresh(); });
   const now = Date.now() / 1000;
 
   return (

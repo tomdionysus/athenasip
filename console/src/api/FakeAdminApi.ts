@@ -1,3 +1,4 @@
+import type { StreamSignal } from '../live/eventStream';
 import type { AdminApi } from './AdminApi';
 import { ApiError } from './errors';
 import type {
@@ -121,6 +122,7 @@ export class FakeAdminApi implements AdminApi {
   private readonly onUnauthorized: (error: ApiError) => void;
   private readonly onForbidden: (error: ApiError) => void;
   private readonly sessionSeconds: number;
+  private streams = new Set<{ say: (signal: StreamSignal) => void; end: () => void }>();
   private nextId = 1;
   private nextToken = 1;
 
@@ -662,6 +664,7 @@ export class FakeAdminApi implements AdminApi {
         inbound_addresses: [], tls_ca: '', tls_allow_rsa: false, attributes: {}, created_at: Math.floor(Date.now() / 1000), reported: null,
       }, settings);
       this.trunks.push(created);
+      this.emit('trunks/changed', created.name);
       return this.presentTrunk(created);
     }, signal);
   }
@@ -671,6 +674,7 @@ export class FakeAdminApi implements AdminApi {
       const trunk = this.trunk(name);
       const changed = changedTrunk(trunk, changes);
       this.trunks = this.trunks.map((candidate) => (candidate === trunk ? changed : candidate));
+      this.emit('trunks/changed', changed.name);
       return this.presentTrunk(changed);
     }, signal);
   }
@@ -679,13 +683,39 @@ export class FakeAdminApi implements AdminApi {
     return this.settle(TRUNKS, () => {
       const trunk = this.trunk(name);
       this.trunks = this.trunks.filter((candidate) => candidate !== trunk);
+      this.emit('trunks/changed', trunk.name);
       return undefined;
     }, signal);
+  }
+
+  /** Its calls ending, its trunks changing and what a test emits, with a keep-alive every 15 s as the node sends. */
+  async watchEvents(say: (signal: StreamSignal) => void, signal?: AbortSignal): Promise<void> {
+    await this.settle(STATUS, () => undefined, signal);
+    await new Promise<void>((resolve, reject) => {
+      const keepAlive = setInterval(() => say({ kind: 'alive' }), 15_000);
+      const forget = () => { clearInterval(keepAlive); this.streams.delete(stream); };
+      const onAbort = () => { forget(); reject(new DOMException('Aborted', 'AbortError')); };
+      const stream = { say, end: () => { signal?.removeEventListener('abort', onAbort); forget(); resolve(); } };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      this.streams.add(stream);
+      say({ kind: 'open' });
+    });
+  }
+
+  /** An event as the node would publish it. Not part of `AdminApi`. */
+  emit(topic: string, data: string): void {
+    for (const stream of [...this.streams]) stream.say({ kind: 'event', topic, data });
+  }
+
+  /** Ends every event stream, as a node that restarts does. Not part of `AdminApi`. */
+  dropStreams(): void {
+    for (const stream of [...this.streams]) stream.end();
   }
 
   /** Ends a call, for tests. Not part of `AdminApi`. */
   endCallElsewhere(id: string): void {
     this.calls = this.calls.filter((call) => call.id !== id);
+    this.emit(`calls/${id}/unregister`, id);
   }
 
   /**

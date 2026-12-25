@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HttpAdminApi } from './HttpAdminApi';
 import { ApiError } from './errors';
 import { authorization, digestHashes, parseChallenges } from './digest';
+import type { StreamSignal } from '../live/eventStream';
 
 /**
  * A fetch that answers once. `null` rather than `''` for a body-less status:
@@ -48,6 +49,34 @@ describe('HttpAdminApi', () => {
     const headerOf = (index: number) => (calls[index][1].headers as Record<string, string>).Authorization;
     expect(headerOf(0)).toBe('Bearer first');
     expect(headerOf(1)).toBe('Bearer second');
+  });
+
+  it('reads the event stream with the session token, until it ends', async () => {
+    const text = new TextEncoder().encode('retry: 5000\n\nevent: presence/sip:zoë@x/changed\ndata: {}\n\n: alive\n\n');
+    // Cut inside the two bytes of the e with a diaeresis.
+    const cut = text.indexOf(0xc3) + 1;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(text.slice(0, cut)); controller.enqueue(text.slice(cut)); controller.close(); },
+    });
+    const fetch = vi.fn(async () => new Response(body, { status: 200 })) as unknown as typeof globalThis.fetch;
+    const signals: StreamSignal[] = [];
+    await new HttpAdminApi({ fetch, token: () => 't' }).watchEvents((signal) => signals.push(signal));
+    expect(fetch).toHaveBeenCalledWith('/api/v1/events', expect.objectContaining({
+      method: 'GET', headers: { Accept: 'text/event-stream', Authorization: 'Bearer t' },
+    }));
+    expect(signals.filter(({ kind }) => kind !== 'alive')).toEqual([
+      { kind: 'open' }, { kind: 'retry', ms: 5000 }, { kind: 'event', topic: 'presence/sip:zoë@x/changed', data: '{}' },
+    ]);
+    expect(signals.some(({ kind }) => kind === 'alive')).toBe(true);
+  });
+
+  it('refuses a stream with the node\'s own error, and tells the session of a 401', async () => {
+    const full = respond(envelope('too_many_streams', 'full'), { status: 503 });
+    await expect(new HttpAdminApi({ fetch: full }).watchEvents(() => undefined)).rejects.toMatchObject({ status: 503, code: 'too_many_streams' });
+    const onUnauthorized = vi.fn();
+    const ended = respond(envelope('unauthorized', 'ended'), { status: 401 });
+    await expect(new HttpAdminApi({ fetch: ended, onUnauthorized }).watchEvents(() => undefined)).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('addresses a subscriber by realm and user, each one path segment', async () => {

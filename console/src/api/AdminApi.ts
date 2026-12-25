@@ -1,3 +1,4 @@
+import type { StreamSignal } from '../live/eventStream';
 import type {
   Subscriber,
   Call,
@@ -54,6 +55,12 @@ export interface AdminApi {
   /** Open. Resolves on a degraded node too; the status says which. */
   health(signal?: AbortSignal): Promise<Health>;
   nodes(signal?: AbortSignal): Promise<ClusterNode[]>;
+  /**
+   * What the cluster's nodes say as they say it, passed to `say` until the
+   * stream ends, which resolves. A node serves only so many: a 503
+   * `too_many_streams` past that. Screens share one, through `useLive`.
+   */
+  watchEvents(say: (signal: StreamSignal) => void, signal?: AbortSignal): Promise<void>;
   /**
    * Signed with the subscriber's own SIP credentials, not the session: a 401
    * is a wrong password for the line and ends no session. The TURN credential

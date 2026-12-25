@@ -8,6 +8,8 @@ import { ConfirmModal, FormModal } from '../components/Modal';
 import { Empty, ErrorMessage, Loading } from '../components/Status';
 import { useRefreshableAsync } from '../hooks/useRefreshableAsync';
 import { useSubmit } from '../hooks/useSubmit';
+import { topics } from '../live/topics';
+import { useLive } from '../live/useLive';
 import { parseAttributes } from '../components/attributes';
 import { createTrunk, describeRegistration, trunkChanges, trunkForm, trunkProblem, type TrunkForm } from '../trunks/trunk';
 
@@ -229,6 +231,7 @@ function TrunkRow({ api, trunk, nowSeconds, onChanged }: { api: AdminApi; trunk:
 export function TrunksScreen({ api }: { api: AdminApi }) {
   const result = useRefreshableAsync((signal) => api.listTrunks(signal), [api]);
   const refresh = result.refresh;
+  useLive(topics.trunks, refresh);
   const onChanged = useCallback(() => refresh(), [refresh]);
   const [adding, setAdding] = useState(false);
   const now = Date.now() / 1000;

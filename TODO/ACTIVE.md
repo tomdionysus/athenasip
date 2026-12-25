@@ -12,17 +12,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - State: hosted CI passed in full on `075c9c5` (run 51712222300). `develop` is pushed after the console's event stream
   merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
   up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
-- In progress: the client generated from the OpenAPI document (The console, below), on `feature/console-api-types`.
-  - The server's half. `tests/helpers/openapi_document_helper.h` checks every answer eleven API suites get against
-    `docs/api/openapi.yaml` (not `events_api_test.cpp`, a stream). Its first build and red run, against the document as it
-    was, is `build/flows/api-run.sh api-red ...` on corvus-jupiter (log `/root/athenasip-repin/build-api-red.log`). The
-    document has since been put right from `src/api/`, and not yet been run against.
-  - The console's half. `console/scripts/api-client.ts` generates `src/api/generated.ts`; `types.ts` and `HttpAdminApi`
-    stand on it. `build/flows/console-generate.sh` generates the file on a build machine, brings it back, and runs the
-    types, the suite and the build there (log `/root/athenasip-console/generate.log` on the machine it names).
-  - Next, in order: both halves green (`api-run.sh api-green` with the red run's filter; the console script); the whole
-    C++ suite once (`build/flows/repin-suite.sh`); commit, record, merge into `develop`; read hosted CI run 51719083436
-    before pushing. Then the console offering `dtmf` and `registration_max_bindings`.
+- The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
+  (2026-12-25, in `TODO/COMPLETED.md`). Merged into `develop`, not pushed: it goes out once run 51719083436 has ended.
+- In progress: the console offering `dtmf` and `registration_max_bindings` (The console, below).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -64,7 +56,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of The console (the generated client, then the ringing call),
+- Next, in order: the rest of The console (`dtmf` and the binding limit, then the ringing call),
   Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
@@ -778,23 +770,9 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] Ring the automated browser call: `browser.sh` answers within milliseconds and so
       never rang long enough to hit the DTLS-role bug the live call found; a delay of a
       few seconds before the callee answers would have caught it. A knob on the spec.
-- [ ] A client generated from the OpenAPI document in place of the hand-written one; every
-      operation in `docs/api/openapi.yaml` carries an `operationId` for it. Designed 2026-12-25, in this order:
-      1. The document made exact. `required` on each schema the node answers with, from what `src/api/` writes: every field
-         is always sent, except a node's `stale`, `at`, `policy` and `cluster` (none of the four for the node that answers,
-         bar `policy`), a policy's `fingerprint`, and what the schemas with `required` already leave out. Request schemas
-         (`TrunkWrite`, `UserUpdate`, `RealmUpdate`, `SubscriberUpdate`) have none, and a trunk's answer is a schema of its
-         own rather than `allOf` over the request, which offers a `password` the node never returns.
-      2. A test that holds the answers to the document: a checker in `tests/helpers/` (required present, no field the
-         document does not name, types, enums, nulls), used on real answers in the `tests/api/` suites. Written first.
-      3. The generator, in `console/scripts/`: types and one typed call per `operationId`, written to a checked-in file, with
-         a console test that fails when the file is not what the document gives. It needs a YAML parser: `yaml`, a
-         development dependency that does not ship; hand-writing one is not worth it. `openapi-typescript` (7.13.0) is ruled
-         out: it asks for TypeScript 5 as a peer, and the console is on 7, whose package has not the API it uses.
-      4. `HttpAdminApi` over the generated calls. What the document cannot say stays by hand in `api/types.ts`: the
-         limits, and the fields an older node leaves out.
-      Found on the way: the console's types lack `dtmf` (realm and subscriber behaviour) and `registration_max_bindings`
-      (realm), which the node has sent since DTMF and the binding limit landed, so the console offers neither.
+- [ ] Offer `dtmf` (realm and subscriber behaviour) and `registration_max_bindings` (realm), which the node has sent since
+      DTMF and the binding limit landed. `api/types.ts` has them, optional, as an older node leaves them out; no screen
+      shows them, and `FakeAdminApi` refuses `dtmf` in a change.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard
       rule): Lugh is on Dannan 0.12 on its `develop` and `lugh_client` builds on it (0.7.0 was in
       its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C

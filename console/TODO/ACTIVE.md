@@ -27,7 +27,7 @@ on both. 10.102.1.50 is the address to deploy to; `node-b.example.net` refused S
 
 **Decided by the maintainer (2026-10-11), in this order of work:**
 
-1. Milestone 5 now: Trunks screen, attributes, the policy fingerprint flag, trunk per leg.
+1. Milestone 5 now: Trunks screen, attributes, trunk per leg (the policy fingerprint flag is done).
 2. The event stream (`GET /events`) now, alongside, in place of polling.
 3. A Hang up button on Calls (`manage-cluster`).
 4. The Phone unregisters on tab close.
@@ -178,9 +178,6 @@ Not reopened without asking the maintainer.
       `expires_at`, `at`, or null).
 - [ ] Attributes on realms, subscribers and trunks: show them and edit them as a whole, since
       the node replaces `attributes` whole when given.
-- [ ] Flag a policy fingerprint mismatch on Overview: nodes of one cluster should agree on
-      `policy.fingerprint` on `GET /nodes` (server 5fbf3f3), each node's own entry included.
-      `policy` is absent for a node that reported none; `builtin 1.0.0` has no fingerprint.
 - [ ] The trunk a call leg ran over on Calls and in call records: each participant's `trunk`
       (string or null).
 

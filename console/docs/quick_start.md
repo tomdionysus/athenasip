@@ -29,7 +29,7 @@ elsewhere. Sign in as a user of that node (see [configuration.md](configuration.
 
 | Screen | What it shows |
 | --- | --- |
-| Overview | The node's health, version and transports, and every node in the cluster. |
+| Overview | The node's health, version and transports, and every node in the cluster with the routing policy it runs. A node that runs a different one from most of the others is marked. |
 | Phone | A browser phone, registered as a subscriber. See [softphone.md](softphone.md). |
 | SIP | Realms and their behaviour, subscribers, registrations and probed clients. |
 | Calls | Live calls with per-leg packet rates, and a flag for one-way audio. |

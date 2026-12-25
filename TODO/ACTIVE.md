@@ -9,7 +9,9 @@ update them as files move.
 **Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `a59ac33`, the `dannan::config` merge (run 51699577116, read 2026-12-25).
+- State: hosted CI passed in full on `a59ac33`. `develop` was pushed at `075c9c5` (2026-12-25, the Redis connect and MQTT
+  fixes), run 51712222300: read it once when it ends, and only then push again, since a push cancels the run in progress.
+- Merged to `develop` after that, not pushed: the console's policy flag.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -49,7 +51,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of Next. The harness items left need no work now (The harnesses, below).
+- Next, in order: the rest of The console (pages for trunks and attributes, presence, the generated client, the ringing call),
+  Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
   maintainer as a 0.17.0 candidate); a plugin module must be rebuilt, since `plugins::Setting` grew a member; and an
@@ -762,7 +765,6 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] Ring the automated browser call: `browser.sh` answers within milliseconds and so
       never rang long enough to hit the DTLS-role bug the live call found; a delay of a
       few seconds before the callee answers would have caught it. A knob on the spec.
-- [ ] Flag a node whose `policy.fingerprint` differs from the others'.
 - [ ] Pages for trunks and for attributes.
 - [ ] The presence screens, from the API (`docs/design/presence.md`, The API and the console).
 - [ ] A client generated from the OpenAPI document in place of the hand-written one; every

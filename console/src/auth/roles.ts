@@ -26,11 +26,11 @@ export const ROLE_TEXT: Record<Role, { label: string; detail: string }> = {
   },
   'manage-cluster': {
     label: 'Manage cluster',
-    detail: 'End live calls and reload the routing scripts. Nothing in this console uses it yet.',
+    detail: 'End live calls, which also takes View cluster status to see them here, and reload the routing scripts, which this console does not do yet.',
   },
   'manage-trunks': {
     label: 'Manage trunks',
-    detail: 'Create, change and remove trunks and set their passwords, which the node keeps as given. Give it to as few users as possible. Nothing in this console uses it yet.',
+    detail: 'Create, change and remove trunks and set their passwords, which the node keeps as given. Give it to as few users as possible.',
   },
 };
 

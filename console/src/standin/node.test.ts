@@ -45,6 +45,8 @@ describe('the stand-in node', () => {
     expect((await api.listRegistrations()).length).toBeGreaterThan(0);
     const [call] = await api.listCalls();
     expect((await api.getCall(call.id)).id).toBe(call.id);
+    await api.hangUpCall(call.id);
+    expect((await api.listCalls()).map(({ id }) => id)).not.toContain(call.id);
     expect(await api.listCallRecords(1)).toHaveLength(1);
     expect((await api.listCallRecords()).length).toBeGreaterThan(1);
     expect((await api.mediaEngine()).engine).toBe('builtin');

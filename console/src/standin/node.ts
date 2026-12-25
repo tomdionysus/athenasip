@@ -69,6 +69,7 @@ const ROUTES: readonly Route[] = [
   { method: 'GET', path: '/registrations', answer: (api, { query }) => api.listRegistrations(query.get('realm') ?? undefined) },
   { method: 'GET', path: '/calls', answer: (api) => api.listCalls() },
   { method: 'GET', path: '/calls/*', answer: (api, { names: [id] }) => api.getCall(id) },
+  { method: 'DELETE', path: '/calls/*', answer: (api, { names: [id] }) => api.hangUpCall(id) },
   {
     method: 'GET', path: '/call-records',
     answer: (api, { query }) => api.listCallRecords(query.has('limit') ? Number(query.get('limit')) : undefined),

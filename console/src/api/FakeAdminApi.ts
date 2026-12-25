@@ -67,6 +67,7 @@ const REALMS_READ: readonly Role[] = ['manage-realms', 'manage-realm-subscribers
 const SUBSCRIBERS: readonly Role[] = ['manage-realm-subscribers'];
 const USERS: readonly Role[] = ['manage-admin-users'];
 const TRUNKS: readonly Role[] = ['manage-trunks'];
+const CLUSTER: readonly Role[] = ['manage-cluster'];
 /** Any authenticated caller. */
 const ANYONE: readonly Role[] = [];
 
@@ -580,6 +581,18 @@ export class FakeAdminApi implements AdminApi {
       const call = this.calls.find((candidate) => candidate.id === id);
       if (!call) throw new ApiError('no such call', 404, 'not_found');
       return this.liveCall(call);
+    }, signal);
+  }
+
+  /** Both ends answer at once here, so the call is gone by the time this returns. */
+  hangUpCall(id: string, signal?: AbortSignal): Promise<void> {
+    return this.settle(CLUSTER, () => {
+      const call = this.calls.find((candidate) => candidate.id === id);
+      if (!call) throw new ApiError('no live call with that Call-ID', 404, 'not_found');
+      if (this.liveCall(call).answered_at === null) {
+        throw new ApiError('the call has not been answered; the caller ends it with a CANCEL', 409, 'not_answered');
+      }
+      this.endCallElsewhere(id);
     }, signal);
   }
 

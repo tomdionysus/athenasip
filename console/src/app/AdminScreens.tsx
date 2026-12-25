@@ -80,7 +80,7 @@ export function AdminScreens({ api, info, me, callSlot }: {
           <Route path={routes.registrations} element={guard(['view-cluster-status'], <RegistrationsScreen api={api} />)} />
           <Route path={routes.trunks} element={guard(['manage-trunks'], <TrunksScreen api={api} />)} />
 
-          <Route path={routes.calls} element={guard(['view-cluster-status'], <CallsScreen api={api} />)} />
+          <Route path={routes.calls} element={guard(['view-cluster-status'], <CallsScreen api={api} mayHangUp={can(roles, 'manage-cluster')} />)} />
 
           {/* Drawn by PhoneHost, below. */}
           <Route path={routes.phone} element={null} />

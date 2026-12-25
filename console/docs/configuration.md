@@ -35,7 +35,7 @@ user has none.
 | Manage realms | Create, change and remove realms and their behaviour. |
 | Manage subscribers | Create, change and remove a realm's subscribers. |
 | Manage users | Create, change and remove users and their roles. |
-| Manage cluster | End live calls and reload the routing scripts. No screen uses it yet. |
+| Manage cluster | End live calls from Calls, which also needs View cluster status, and reload the routing scripts, which no screen does yet. |
 | Manage trunks | Create, change and remove trunks and set their passwords. |
 
 A trunk's password is kept as given, not hashed, so give Manage trunks to as few users as
@@ -53,7 +53,6 @@ The node can do more than the console shows. Until it does, use the admin API
 | --- | --- | --- |
 | Routing and authorisation scripts (`lua://`) | The server's [scripting guide](https://github.com/tomdionysus/athenasip/blob/main/docs/scripting.md) | none, on the host |
 | Reloading the scripts | `POST /api/v1/policy/reload`, or `SIGHUP` on each node | Manage cluster |
-| Ending a live call | `DELETE /api/v1/calls/{call}` | Manage cluster |
 | The event stream | `GET /api/v1/events` | View cluster status |
 | A subscriber's presence and dialogs | `GET /api/v1/realms/{realm}/subscribers/{user}/presence` | Manage subscribers |
 | Who is watching whom (presence and BLF) | `GET /api/v1/presence/subscriptions` | View cluster status |

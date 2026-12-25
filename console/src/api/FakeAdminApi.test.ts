@@ -37,6 +37,21 @@ describe('FakeAdminApi', () => {
     expect(realm.behaviour_effective.media_profile).toBe('mirror');
   });
 
+  it('keeps the DTMF method of a realm and a subscriber, and a realm’s binding limit, as the node does', async () => {
+    const api = new FakeAdminApi();
+    expect((await api.createRealm({ name: 'new.example' })).registration_max_bindings).toBe(10);
+    expect(await api.updateRealm('new.example', { registration_max_bindings: 0, behaviour: { dtmf: 'info' } }))
+      .toMatchObject({ registration_max_bindings: 0, behaviour: { dtmf: 'info' }, behaviour_effective: { dtmf: 'info' }, behaviour_default: { dtmf: 'auto' } });
+    expect((await api.createSubscriber('new.example', { user: 'a', password: 'x' })).behaviour).toEqual({ media_profile: null, dtmf: null });
+    expect((await api.updateSubscriber('new.example', 'a', { behaviour: { dtmf: 'inband' } })).behaviour).toEqual({ media_profile: null, dtmf: 'inband' });
+
+    const morse = { behaviour: { dtmf: 'morse' as never } };
+    await expect(api.updateRealm('new.example', { registration_max_bindings: 5, ...morse })).rejects.toMatchObject({ status: 400 });
+    await expect(api.updateRealm('new.example', { registration_max_bindings: -1 })).rejects.toMatchObject({ status: 400 });
+    await expect(api.updateSubscriber('new.example', 'a', morse)).rejects.toMatchObject({ status: 400 });
+    expect((await api.listRealms()).find((realm) => realm.name === 'new.example')).toMatchObject({ registration_max_bindings: 0, behaviour: { dtmf: 'info' } });
+  });
+
   it('refuses an unknown setting or value, and the old top-level fields, changing nothing', async () => {
     const api = new FakeAdminApi();
     const before = (await api.listRealms()).find((realm) => realm.name === 'sip.athenasip.org');

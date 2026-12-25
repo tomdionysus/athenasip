@@ -14,7 +14,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`). Merged into `develop`, not pushed: it goes out once run 51719083436 has ended.
-- In progress: the console offering `dtmf` and `registration_max_bindings` (The console, below).
+- The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
+- In progress: the console fills in 3600 s as a new realm's nonce lifetime, where the node's default has been 300 s since
+  2026-10-26 (review item 4, against replay). Every realm made in the console has the old value until it is edited.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -56,7 +58,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of The console (`dtmf` and the binding limit, then the ringing call),
+- Next, in order: the rest of The console (the ringing call),
   Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
@@ -770,9 +772,6 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] Ring the automated browser call: `browser.sh` answers within milliseconds and so
       never rang long enough to hit the DTLS-role bug the live call found; a delay of a
       few seconds before the callee answers would have caught it. A knob on the spec.
-- [ ] Offer `dtmf` (realm and subscriber behaviour) and `registration_max_bindings` (realm), which the node has sent since
-      DTMF and the binding limit landed. `api/types.ts` has them, optional, as an older node leaves them out; no screen
-      shows them, and `FakeAdminApi` refuses `dtmf` in a change.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard
       rule): Lugh is on Dannan 0.12 on its `develop` and `lugh_client` builds on it (0.7.0 was in
       its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C

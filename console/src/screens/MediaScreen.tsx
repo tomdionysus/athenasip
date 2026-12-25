@@ -23,8 +23,8 @@ function MediaDialogue({ api, realm, onClose, onSaved }: {
     const checked = policySettings(form);
     if (!('settings' in checked)) return;
     // Only the media settings: the API changes what it is given and nothing else.
-    const { media_anchor, media_profile } = checked.settings.behaviour ?? {};
-    void run(() => api.updateRealm(realm.name, { behaviour: { media_anchor, media_profile } })).then((saved) => {
+    const { media_anchor, media_profile, dtmf } = checked.settings.behaviour ?? {};
+    void run(() => api.updateRealm(realm.name, { behaviour: { media_anchor, media_profile, dtmf } })).then((saved) => {
       if (!saved) return;
       onSaved();
       onClose();

@@ -4,6 +4,10 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **Key presses and the limit on phones (2026-12-25).** A realm and a subscriber say how phones send key presses (DTMF):
+  automatic, RFC 4733 events, SIP INFO or tones, or as the server or the realm does. A subscriber with a method of its own
+  is marked in the list. A realm also has the most phones that may register at one address, 0 for no limit. None of it is
+  offered where the node does not report it; a new realm is judged by one the node already has.
 - **The API client is generated (2026-12-25).** `npm run generate:api` writes `src/api/generated.ts` from the server's
   OpenAPI document: a type for each schema and a request for each operation. `types.ts` keeps the console's names over
   them and says which fields an older node leaves out. A test fails when the file is behind the document.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Realm } from '../api/types';
-import { DEFAULT_POLICY, describeBehaviour, describeSeconds, policySettings, serverDefaults } from './policy';
+import { DEFAULT_POLICY, describeBehaviour, describeSeconds, newPolicy, policyForm, policySettings, serverDefaults, type PolicyForm } from './policy';
 
 function realm(behaviour: Realm['behaviour'], effective: Realm['behaviour_effective']): Realm {
   return {
@@ -41,6 +41,43 @@ describe('policySettings', () => {
     expect(policySettings({ ...DEFAULT_POLICY, registration_timeout: '0' })).toHaveProperty('problem');
     expect(policySettings({ ...DEFAULT_POLICY, registration_minimum: '6000' })).toHaveProperty('problem');
     expect(policySettings({ ...DEFAULT_POLICY, nonce_expiry: '0' })).toHaveProperty('problem');
+  });
+});
+
+describe('settings an older node does not report', () => {
+  const behaviour: Realm['behaviour'] = { media_anchor: null, media_profile: null, qualify_interval: null, rewrite_contact: null };
+  const effective: Realm['behaviour_effective'] = { media_anchor: true, media_profile: 'mirror', qualify_interval: 0, rewrite_contact: false };
+  const older = realm(behaviour, effective);
+  const newer: Realm = {
+    ...older, registration_max_bindings: 3,
+    behaviour: { ...behaviour, dtmf: 'info' },
+    behaviour_effective: { ...effective, dtmf: 'info' },
+    behaviour_default: { ...effective, dtmf: 'auto' },
+  };
+  /** As it goes on the wire, where an undefined field is not sent. */
+  const sent = (form: PolicyForm) => JSON.parse(JSON.stringify(policySettings(form)));
+
+  it('are carried from a realm that has them, and not sent for one that has not', () => {
+    expect(sent(policyForm(newer))).toMatchObject({ settings: { registration_max_bindings: 3, behaviour: { dtmf: 'info' } } });
+    const settings = sent(policyForm(older)).settings;
+    expect(settings).not.toHaveProperty('registration_max_bindings');
+    expect(settings.behaviour).not.toHaveProperty('dtmf');
+  });
+
+  it('are judged for a new realm by one the node already has', () => {
+    expect(sent(newPolicy(newer))).toMatchObject({ settings: { registration_max_bindings: 10, behaviour: { dtmf: null } } });
+    for (const form of [newPolicy(older), newPolicy(undefined)]) {
+      expect(sent(form).settings).not.toHaveProperty('registration_max_bindings');
+      expect(sent(form).settings.behaviour).not.toHaveProperty('dtmf');
+    }
+  });
+
+  it('take a whole number of phones, 0 being no limit', () => {
+    const form = policyForm(newer);
+    expect(sent({ ...form, registration_max_bindings: ' 0 ' })).toMatchObject({ settings: { registration_max_bindings: 0 } });
+    for (const text of ['', '-1', '1.5', 'many']) {
+      expect(policySettings({ ...form, registration_max_bindings: text })).toHaveProperty('problem');
+    }
   });
 });
 

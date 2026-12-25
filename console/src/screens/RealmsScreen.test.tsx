@@ -52,6 +52,42 @@ describe('RealmsScreen', () => {
     expect((await screen.findByRole('group', { name: 'sip.athenasip.org' })).textContent).toContain('Contact rewritten to source');
   });
 
+  it('sets how a realm’s phones send key presses, and how many may register at one address', async () => {
+    const api = show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit example.org' }));
+    const keys = within(dialogue()).getByLabelText('Key presses (DTMF)');
+    expect(within(keys).getByRole('option', { name: 'Server default (automatic)' })).toBeTruthy();
+    fireEvent.change(keys, { target: { value: 'info' } });
+    const limit = within(dialogue()).getByLabelText('Most phones registered at one address');
+    expect(limit).toHaveProperty('value', '10');
+    fireEvent.change(limit, { target: { value: '2' } });
+    fireEvent.click(within(dialogue()).getByRole('button', { name: 'Save realm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await api.listRealms()).find((realm) => realm.name === 'example.org')).toMatchObject({
+      registration_max_bindings: 2, behaviour: { dtmf: 'info' }, behaviour_effective: { dtmf: 'info' },
+    });
+  });
+
+  it('offers neither on a node that reports neither, for an old realm or a new one', async () => {
+    const api = new FakeAdminApi();
+    const list = api.listRealms.bind(api);
+    vi.spyOn(api, 'listRealms').mockImplementation(async (signal) => (await list(signal)).map((realm) => ({
+      ...realm,
+      registration_max_bindings: undefined,
+      behaviour: { ...realm.behaviour, dtmf: undefined },
+      behaviour_effective: { ...realm.behaviour_effective, dtmf: undefined },
+      behaviour_default: { ...realm.behaviour_default, dtmf: undefined },
+    })));
+    show(api);
+    for (const button of ['Edit example.org', 'Add a realm']) {
+      fireEvent.click(await screen.findByRole('button', { name: button }));
+      expect(within(dialogue()).getByLabelText('Media profile')).toBeTruthy();
+      expect(within(dialogue()).queryByLabelText('Key presses (DTMF)')).toBeNull();
+      expect(within(dialogue()).queryByLabelText('Most phones registered at one address')).toBeNull();
+      fireEvent.click(within(dialogue()).getByRole('button', { name: 'Cancel' }));
+    }
+  });
+
   it('will not submit a realm with no name', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a realm' }));

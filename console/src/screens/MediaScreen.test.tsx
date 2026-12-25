@@ -71,6 +71,16 @@ describe('MediaScreen', () => {
     });
   });
 
+  it('changes how a realm’s phones send key presses', async () => {
+    const api = new FakeAdminApi();
+    render(<MediaScreen api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit media for example.org' }));
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Key presses (DTMF)'), { target: { value: 'inband' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save media policy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await api.listRealms()).find((realm) => realm.name === 'example.org')?.behaviour.dtmf).toBe('inband');
+  });
+
   it('puts a setting back to the server’s default', async () => {
     const api = new FakeAdminApi();
     render(<MediaScreen api={api} />);

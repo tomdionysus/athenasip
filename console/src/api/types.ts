@@ -94,6 +94,11 @@ export type MediaProfile = BehaviourEffective['media_profile'];
 
 export const MEDIA_PROFILES: readonly MediaProfile[] = ['mirror', 'transport', 'rtp', 'webrtc', 'srtp'];
 
+/** How a leg sends key presses. */
+export type DtmfMethod = NonNullable<BehaviourEffective['dtmf']>;
+
+export const DTMF_METHODS: readonly DtmfMethod[] = ['auto', 'rfc4733', 'info', 'inband'];
+
 /**
  * A realm's overrides of the server's `behaviour:` section. Null inherits the
  * server's; in an update, null goes back to inheriting and a setting left out

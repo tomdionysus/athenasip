@@ -38,7 +38,7 @@ import type {
   UpdateRealm,
   UpdateTrunk,
 } from './types';
-import { MEDIA_PROFILES, QUALIFY_MAX, QUALIFY_MIN, ROLES, TRUNK_EXPIRES_MAX, TRUNK_EXPIRES_MIN, TRUNK_NAME } from './types';
+import { DTMF_METHODS, MEDIA_PROFILES, QUALIFY_MAX, QUALIFY_MIN, ROLES, TRUNK_EXPIRES_MAX, TRUNK_EXPIRES_MIN, TRUNK_NAME } from './types';
 
 /** The server's shipped `behaviour:` defaults, which a realm inherits where it sets nothing. */
 const SERVER_BEHAVIOUR: BehaviourEffective = { media_anchor: true, media_profile: 'mirror', dtmf: 'auto', qualify_interval: 0, rewrite_contact: false };
@@ -251,6 +251,7 @@ export class FakeAdminApi implements AdminApi {
       nonce_expiry: 3600,
       registration_timeout: 5000,
       registration_minimum: 0,
+      registration_max_bindings: 10,
       behaviour,
       attributes: {},
     };
@@ -271,22 +272,28 @@ export class FakeAdminApi implements AdminApi {
   }
 
   private subscriber(realm: string, user: string, media_profile: MediaProfile | null = null): Subscriber {
-    return { id: this.nextId++, uri: `sip:${user}@${realm}`, user, realm, behaviour: { media_profile }, attributes: {} };
+    return { id: this.nextId++, uri: `sip:${user}@${realm}`, user, realm, behaviour: { media_profile, dtmf: null }, attributes: {} };
   }
 
   /** A subscriber's behaviour, checked whole before any of it is kept: the node's 400 changes nothing. */
   private subscriberBehaviour(behaviour: SubscriberBehaviour | undefined): SubscriberBehaviour {
     if (behaviour === undefined) return {};
     for (const key of Object.keys(behaviour)) {
-      if (key !== 'media_profile') throw new ApiError(`a subscriber's behaviour has no setting called ${key}`, 400, 'invalid_request');
+      if (!['media_profile', 'dtmf'].includes(key)) throw new ApiError(`a subscriber's behaviour has no setting called ${key}`, 400, 'invalid_request');
     }
     const profile = behaviour.media_profile;
     if (profile !== undefined && profile !== null && !MEDIA_PROFILES.includes(profile)) {
       throw new ApiError(`there is no media profile called ${String(profile)}`, 400, 'invalid_request');
     }
+    this.checkDtmf(behaviour.dtmf);
     return behaviour;
   }
 
+  private checkDtmf(method: Behaviour['dtmf']): void {
+    if (method !== undefined && method !== null && !DTMF_METHODS.includes(method)) {
+      throw new ApiError(`there is no DTMF method called ${String(method)}`, 400, 'invalid_request');
+    }
+  }
 
   /** Runs a route: its role check, with the server's codes and wording, then the work. `undefined` roles means open. */
   private async settle<T>(roles: readonly Role[] | undefined, work: (caller: Caller) => T, signal?: AbortSignal): Promise<T> {
@@ -344,10 +351,10 @@ export class FakeAdminApi implements AdminApi {
 
   /** Checks the whole change before making any of it: the node's 400 changes nothing. */
   private apply(realm: StoredRealm, changes: UpdateRealm): void {
-    const whole = (value: unknown, field: string) => {
+    const whole = (value: unknown, field: string, what = 'whole number of seconds') => {
       if (value === undefined) return undefined;
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-        throw new ApiError(`${field} must be a whole number of seconds`, 400, 'invalid_request');
+        throw new ApiError(`${field} must be a ${what}`, 400, 'invalid_request');
       }
       return value;
     };
@@ -357,9 +364,10 @@ export class FakeAdminApi implements AdminApi {
     const nonce = whole(changes.nonce_expiry, 'nonce_expiry');
     const timeout = whole(changes.registration_timeout, 'registration_timeout');
     const minimum = whole(changes.registration_minimum, 'registration_minimum');
+    const bindings = whole(changes.registration_max_bindings, 'registration_max_bindings', 'whole number');
     const behaviour = changes.behaviour ?? {};
     for (const key of Object.keys(behaviour)) {
-      if (!['media_anchor', 'media_profile', 'qualify_interval', 'rewrite_contact'].includes(key)) {
+      if (!['media_anchor', 'media_profile', 'dtmf', 'qualify_interval', 'rewrite_contact'].includes(key)) {
         throw new ApiError(`there is no behaviour setting called ${key}`, 400, 'invalid_request');
       }
     }
@@ -377,15 +385,18 @@ export class FakeAdminApi implements AdminApi {
     if (profile !== undefined && profile !== null && !MEDIA_PROFILES.includes(profile)) {
       throw new ApiError(`there is no media profile called ${String(profile)}`, 400, 'invalid_request');
     }
+    this.checkDtmf(behaviour.dtmf);
     const attributes = givenAttributes(changes.attributes);
 
     realm.attributes = attributes ?? realm.attributes;
+    realm.registration_max_bindings = bindings ?? realm.registration_max_bindings;
     realm.nonce_expiry = nonce ?? realm.nonce_expiry;
     realm.registration_timeout = timeout ?? realm.registration_timeout;
     realm.registration_minimum = minimum ?? realm.registration_minimum;
     // Left out is left alone; null goes back to inheriting.
     if (anchor !== undefined) realm.behaviour.media_anchor = anchor;
     if (profile !== undefined) realm.behaviour.media_profile = profile;
+    if (behaviour.dtmf !== undefined) realm.behaviour.dtmf = behaviour.dtmf;
     if (qualify !== undefined) realm.behaviour.qualify_interval = qualify;
     if (rewrite !== undefined) realm.behaviour.rewrite_contact = rewrite;
   }
@@ -511,6 +522,7 @@ export class FakeAdminApi implements AdminApi {
         throw new ApiError('that subscriber already exists', 409, 'conflict');
       }
       const created = this.subscriber(realm, user, behaviour.media_profile ?? null);
+      created.behaviour.dtmf = behaviour.dtmf ?? null;
       created.attributes = attributes ?? {};
       this.subscribers.push(created);
       return created;
@@ -528,6 +540,7 @@ export class FakeAdminApi implements AdminApi {
       subscriber.attributes = attributes ?? subscriber.attributes;
       // The password is not kept, as on the server.
       if (behaviour.media_profile !== undefined) subscriber.behaviour.media_profile = behaviour.media_profile;
+      if (behaviour.dtmf !== undefined) subscriber.behaviour.dtmf = behaviour.dtmf;
       return subscriber;
     }, signal);
   }

@@ -33,7 +33,7 @@ describe('FakeAdminApi', () => {
   it('puts a setting back to the server’s on null, and leaves alone one it is not given', async () => {
     const api = new FakeAdminApi();
     const realm = await api.updateRealm('sip.athenasip.org', { behaviour: { media_profile: null } });
-    expect(realm.behaviour).toEqual({ media_anchor: null, media_profile: null, qualify_interval: 60, rewrite_contact: null });
+    expect(realm.behaviour).toEqual({ media_anchor: null, media_profile: null, dtmf: null, qualify_interval: 60, rewrite_contact: null });
     expect(realm.behaviour_effective.media_profile).toBe('mirror');
   });
 

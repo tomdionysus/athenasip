@@ -86,7 +86,7 @@ describe('trunkProblem', () => {
 
 describe('describeRegistration', () => {
   const reported = (state: 'registering' | 'registered' | 'failed', expires_at: number): Trunk => ({
-    ...ACME, registration: { node: 'node-a', state, detail: '', expires_at, at: '2026-12-25T00:00:00Z' },
+    ...ACME, registration: { trunk: ACME.name, node: 'node-a', state, detail: '', expires_at, at: '2026-12-25T00:00:00Z' },
   });
 
   it('tells a trunk that does not register from one no node has reported on', () => {

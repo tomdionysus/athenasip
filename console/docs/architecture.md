@@ -25,9 +25,16 @@ e2e/            Playwright specs, run against a real node.
 `AdminApi` (`src/api/AdminApi.ts`) is everything the console can ask of a node. Its contract
 is the server's `docs/api/openapi.yaml`.
 
-- `HttpAdminApi` is the only code that knows a URL, a verb or a status code.
-  `contract.test.ts` checks every request it makes against the OpenAPI document in a sibling
-  repository this directory is in, and skips when there is none.
+- `src/api/generated.ts` is written from that document by `npm run generate:api`
+  (`scripts/api-client.ts`): a type for each schema and, for each `operationId`, a function
+  that gives the request, typed by its answer. It sends nothing. Run it after any change to
+  the document; `generated.test.ts` fails while the file is stale. A keyword the generator
+  does not know is an error, never skipped.
+- `src/api/types.ts` gives those types the names the console uses, and holds what the document
+  does not say: the limits a form checks, and the fields an older node leaves out. Screens
+  import from here, not from `generated.ts`.
+- `HttpAdminApi` is the only code that sends a request or reads a status code.
+  `contract.test.ts` checks every request it makes against the document.
 - `FakeAdminApi` holds the same records in memory and enforces the node's rules. Development
   and every screen test run against it, so a test never passes against a fixture the app
   does not use.

@@ -131,9 +131,6 @@ Not reopened without asking the maintainer.
       silence warning. Everything past registration has only met fakes.
 - [ ] Unregister on tab close: the node's part first (the server's `TODO/ACTIVE.md`, A binding outlives the connection it
       was made on), since a closing page cannot answer the challenge to its un-REGISTER.
-- [ ] Register for the realm's `registration.expires`. Next, small: JsSIP asks for 600 s unless told otherwise. With
-      `register_expires: 0` it sends no Expires, the registrar grants the realm's own (RFC 3261 10.2.1.1), and JsSIP
-      renews by what the answer says. That holds with a typed WebSocket too, where the node's config is not read.
 - [ ] Keep `outbound.flows` flows, each to a different node, and fail over across `websocket_uris`. From reading JsSIP
       3.15.1:
       - one user agent for each flow, with one shared `instance_id` and its own `reg-id`. JsSIP fixes `reg-id` at 1 in

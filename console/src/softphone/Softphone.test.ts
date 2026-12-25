@@ -88,6 +88,13 @@ describe('Softphone', () => {
     expect(phone.state.registration).toBe('registered');
   });
 
+  it('asks for no lifetime, so the registrar grants the realm its own (RFC 3261 10.2.1.1)', () => {
+    const sip = stack();
+    new Softphone(sip).register(CONFIG);
+    // JsSIP sends no Expires for 0, and asks for 600 s when told nothing.
+    expect(sip.agents[0].configuration.register_expires).toBe(0);
+  });
+
   it('says why a registration failed, in the words JsSIP used', () => {
     const sip = stack();
     const phone = new Softphone(sip);

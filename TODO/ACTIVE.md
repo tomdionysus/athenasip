@@ -9,16 +9,16 @@ update them as files move.
 **Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `075c9c5` (run 51712222300). `develop` is pushed after the console's event stream
-  merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
-  up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
+- State: hosted CI passed in full on `d96dc73` (run 51719083436). `develop` was pushed after it (2026-12-25), with the
+  console's work since and the Phone's registration lifetime. Read that push's run once when it ends, and only then push
+  again, since a push cancels the run in progress.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
-  (2026-12-25, in `TODO/COMPLETED.md`). Merged into `develop`, not pushed: it goes out once run 51719083436 has ended.
+  (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
 - The console gives a new realm the node's nonce lifetime, 300 s, not 3600 s (2026-12-25, in `TODO/COMPLETED.md`). Realms
   already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
 - The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
-- Next, in order: the Phone's `registration.expires` and then its flows (`console/TODO/ACTIVE.md`, The phone, has the
+- Next, in order: the Phone's flows (`console/TODO/ACTIVE.md`, The phone, has the
   design), and the round of questions to the maintainer: bindings that outlive their connection (A binding outlives the
   connection it was made on, below) and whether `--print-config` masks secrets (Waiting on the maintainer).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of

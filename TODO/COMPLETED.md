@@ -4788,3 +4788,11 @@ looked at in a browser, nor tried against a real node.
       Run once with `test/interop/browser.sh` on the build cluster, headless Chromium, rtpengine and coturn, against the
       `0.14.1`-numbered node built for the Dannan 0.15.0 repin: direct media 5 passed and 1 skipped, relayed media 5
       passed and 1 skipped. The skipped one needs the phone.
+
+## The Phone registers for the realm's lifetime (2026-12-25)
+
+- [x] The console's Phone names no lifetime in its REGISTER, so the registrar grants the realm's `registration.expires`
+      (RFC 3261 10.2.1.1) and JsSIP renews by what is granted. JsSIP's own default of 600 s was asked for before, whatever
+      the realm said. `jssip.test.ts` holds the real JsSIP to it on the wire: an upgrade that sent `Expires: 0` instead
+      would remove the binding. Red then green on the build cluster: both new tests failed on the old source, then 36 of 36
+      in `src/softphone` and 411 of 411 in 47 files, types and build clean. Not yet tried against a node.

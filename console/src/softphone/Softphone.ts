@@ -219,6 +219,9 @@ export class Softphone {
         sockets: this.sip.createSocket(config.socket),
         uri: config.uri,
         password: config.password,
+        // Ask for no lifetime: the registrar grants the realm's, and JsSIP
+        // renews by what it grants. Left out, JsSIP would ask for 600 s.
+        register_expires: 0,
       });
       agent.on('registered', () => this.update({ registration: 'registered', notice: undefined }));
       agent.on('unregistered', () => this.update({ registration: 'unregistered' }));

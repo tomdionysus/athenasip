@@ -12,6 +12,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - State: hosted CI passed in full on `075c9c5` (run 51712222300). `develop` is pushed after the console's event stream
   merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
   up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
+- In progress: the client generated from the OpenAPI document (The console, below), on `feature/console-api-types`. Nothing is
+  written yet. Measured: 50 operations, each with an `operationId`, but 18 of the 37 schemas name no `required` fields, so
+  what was generated would be all optional. First the document is put right against what the node sends, with a test that
+  holds the API's answers to it; then the generator.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -768,7 +772,22 @@ Unblocked since the console moved into this repository (2026-11-20):
       never rang long enough to hit the DTLS-role bug the live call found; a delay of a
       few seconds before the callee answers would have caught it. A knob on the spec.
 - [ ] A client generated from the OpenAPI document in place of the hand-written one; every
-      operation in `docs/api/openapi.yaml` carries an `operationId` for it.
+      operation in `docs/api/openapi.yaml` carries an `operationId` for it. Designed 2026-12-25, in this order:
+      1. The document made exact. `required` on each schema the node answers with, from what `src/api/` writes: every field
+         is always sent, except a node's `stale`, `at`, `policy` and `cluster` (none of the four for the node that answers,
+         bar `policy`), a policy's `fingerprint`, and what the schemas with `required` already leave out. Request schemas
+         (`TrunkWrite`, `UserUpdate`, `RealmUpdate`, `SubscriberUpdate`) have none, and a trunk's answer is a schema of its
+         own rather than `allOf` over the request, which offers a `password` the node never returns.
+      2. A test that holds the answers to the document: a checker in `tests/helpers/` (required present, no field the
+         document does not name, types, enums, nulls), used on real answers in the `tests/api/` suites. Written first.
+      3. The generator, in `console/scripts/`: types and one typed call per `operationId`, written to a checked-in file, with
+         a console test that fails when the file is not what the document gives. It needs a YAML parser: `yaml`, a
+         development dependency that does not ship; hand-writing one is not worth it. `openapi-typescript` is not used: it
+         works through TypeScript's JavaScript API, to be checked against the console's TypeScript 7 before it is ruled out.
+      4. `HttpAdminApi` over the generated calls. What the document cannot say stays by hand in `api/types.ts`: the
+         limits, and the fields an older node leaves out.
+      Found on the way: the console's types lack `dtmf` (realm and subscriber behaviour) and `registration_max_bindings`
+      (realm), which the node has sent since DTMF and the binding limit landed, so the console offers neither.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard
       rule): Lugh is on Dannan 0.12 on its `develop` and `lugh_client` builds on it (0.7.0 was in
       its gate on 2026-11-30, after refusing RSA passkeys); its next tag, 0.7.0, is cut when a dependant asks. Ask Lugh for it when part C

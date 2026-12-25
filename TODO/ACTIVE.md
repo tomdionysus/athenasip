@@ -17,6 +17,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
 - The console gives a new realm the node's nonce lifetime, 300 s, not 3600 s (2026-12-25, in `TODO/COMPLETED.md`). Realms
   already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
+- In progress, on `feature/console-ringing`: the second automated browser call rings 3 s before it is answered
+  (`ATHENA_INTEROP_RING_SECONDS`), and both ends are checked to be still ringing. Written; to be run with
+  `test/interop/browser.sh` on a build machine as on 2026-12-23: `/root/athenasip-images` on corvus-mars has the scripts
+  (copies in `build/flows/images/`), a runner container given the Docker socket and a node image made from a prebuilt
+  binary. No machine has `docker compose` outside that container. About ten minutes.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on

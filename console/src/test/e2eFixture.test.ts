@@ -26,4 +26,11 @@ describe('fixtureFromEnvironment', () => {
   it('refuses a relay phase with no relay range, rather than asserting against nothing', () => {
     expect(() => fixtureFromEnvironment({ ATHENA_INTEROP_RTPENGINE_ADVERTISE: '172.32.0.30' })).toThrow(/relay range/);
   });
+
+  it('rings for a few seconds before the callee answers, or for as long as it is told', () => {
+    expect(fixtureFromEnvironment({}).ringSeconds).toBe(3);
+    expect(fixtureFromEnvironment({ ATHENA_INTEROP_RING_SECONDS: '20' }).ringSeconds).toBe(20);
+    expect(fixtureFromEnvironment({ ATHENA_INTEROP_RING_SECONDS: '0' }).ringSeconds).toBe(0);
+    expect(() => fixtureFromEnvironment({ ATHENA_INTEROP_RING_SECONDS: 'long' })).toThrow(/ATHENA_INTEROP_RING_SECONDS/);
+  });
 });

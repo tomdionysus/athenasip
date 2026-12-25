@@ -44,6 +44,8 @@ export interface Fixture {
   target?: string;
   /** Accept the node's certificate unverified, for a snakeoil CA: `ATHENA_INTEROP_IGNORE_TLS=1`. */
   ignoreTls: boolean;
+  /** How long a browser rings before it answers by hand, `ATHENA_INTEROP_RING_SECONDS`, 3 by default. */
+  ringSeconds: number;
   /** How long the phone has to answer, `ATHENA_INTEROP_ANSWER_SECONDS`, 45 by default. */
   answerSeconds: number;
   /** How long media runs before its counters are read, `ATHENA_INTEROP_MEDIA_SECONDS`, 5 by default. */
@@ -99,6 +101,7 @@ export function fixtureFromEnvironment(env: NodeJS.ProcessEnv = process.env): Fi
     resultsDir: suiteResults ?? env.ATHENA_INTEROP_RESULTS ?? 'e2e/results',
     target: env.ATHENA_INTEROP_TARGET || undefined,
     ignoreTls: env.ATHENA_INTEROP_IGNORE_TLS === '1' || env.ATHENA_INTEROP_IGNORE_TLS === 'true',
+    ringSeconds: seconds(env.ATHENA_INTEROP_RING_SECONDS, 3, 'ATHENA_INTEROP_RING_SECONDS'),
     answerSeconds: seconds(env.ATHENA_INTEROP_ANSWER_SECONDS, 45, 'ATHENA_INTEROP_ANSWER_SECONDS'),
     mediaSeconds: seconds(env.ATHENA_INTEROP_MEDIA_SECONDS, 5, 'ATHENA_INTEROP_MEDIA_SECONDS'),
     minFrames: seconds(env.ATHENA_INTEROP_MIN_FRAMES, 30, 'ATHENA_INTEROP_MIN_FRAMES'),

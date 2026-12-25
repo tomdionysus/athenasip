@@ -149,7 +149,8 @@ MQTTEventSystem::MQTTEventSystem(std::shared_ptr<athenasip::loggers::Logger> log
       _password(std::move(password)),
       _keep_alive_seconds(keep_alive_seconds),
       _prefix(std::move(prefix)),
-      _mqtt_strand(boost::asio::make_strand(_mqtt_io_context)) {
+      _mqtt_io_context(std::make_shared<asio::io_context>()),
+      _mqtt_strand(boost::asio::make_strand(*_mqtt_io_context)) {
   // Not in the initialiser list: by then _client_id's source may have been moved from.
   _client_id_was_given = !_client_id.empty();
   if (!_client_id_was_given) _client_id = default_client_id();
@@ -159,7 +160,13 @@ MQTTEventSystem::MQTTEventSystem(std::shared_ptr<athenasip::loggers::Logger> log
   apply_url(std::move(url));
 }
 
-MQTTEventSystem::~MQTTEventSystem() { close_without_callback(); }
+MQTTEventSystem::~MQTTEventSystem() {
+  close_without_callback();
+
+  // Still joinable only when the last reference went on the client's own thread. It owns all it runs on, and ends once
+  // the client has let go.
+  if (_mqtt_thread.joinable()) _mqtt_thread.detach();
+}
 
 std::string MQTTEventSystem::name() const { return "mqtt"; }
 
@@ -191,14 +198,14 @@ void MQTTEventSystem::connect(plugins::Executor on, plugins::StatusHandler handl
   // A run that stopped from inside its own thread leaves the thread joinable.
   if (_mqtt_thread.joinable()) _mqtt_thread.join();
 
-  _mqtt_io_context.restart();
-  _mqtt_work_guard.emplace(_mqtt_io_context.get_executor());
+  _mqtt_io_context->restart();
+  _mqtt_work_guard.emplace(_mqtt_io_context->get_executor());
   configure_client();
 
   _logger->info("Connecting: " + _broker_host + ":" + std::to_string(_broker_port));
 
   try {
-    _mqtt_thread = std::thread([this]() { run_mqtt_io_context(); });
+    _mqtt_thread = std::thread(&MQTTEventSystem::run_mqtt_io_context, _mqtt_io_context, _logger);
   } catch (const std::exception& e) {
     _mqtt_work_guard.reset();
     _connected.store(false);
@@ -660,13 +667,13 @@ void MQTTEventSystem::configure_client() {
   }
 }
 
-void MQTTEventSystem::run_mqtt_io_context() {
+void MQTTEventSystem::run_mqtt_io_context(std::shared_ptr<asio::io_context> io_context, std::shared_ptr<loggers::Logger> logger) {
   try {
-    _mqtt_io_context.run();
+    io_context->run();
   } catch (const std::exception& e) {
-    _logger->error(std::string("io_context failed: ") + e.what());
+    logger->error(std::string("io_context failed: ") + e.what());
   } catch (...) {
-    _logger->error("io_context failed: unknown exception");
+    logger->error("io_context failed: unknown exception");
   }
 }
 

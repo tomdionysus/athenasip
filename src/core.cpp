@@ -622,7 +622,7 @@ void Core::_secure_flow(std::shared_ptr<boost::asio::ip::tcp::socket> socket, st
     }
 
     // A carrier is never a node: its connection names none.
-    auto connection = std::make_shared<servers::TLSConnection>(stream, true, false);
+    auto connection = std::make_shared<servers::TLSConnection>(stream, true);
     auto channel = std::make_shared<Channel>(self->_logger->base_logger(), self, connection);
     channel->start();
 

@@ -4617,3 +4617,29 @@ harnesses, the Dockerfile and the sanitizers (hosted CI's).
 
 The first build ran without its claim, possibly from 22:52Z to 23:26Z on 2026-12-24, until a check-in found the claim gone
 and the container was paused.
+
+Hosted CI passed in full on `a59ac33` (run 51699577116): release on amd64 and arm64, clang, ASan with UBSan, TSan,
+coverage, check and the console.
+
+## A Redis connect that fails is answered, and the suite's rare abort (2026-12-25)
+
+Three commits on `feature/tls-server-tidy`, for the next minor release.
+
+A failed first PING to Redis was never answered: `resp::Connection` answers on the driver's own thread, where the failure
+path called `close()`, which joins that thread and threw. `main` waits for the answer without a limit, so a node started
+while Redis is unreachable or refuses it hangs, and so does `--check` (read in the code, not tried on a node). The driver's
+connect path is the same in `0.14.1`. The failure path now asks the thread to stop, and `close()`, the destructor or the
+next `connect()` joins it.
+
+The suite's rare abort ("terminate called without an active exception", 2026-11-23 and 2026-12-01) was an MQTT driver
+whose owner let go of it, without `close()`, while its connect was failing: the last reference went on the MQTT thread,
+which cannot join itself, and the thread was destroyed joinable, during whichever test ran next. The thread now shares
+its io_context and logger, and is detached in that one case. `main` and `--check` close, so no node was affected.
+
+The cluster half of the SIP TLS listener (`TLSServer::require_peer_certificates` and the flag it fed) is removed: nothing
+had set it since the peers' listener moved to Dannan.
+
+Gate on jupiter, one core, trixie container, with a Redis and a broker that also listens on TLS: the three new tests each
+failed without the fixes (exit 134) and pass with them; release 1778 passed, 3 skipped, of 1781. The two Redis tests then
+moved to the shared scripted server, and the Redis tests alone were run again: 86 passed, none skipped. Not run: the e2e harnesses, the
+Dockerfile and the sanitizers (hosted CI's).

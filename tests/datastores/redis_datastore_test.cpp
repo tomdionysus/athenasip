@@ -12,11 +12,14 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "../helpers/scripted_resp_server_helper.h"
 #include "../helpers/sync_datastore_helper.h"
 #include "../mocks/logger_mock.h"
 #include "call.h"
@@ -30,6 +33,9 @@
 
 using namespace athenasip;
 using athenasip::datastores::RedisDatastore;
+using athenasip::scripted_resp::Action;
+using athenasip::scripted_resp::Command;
+using athenasip::scripted_resp::ScriptedServer;
 
 // These run against a real Redis and skip without ATHENA_TEST_REDIS_URL:
 //
@@ -97,7 +103,46 @@ types::Session make_session(const std::string& token_hash, const std::string& us
   return session;
 }
 
+std::shared_ptr<types::URL> url_of(const ScriptedServer& server) { return std::make_shared<types::URL>("redis://127.0.0.1:" + std::to_string(server.port())); }
+
+// connect()'s answer, or nothing if none came: a blocking view would wait for ever.
+std::optional<plugins::Status> connect_within(RedisDatastore& datastore, std::chrono::seconds limit) {
+  auto answer = std::make_shared<std::promise<plugins::Status>>();
+  auto answered = answer->get_future();
+  datastore.connect(detail::get_global_io_context().get_executor(), [answer](plugins::Status status) { answer->set_value(std::move(status)); });
+  if (answered.wait_for(limit) != std::future_status::ready) return std::nullopt;
+  return answered.get();
+}
+
 }  // namespace
+
+// The contract of connect(): it answers, whatever the server says. A node starting while Redis refuses it must be told.
+TEST(RedisDatastoreTest, AConnectTheServerRefusesIsAnsweredWithTheFailure) {
+  ScriptedServer server([](const Command&, int) { return Action::answer("-NOAUTH Authentication required.\r\n"); });
+  RedisDatastore datastore(std::make_shared<MockLogger>(), url_of(server));
+
+  const auto status = connect_within(datastore, std::chrono::seconds(3));
+  ASSERT_TRUE(status) << "connect() never answered";
+  EXPECT_FALSE(status->ok);
+  EXPECT_NE(status->error.find("NOAUTH"), std::string::npos) << status->error;
+  EXPECT_FALSE(datastore.is_connected());
+}
+
+// The owner may try again once the server is ready, without calling close() between.
+TEST(RedisDatastoreTest, AConnectThatFailedMayBeTriedAgain) {
+  ScriptedServer server(
+      [](const Command&, int connection) { return Action::answer(connection == 1 ? "-LOADING Redis is loading the dataset in memory\r\n" : "+PONG\r\n"); });
+  RedisDatastore datastore(std::make_shared<MockLogger>(), url_of(server));
+
+  const auto first = connect_within(datastore, std::chrono::seconds(3));
+  ASSERT_TRUE(first) << "connect() never answered";
+  EXPECT_FALSE(first->ok);
+
+  const auto second = connect_within(datastore, std::chrono::seconds(3));
+  ASSERT_TRUE(second) << "the second connect() never answered";
+  EXPECT_TRUE(second->ok) << second->error;
+  EXPECT_TRUE(datastore.is_connected());
+}
 
 #define REQUIRE_REDIS(datastore)                                                      \
   auto datastore = make_datastore();                                                  \

@@ -68,6 +68,8 @@ the state: its payload is not an API object, and one that is missed is gone.
 - Many events make one reading, at most one every 2 s. The screen is also read when the stream
   opens, and once a minute in case an event was lost.
 - With no stream the screen polls: Calls every 2 s, the others every 30 s.
+- Presence polls every 30 s, stream or not: no event says that a subscription began or ended. A
+  subscriber's own presence, opened from its row, follows that subscriber's topic alone.
 - Calls polls every 2 s, stream or not, while a relayed call is live. Events carry no media
   counters, and the one-way audio warning compares two readings a fixed time apart.
 

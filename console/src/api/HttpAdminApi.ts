@@ -19,6 +19,8 @@ import type {
   LoginResult,
   MediaEngine,
   MediaReoffer,
+  Presence,
+  PresenceSubscription,
   QualifiedClient,
   Registration,
   SessionInfo,
@@ -221,6 +223,13 @@ export class HttpAdminApi implements AdminApi {
   listRegistrations(realm?: string, signal?: AbortSignal) {
     const query = realm ? `?realm=${encodeURIComponent(realm)}` : '';
     return this.request<Registration[]>('GET', `/registrations${query}`, { signal });
+  }
+
+  getPresence(realm: string, user: string, signal?: AbortSignal) {
+    return this.request<Presence>('GET', `/realms/${segment(realm)}/subscribers/${segment(user)}/presence`, { signal });
+  }
+  listPresenceSubscriptions(signal?: AbortSignal) {
+    return this.request<PresenceSubscription[]>('GET', '/presence/subscriptions', { signal });
   }
 
   listCalls(signal?: AbortSignal) { return this.request<Call[]>('GET', '/calls', { signal }); }

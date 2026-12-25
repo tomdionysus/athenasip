@@ -23,6 +23,9 @@ import type {
   MediaProfile,
   MediaEngine,
   MediaReoffer,
+  Presence,
+  PresenceDialog,
+  PresenceSubscription,
   QualifiedClient,
   Registration,
   Role,
@@ -90,6 +93,35 @@ interface StoredCall extends Omit<Call, 'created_at' | 'answered_at' | 'media'> 
   answered_age_s: number | null;
   media: { engine: string; legs: Array<{ in?: number; out?: number }> } | null;
 }
+
+/** A desk phone's busy lamp key and a softphone's buddy, held as offsets as the bindings are. */
+const WATCHING: ReadonlyArray<Omit<PresenceSubscription, 'expires_at'> & { expires_in_s: number }> = [
+  {
+    id: 'watch-1', watcher: 'sip:ada@sip.athenasip.org', presentity: 'sip:adaweb@sip.athenasip.org',
+    package: 'presence', node_id: 'sip-0001', expires_in_s: 1500,
+  },
+  // Another realm's, which a script's `watch` hook can allow.
+  {
+    id: 'watch-2', watcher: 'sip:reception@example.org', presentity: 'sip:ada@sip.athenasip.org',
+    package: 'dialog', node_id: 'sip-0002', expires_in_s: 3000,
+  },
+];
+
+/** The one subscriber here whose client publishes its own presence. */
+const PUBLISHER = 'sip:ada@sip.athenasip.org';
+
+function pidf(entity: string, basic: Presence['basic']): string {
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<presence xmlns="urn:ietf:params:xml:ns:pidf" entity="${entity}">`,
+    `  <tuple id="line"><status><basic>${basic}</basic></status></tuple>`,
+    '</presence>',
+  ].join('\n');
+}
+
+const DIALOG_STATE: Record<Call['state'], PresenceDialog['state']> = {
+  Initial: 'trying', Trying: 'trying', Ringing: 'early', Connected: 'confirmed', Closing: 'terminated', Closed: 'terminated',
+};
 
 /** RTP at 50 packets a second, 172 bytes each: G.711 in 20ms frames. */
 const PACKET_BYTES = 172;
@@ -522,6 +554,40 @@ export class FakeAdminApi implements AdminApi {
           expires_at: now + expires_in_s,
         }));
     }, signal);
+  }
+
+  getPresence(realm: string, user: string, signal?: AbortSignal): Promise<Presence> {
+    return this.settle(SUBSCRIBERS, () => {
+      this.find(realm);
+      const uri = this.subscribers.find((candidate) => candidate.realm === realm && candidate.user === user)?.uri;
+      if (!uri) throw new ApiError('no such subscriber', 404, 'not_found');
+      const published = uri === PUBLISHER;
+      const basic = published || this.registrations.some((binding) => binding.subscriber === uri) ? 'open' : 'closed';
+      const document = pidf(uri, basic);
+      return {
+        subscriber: uri,
+        basic,
+        source: published ? 'published' : 'registrations',
+        document,
+        publications: published ? [{
+          etag: 'pub-1', content_type: 'application/pidf+xml', expires_at: Math.floor(Date.now() / 1000) + 1800, document,
+        }] : [],
+        dialogs: this.calls.flatMap((call) => call.participants.flatMap((own, index): PresenceDialog[] => (own.identity !== uri ? [] : [{
+          id: `${call.id}-${index}`,
+          call_id: call.id,
+          state: DIALOG_STATE[call.state],
+          direction: own.originator ? 'initiator' : 'recipient',
+          local: uri,
+          remote: call.participants.find((other) => other !== own)?.identity ?? '',
+        }]))),
+      };
+    }, signal);
+  }
+
+  listPresenceSubscriptions(signal?: AbortSignal): Promise<PresenceSubscription[]> {
+    return this.settle(STATUS, () => WATCHING.map(({ expires_in_s, ...subscription }) => ({
+      ...subscription, expires_at: Math.floor(Date.now() / 1000) + expires_in_s,
+    })), signal);
   }
 
   private liveCall(call: StoredCall): Call {

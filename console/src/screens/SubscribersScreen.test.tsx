@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeAdminApi } from '../api/FakeAdminApi';
+import { ApiError } from '../api/errors';
 import { realmSubscribers, routes } from '../app/routes';
+import { LiveProvider } from '../live/LiveProvider';
+import { GAP_MS, SETTLE_MS } from '../live/useLive';
 import { SubscribersScreen } from './SubscribersScreen';
 
 function show(at: string, api = new FakeAdminApi()) {
@@ -120,6 +123,76 @@ describe('SubscribersScreen', () => {
     show(realmSubscribers('example.org'), api);
     expect(await screen.findByRole('button', { name: 'Media for reception' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Attributes for reception' })).toBeNull();
+  });
+
+  describe('presence', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    const open = async (user: string, realm = 'sip.athenasip.org', api = new FakeAdminApi()) => {
+      show(realmSubscribers(realm), api);
+      fireEvent.click(await screen.findByRole('button', { name: `Presence for ${user}` }));
+    };
+
+    it('shows what a subscriber published, and its calls', async () => {
+      await open('ada');
+      expect(await within(dialogue()).findByText('Open, by what its clients published')).toBeTruthy();
+      expect(within(dialogue()).getByText('In a call to sip:adaweb@sip.athenasip.org')).toBeTruthy();
+      expect(within(dialogue()).getByText('Ringing, from sip:reception@example.org')).toBeTruthy();
+      expect(within(dialogue()).getByText('application/pidf+xml')).toBeTruthy();
+      expect(within(dialogue()).getAllByText(/<basic>open<\/basic>/).length).toBeGreaterThan(0);
+      fireEvent.click(within(dialogue()).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('says a subscriber that publishes nothing is known by its registrations', async () => {
+      const api = new FakeAdminApi();
+      vi.spyOn(api, 'getPresence').mockResolvedValue({
+        subscriber: 'sip:reception@example.org', basic: 'closed', source: 'registrations', document: '<presence/>', publications: [], dialogs: [],
+      });
+      await open('reception', 'example.org', api);
+      expect(await within(dialogue()).findByText('Closed, because it is not registered')).toBeTruthy();
+      expect(within(dialogue()).getByText('No calls.')).toBeTruthy();
+      expect(within(dialogue()).getByText('Its clients have published nothing.')).toBeTruthy();
+    });
+
+    it('says a node does not serve presence, which is a setting and not a failure', async () => {
+      const api = new FakeAdminApi();
+      vi.spyOn(api, 'getPresence').mockRejectedValue(new ApiError('this node does not serve presence', 404, 'presence_off'));
+      await open('ada', undefined, api);
+      expect(await within(dialogue()).findByText(/^This node does not serve presence\./)).toBeTruthy();
+      expect(within(dialogue()).queryByRole('alert')).toBeNull();
+    });
+
+    it('shows any other failure', async () => {
+      const api = new FakeAdminApi();
+      vi.spyOn(api, 'getPresence').mockRejectedValue(new ApiError('no such subscriber', 404, 'not_found'));
+      await open('ada', undefined, api);
+      expect((await within(dialogue()).findByRole('alert')).textContent).toContain('no such subscriber');
+    });
+
+    it('is read again when the node says that subscriber changed, and no other', async () => {
+      const api = new FakeAdminApi();
+      const read = vi.spyOn(api, 'getPresence');
+      const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      vi.useFakeTimers();
+      render(
+        <MemoryRouter initialEntries={[realmSubscribers('sip.athenasip.org')]}>
+          <LiveProvider api={api} enabled><SubscribersScreen api={api} /></LiveProvider>
+        </MemoryRouter>,
+      );
+      await pass(SETTLE_MS);
+      expect(read).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Presence for ada' }));
+      await pass(GAP_MS + SETTLE_MS);
+      read.mockClear();
+      api.emit('presence/sip:adaweb@sip.athenasip.org/changed', '');
+      await pass(GAP_MS + SETTLE_MS);
+      expect(read).not.toHaveBeenCalled();
+      api.emit('presence/sip:ada@sip.athenasip.org/changed', '');
+      await pass(GAP_MS + SETTLE_MS);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read.mock.calls[0].slice(0, 2)).toEqual(['sip.athenasip.org', 'ada']);
+    });
   });
 
   it('says a realm that does not exist does not exist', async () => {

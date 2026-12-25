@@ -74,6 +74,10 @@ PUBLISH as before; `athenasip --check` fails its `presence` line until
 
 ## Seeing it
 
+In the console, SIP then Presence lists who is watching whom, and the Presence button on a
+subscriber's row (SIP, Subscribers) shows that subscriber as its watchers are told of it: open
+or closed and why, its calls, and what its clients published. Both read the API:
+
 | | |
 |---|---|
 | `GET /api/v1/presence/subscriptions` | Who is watching whom across the cluster: watcher, presentity, package, the node holding it, and its expiry |

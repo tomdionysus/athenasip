@@ -4,6 +4,9 @@ What exists and works, by release. The commit history has the detail.
 
 ## With the server's next minor release
 
+- **Presence (2026-12-25).** SIP has a Presence page for View cluster status: who watches whom, for presence or for
+  calls, on which node and for how long. Each subscriber's row has a Presence button: open or closed and why, its calls,
+  and what its clients published. A node that does not serve presence is said to be so, not shown as a failure.
 - **Screens follow the node (2026-12-25).** Overview, Registrations, Trunks and Calls read again when an event on
   `GET /events` concerns them, over one stream the console shares. With no stream they poll. Calls still polls every
   2 s while a relayed call is live. `docs/architecture.md`, Following the node, has the rules and the reasons.

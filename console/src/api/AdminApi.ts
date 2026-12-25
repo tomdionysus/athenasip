@@ -15,6 +15,8 @@ import type {
   LoginResult,
   MediaEngine,
   MediaReoffer,
+  Presence,
+  PresenceSubscription,
   QualifiedClient,
   Registration,
   SessionInfo,
@@ -80,6 +82,11 @@ export interface AdminApi {
 
   /** Read only. Every realm's when `realm` is left out. */
   listRegistrations(realm?: string, signal?: AbortSignal): Promise<Registration[]>;
+
+  /** A subscriber as its watchers are told of it. A 404 `presence_off` is a node that does not serve presence. */
+  getPresence(realm: string, user: string, signal?: AbortSignal): Promise<Presence>;
+  /** Who is watching whom, across the cluster. */
+  listPresenceSubscriptions(signal?: AbortSignal): Promise<PresenceSubscription[]>;
 
   /** The calls this node is carrying. Read only; a call is gone once ended. */
   listCalls(signal?: AbortSignal): Promise<Call[]>;

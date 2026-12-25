@@ -4724,3 +4724,19 @@ looked at in a browser, nor tried against a real node.
   sent no keep-alives, so the console rightly dropped its stream after 45 s; it now sends one every 15 s, as a node does.
   Then the whole console suite, 375 of 375 in 44 files, with types and both builds.
 - Not looked at in a browser, nor tried against a real node.
+
+## Presence in the console (2026-12-25)
+
+- SIP, Presence (`view-cluster-status`) lists who watches whom, from `GET /presence/subscriptions`: the watcher, for
+  presence or for calls, the node that holds it and how long it has left. It polls every 30 s, stream or not, because no
+  event says a subscription began or ended: `presence/<aor>/changed` is sent for a binding, a call or a publication only.
+- Subscribers has a Presence button on each row (`manage-realm-subscribers`): open or closed and why, its calls from its own
+  side, each publication, and the document a watcher is sent. It is read when opened, and again on that subscriber's own
+  topic, which the console spells as the node encodes it (`sip:%2B44...@example.com`).
+- 404 `presence_off` is said in words, and is then not asked again until the dialogue is reopened.
+- The in-memory node and the stand-in node serve both routes. The server is unchanged.
+- Gates, on jupiter with one core. Red: 10 failed and 57 passed of the 67 that ran in the seven files named, one of which
+  did not load for want of the new screen. Green: those files, 71 of 71, then the whole console suite once, 386 of 386 in 45
+  files, with types and both builds. One new expectation was put right between the two: it named a node the in-memory
+  cluster does not have.
+- Not looked at in a browser, nor tried against a real node.

@@ -33,7 +33,8 @@ const sectionNavs: ReadonlyArray<{ prefix: string; ariaLabel: string; items: rea
       { to: routes.realms, label: 'Realms', end: true, requires: ['manage-realms'] },
       { to: routes.subscribers, label: 'Subscribers', end: true, requires: ['manage-realm-subscribers'] },
       { to: routes.registrations, label: 'Registrations', end: true, requires: ['view-cluster-status'] },
-      { to: routes.trunks, label: 'Trunks', end: true, requires: ['manage-trunks'] },
+      { to: routes.presence, label: 'Presence', end: true, requires: ['view-cluster-status'] },
+      { to: routes.trunks,label: 'Trunks', end: true, requires: ['manage-trunks'] },
     ],
   },
   {

@@ -87,10 +87,12 @@ The server's `docs/api/openapi.yaml` and `docs/authentication.md` are the refere
   `PUT /subscriber/{realm}/password`. Signed with HTTP Digest using the subscriber's SIP
   credentials (HTTP realm = SIP realm); a Bearer token is refused there.
 - **Not in the console yet:** `POST /policy/reload`
-  (`manage-cluster`, gives the driver and the scripts' fingerprint), and presence (node 0.12.0):
-  `GET /realms/{realm}/subscribers/{user}/presence` (`manage-realm-subscribers`, 404
-  `presence_off`), `GET /presence/subscriptions` (`view-cluster-status`), and
-  `presence/<aor>/changed` on `/events`. The server's `docs/presence.md` is the reference.
+  (`manage-cluster`, gives the driver and the scripts' fingerprint).
+- **Presence** (node 0.12.0 or later): `GET /realms/{realm}/subscribers/{user}/presence`
+  (`manage-realm-subscribers`, 404 `presence_off`), `GET /presence/subscriptions`
+  (`view-cluster-status`), and `presence/<aor>/changed` on `/events`, which is sent for a
+  binding, a call or a publication and not for a subscription. The server's `docs/presence.md`
+  is the reference.
 - **Status** (`view-cluster-status`): `/nodes`, `/registrations`, `/calls`, `/calls/{call}`, `/call-records`, `/media`, `/media/reoffers`,
   `/qualify`. Call counters are cumulative; a direction the engine does not count is absent.
 

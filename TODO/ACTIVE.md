@@ -11,9 +11,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: hosted CI passed in full on `075c9c5` (run 51712222300). `develop` is pushed after the console's event stream
   merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
-  up. Read that run once when it ends, and only then push again, since a push cancels the run in progress.
-- In progress: presence in the console, on `feature/console-presence`; its design is in The console, below. None of
-  that console work has been looked at in a browser or tried against a real node.
+  up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
+- The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
+  the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -53,7 +53,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   once no next build needs them.
 - The Redis connect that hangs and the suite's rare abort are fixed on `develop` (2026-12-25, in `TODO/COMPLETED.md`), for
   the next minor. `0.14.1`, on node-b, has the Redis fault: started while Redis is down, it hangs and does not exit.
-- Next, in order: the rest of The console (presence, in hand, then the generated client and the ringing call),
+- Next, in order: the rest of The console (the generated client, then the ringing call),
   Smaller, Milestone 7. The harness items left need no work now (The harnesses, below).
 - `dannan::config` is on `develop` (`c0278fc`, in `TODO/COMPLETED.md`), for the next minor. For that release's migration note:
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
@@ -767,13 +767,6 @@ Unblocked since the console moved into this repository (2026-11-20):
 - [ ] Ring the automated browser call: `browser.sh` answers within milliseconds and so
       never rang long enough to hit the DTLS-role bug the live call found; a delay of a
       few seconds before the callee answers would have caught it. A knob on the spec.
-- [ ] The presence screens, from the API (`docs/design/presence.md`, The API and the console). Designed 2026-12-25:
-      - SIP, Presence (`view-cluster-status`): who watches whom, from `GET /presence/subscriptions`, one row a
-        presentity's watcher. Nothing on `/events` says a subscription began or ended (`presence/<aor>/changed` is sent
-        only for a binding, a call or a publication), so it polls every 30 s, stream or not.
-      - Subscribers, a Presence button on each row (`manage-realm-subscribers`): open or closed and why, its calls, and
-        what its clients published. Read again on that subscriber's own `presence/<aor>/changed`, and polled every 30 s
-        by a user without the stream. 404 `presence_off` is said in words, not shown as a failure.
 - [ ] A client generated from the OpenAPI document in place of the hand-written one; every
       operation in `docs/api/openapi.yaml` carries an `operationId` for it.
 - [ ] The console's styling from Lugh's admin UI and sign-in through Lugh (the stack's dashboard

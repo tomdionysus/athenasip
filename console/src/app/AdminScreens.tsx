@@ -11,6 +11,7 @@ import { DiagnosticsScreen } from '../screens/DiagnosticsScreen';
 import { MediaScreen } from '../screens/MediaScreen';
 import { NotFoundScreen } from '../screens/NotFoundScreen';
 import { OverviewScreen } from '../screens/OverviewScreen';
+import { PresenceScreen } from '../screens/PresenceScreen';
 import { RealmsScreen } from '../screens/RealmsScreen';
 import { RegistrationsScreen } from '../screens/RegistrationsScreen';
 import { SecurityScreen, TlsScreen } from '../screens/SecurityScreen';
@@ -79,7 +80,8 @@ export function AdminScreens({ api, info, me, callSlot }: {
           <Route path={routes.realms} element={guard(['manage-realms'], <RealmsScreen api={api} />)} />
           <Route path={routes.subscribers} element={guard(['manage-realm-subscribers'], <SubscribersScreen api={api} />)} />
           <Route path={routes.registrations} element={guard(['view-cluster-status'], <RegistrationsScreen api={api} />)} />
-          <Route path={routes.trunks} element={guard(['manage-trunks'], <TrunksScreen api={api} />)} />
+          <Route path={routes.presence} element={guard(['view-cluster-status'], <PresenceScreen api={api} />)} />
+          <Route path={routes.trunks}element={guard(['manage-trunks'], <TrunksScreen api={api} />)} />
 
           <Route path={routes.calls} element={guard(['view-cluster-status'], <CallsScreen api={api} mayHangUp={can(roles, 'manage-cluster')} />)} />
 

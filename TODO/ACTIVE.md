@@ -13,11 +13,15 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   merged (2026-12-25), with the console's policy flag, Trunks page, attributes, trunk per leg with ended calls, and Hang
   up. Read that run (51719083436) once when it ends, and only then push again, since a push cancels the run in progress.
 - In progress: the client generated from the OpenAPI document (The console, below), on `feature/console-api-types`.
-  Written, not yet compiled or run: `tests/helpers/openapi_document_helper.h`, which checks an answer against
-  `docs/api/openapi.yaml` (status, types, required and undocumented fields), called from the request helper of eleven API
-  suites (not `events_api_test.cpp`, a stream), and a test that every answer's schema names its `required` fields. Next: see
-  them fail on a build machine, then put the document right (18 of its 37 schemas name none; an answer's Trunk and
-  Behaviour need schemas of their own, apart from the requests'), then the generator.
+  `tests/helpers/openapi_document_helper.h` checks every answer eleven API suites get against `docs/api/openapi.yaml`
+  (status, types, required and undocumented fields; not `events_api_test.cpp`, a stream). Its first build and red run,
+  against the document as it was, is `build/flows/api-run.sh api-red ...` on corvus-jupiter (log
+  `/root/athenasip-repin/build-api-red.log`). The document has since been put right by reading `src/api/`, not yet run
+  against: `required` on every answer; `Trunk`, `BehaviourSet` and `SubscriberBehaviourSet` apart from the requests'
+  schemas; 401, 403, 429, 500 and 503 where the node gives them; the missing error codes; a call participant's `dtmf`; and
+  `CallMedia.held`, which the node never sent, gone. Next, in order: read the red run; the same filter green
+  (`api-run.sh api-green`); the whole suite once (`build/flows/repin-suite.sh`); the console's `contract.test.ts`; then the
+  generator.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`), and go out with the next push. None of
   the console work since 2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on

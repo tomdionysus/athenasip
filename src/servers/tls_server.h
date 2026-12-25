@@ -28,9 +28,6 @@ class TLSServer : public Server {
 
   bool set_certificates(std::string cert, std::string key);
 
-  // Makes this the inter-node listener: a peer must present a certificate signed by the cluster CA (tls_context.h).
-  bool require_peer_certificates(const std::string& ca);
-
  protected:
   void _handle_accept(const boost::system::error_code& error, std::shared_ptr<boost::asio::ip::tcp::socket> new_connection);
   void start_accept();
@@ -41,9 +38,6 @@ class TLSServer : public Server {
   uint16_t _port;
   std::shared_ptr<std::thread> _thread;
   boost::asio::ssl::context ctx;
-
-  // Set by require_peer_certificates: every connection is a peer under the cluster CA.
-  bool _cluster = false;
 
   // How long a connection has to finish its handshake before it is closed.
   static constexpr std::chrono::seconds kHandshakeDeadline{10};

@@ -41,7 +41,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
   2026-12-24 has been looked at in a browser or tried against a real node.
 - The admin was checked against the maintainer's ruling on admin interfaces (2026-12-25, in Decisions); the gaps and the
-  plan for them are under The console. No shipped behaviour changes before the coordinating session answers.
+  plan for them are under The console. The coordinating session answered the same day: step A starts after node-b's release.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -279,6 +279,8 @@ Dated, and not reopened without asking.
   session): "Count, don't store". An INVITE this node's own policy refuses, from a caller who is not authenticated and
   before it is sent on to anyone, goes into the metrics and a rate-limited log line, not the call history. Busy, no answer
   and wrong number stay in the history. Scanners' refused calls, kept 30 days, are what grew node-b's history.
+  Our reading, not the maintainer's words: a routing script's 403, 603, 607 or 608 to such a caller is a refusal too. The
+  coordinating session will put it to the maintainer.
 - (2026-12-25) **A binding goes when its connection closes** (the maintainer, to a narrower proposal that kept a TCP or TLS
   binding made without outbound): "This doesn't make sense. There's always a close-notifiable stream socket unless we're
   using UDP. Close when it closes." So every binding made over TCP, TLS, ws or wss, outbound or not; UDP has no close and
@@ -939,9 +941,16 @@ Unblocked since the console moved into this repository (2026-11-20):
           `SectionNav` and the sign-in, where the library has `Confirm`, `DataTable`, `StatusPill`, `DetailPanel`,
           `Messages`, `NavBar` and `SignIn`. To ask of Tir Admin: a second level of sections, a place in the shell for a
           call in progress, a dialog holding a form. The dial pad, meter and video stay ours, in the library's tokens.
-        - Order: (A) the library's look and `AdminShell` in both frames, the guess removed; the console alone, on the
-          coordinating session's word. (B) With the second step: the shared Overview, tables sorted and paged by the server,
+        - Order: (A) the library's look and `AdminShell` in both frames, the guess removed; the console alone,
+          after node-b's release. (B) With the second step: the shared Overview, tables sorted and paged by the server,
           the subscriber's route on its own listener. (C) With the third: the page a thin shell over the plugin module.
+        - The coordinating session's answers (2026-12-25; its decisions, which the maintainer may overrule): the page signs on
+          and calls the plugin's own `mount(root, host)`, by one standalone host that Tir Admin writes in `tir-admin-ui` for
+          every project, sign-on and account included; our bars and second root go when we move onto it, and `me` stays in the
+          page until the maintainer rules on local accounts. Origins listed in configuration are allowed. A sign-in is accepted
+          when `Origin` is `https://` and the request's `Host`, on each listener, any name, the front door passing `Host`
+          unchanged (not checked against our login yet). That session takes our three requests to Tir Admin. With the
+          maintainer: whether a path prefix counts, a light theme, and amending the web standard.
       - For the maintainer when it starts: whether our local accounts, and so our own sign-in and `me`, go with Lugh's
         sign-on; the contract changes `/api/v1` for whatever calls it now,
         so change it in one minor release or serve both for one; which area each role maps to in

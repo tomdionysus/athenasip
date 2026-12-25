@@ -129,20 +129,27 @@ Not reopened without asking the maintainer.
       `athenaphone` and another subscriber, receive a call (ring, and a notification on a
       hidden tab), tones into something that listens, hold both ways, a device change, the
       silence warning. Everything past registration has only met fakes.
-- [ ] Unregister on tab close (waiting on the maintainer, above).
-- [ ] Failover across `websocket_uris` when a socket fails.
-- [ ] Register with the realm's `registration.expires` and keep `outbound.flows` flows, from
-      `/subscriber/{realm}/config`. `push` waits for push support.
+- [ ] Unregister on tab close: the node's part first (the server's `TODO/ACTIVE.md`, A binding outlives the connection it
+      was made on), since a closing page cannot answer the challenge to its un-REGISTER.
+- [ ] Register for the realm's `registration.expires`. Next, small: JsSIP asks for 600 s unless told otherwise. With
+      `register_expires: 0` it sends no Expires, the registrar grants the realm's own (RFC 3261 10.2.1.1), and JsSIP
+      renews by what the answer says. That holds with a typed WebSocket too, where the node's config is not read.
+- [ ] Keep `outbound.flows` flows, each to a different node, and fail over across `websocket_uris`. From reading JsSIP
+      3.15.1:
+      - one user agent for each flow, with one shared `instance_id` and its own `reg-id`. JsSIP fixes `reg-id` at 1 in
+        `Registrator`, so `softphone/jssip.ts` has to set it, and a test there has to fail if a new JsSIP moves it;
+      - no more flows than there are `websocket_uris` (all `wss`, so one flow on an http page or with a typed WebSocket);
+      - JsSIP takes several sockets with weights and moves on when one fails. Nodes beyond the flow count are each
+        flow's spares, so two flows do not end on one node while another is up;
+      - the phone is registered while any flow is. An outgoing call takes the first that is up, an incoming one comes on any;
+      - keep the `instance_id` in `sessionStorage` (RFC 5626 4.1): today each reload makes a new one and leaves
+        its old binding behind; kept, a reload replaces it. A duplicated tab would share it: settle that first.
+      `push` waits for push support.
 - [ ] Try the Digest-signed config in Chrome, Firefox and Safari against a node that has it:
       no browser login box on the 401 (`credentials: 'omit'`), MD5 over http, SHA-256 over https.
 - [ ] Use `/subscriber/{realm}/registrations` and `PUT /subscriber/{realm}/password`, if the
       phone should show its own bindings or change its password.
 - [ ] Later: blind transfer (`refer`), a second line or call waiting.
-
-## The end-to-end runs
-
-- [ ] A few seconds before the callee answers in `browser-call.spec.ts`, so a call that fails
-      only after ringing is caught.
 
 ## Against the node
 

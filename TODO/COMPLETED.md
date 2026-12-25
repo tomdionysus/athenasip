@@ -4779,3 +4779,12 @@ looked at in a browser, nor tried against a real node.
 - Realms already made in the console keep 3600 s until edited. Nothing changes them.
 - Gates on jupiter, one core: red, 4 of 65 failed; green, 65 of 65, then the whole suite, 408 of 408 in 46 files, with
   types and the build.
+
+## The automated browser call rings (2026-12-25)
+
+- [x] `browser-call.spec.ts`'s second call rings for `ATHENA_INTEROP_RING_SECONDS` (3 by default) before it is answered,
+      and both ends are checked to be still ringing. The live call that found the DTLS-role bug rang; the automated one
+      was answered within milliseconds and could not have.
+      Run once with `test/interop/browser.sh` on the build cluster, headless Chromium, rtpengine and coturn, against the
+      `0.14.1`-numbered node built for the Dannan 0.15.0 repin: direct media 5 passed and 1 skipped, relayed media 5
+      passed and 1 skipped. The skipped one needs the phone.

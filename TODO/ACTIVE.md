@@ -13,7 +13,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   fixes), run 51712222300: read it once when it ends, and only then push again, since a push cancels the run in progress.
 - Merged to `develop` after that, not pushed: the console's policy flag, its Trunks page, attributes on realms and
   subscribers, and the trunk per leg with ended calls on Calls.
-- Next: the Hang up button on Calls (`manage-cluster`), on `feature/console-hang-up`.
+- In progress: the Hang up button on Calls, on `feature/console-hang-up` (2026-12-25), console only; the server has had
+  `DELETE /calls/{call}` since `ed9141f`. Nothing written yet. The design:
+  - `hangUpCall(id)` in `AdminApi`, `HttpAdminApi`, the in-memory node (404 no such call, 409 `not_answered` for a ringing
+    one, 403 without `manage-cluster`) and the stand-in (`DELETE /calls/*`), and in `api/contract.test.ts`.
+  - `CallsScreen` takes `mayHangUp`, which `AdminScreens` sets from the role. The button is on connected calls only, and asks
+    first. After a 202 the call is marked Ending until it leaves the list. A 404 means it had already ended, so it is no error.
+  - The role texts in `console/src/auth/roles.ts` and `console/docs/configuration.md` that say no screen uses Manage cluster,
+    and the one in `roles.ts` that still says so of Manage trunks, are corrected with it.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).

@@ -80,7 +80,14 @@ The driver, `src/datastores/dagda_datastore.{h,cpp}`, as settled on 2026-12-26 b
   time and one is not kept without the other. A reader skips an index key whose record is gone.
 - Realms: an update writes only the items that changed. A realm is there while its `name` item is; creating one clears
   items an earlier one left.
-- Two subscribers under one name: the lowest ID answers, the same on every node, until an operator removes one.
+- Two subscribers under one name: the lowest ID answers, the same on every node, until the operator deletes
+  the name and makes it again.
+- Users and trunks have no identity in our types, so the driver makes a random one at creation: `<name>/<identity>`, one
+  key each, in place of the subscribers' two. Two made apart under one name both stay and both are listed; the lowest
+  identity answers by name. Deleting a name deletes all that is under it, for subscribers too, so that no second
+  administrator of that name is left able to sign in. A trunk's status is keyed by the trunk's name.
+- Every operation is one coroutine on the caller's executor (`boost::asio::awaitable`, nothing new to depend on): a
+  walk, a read and a commit in sequence read as they run. A record that cannot be parsed is a failure, not a crash.
 - Calls: `h/<largest time less ended>/<id>`, so a walk gives the latest first, and `e/<id>` naming that key, because a
   call is asked for by ID alone. Both are written with the retention as their lifetime.
 - Presence, both kinds: the contract finds and removes a record by ID alone, so `r/<id>` is the record, with

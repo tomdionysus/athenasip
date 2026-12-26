@@ -22,8 +22,9 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    (`step1`; output in `build/flows/cluster-step1.out`). It runs the first two commits red
    (`build/flows/red-cluster/`) and then green with the whole suite, from the frozen copy
    `build/flows/green-cluster/`; that suite covers `feature/binding-close` too. The records' move is not in the copy
-   and is to be built and run with the driver. Next: the `dagda://` driver over `ClusterStore`, tests first: the shared
-   datastore cases, then the split cases. The adapter waits on Dagda's release with contract v2, founding on Dannan's.
+   and is to be built and run with the driver. Next: the `dagda://` driver over `ClusterStore`, its keys and
+   rules settled in the mapping ("The seam"), nothing of it written yet; tests first: the shared datastore cases, then
+   the split cases. The adapter waits on Dagda's release with contract v2, founding on Dannan's.
    We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
    passes; we do not need it.
 2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is

@@ -14,7 +14,9 @@ On resuming, in this order:
   frozen trees are ready; the green one's `src` and `tests` equal `84e2ada`, and only documents changed after it.
 - Then item 1 below as written: judge the counts, send them and the release diff to the coordinating session, and run
   step 1's red and the Redis red still owed.
-- Push to GitHub only; the forge refuses pushes until the coordinating session says it is mended.
+- Pushes wait for the coordinating session's "PUSHES OPEN" for our group. Then `sh build/flows/push-both.sh` pushes every branch but
+  `dependabot/*`, and every tag, to `origin` (GitHub) and `forge`, and compares both. If the forge has no such repository,
+  tell that session and push nothing there. The unreleased mend goes to both ("Publish all now", the maintainer, relayed).
 - Left as they were, uncommitted and never compiled: `build/mask` (`feature/print-config-mask`) and `build/sdk`
   (`feature/sdk-headers`). Both wait behind item 1.
 

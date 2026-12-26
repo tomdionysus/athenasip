@@ -1754,7 +1754,7 @@ void Proxy::_report_reoffer(const std::shared_ptr<Context>& context, bool took) 
   // A record for the operator on any node (all state lives in the datastore); nothing on the call path waits for it.
   core->datastore->reoffer_record(core->strand(), subscriber, *current.rejected, took ? current.profile : std::nullopt,
                                   [this, self = shared_from_this(), subscriber](plugins::Status written) {
-                                    if (!written.ok && written.error.find("does not support") == std::string::npos) {
+                                    if (!written.ok && written.reason != plugins::Reason::unsupported) {
                                       _logger->warn("Cannot record the re-offer for " + subscriber + " - " + written.error);
                                     }
                                   });

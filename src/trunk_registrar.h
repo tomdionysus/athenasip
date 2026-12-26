@@ -69,8 +69,18 @@ class TrunkRegistrar : public std::enable_shared_from_this<TrunkRegistrar> {
   bool registered_contact(const std::string& user) const;
 
  private:
+  // A lease this node holds, or has asked for. Its timer runs from when the request was sent, which is never later than
+  // when the store counted from.
+  struct Lease {
+    std::shared_ptr<Timer> timer;
+    bool over = false;
+  };
+
   struct Registration {
     types::Trunk trunk;
+
+    // None on a store without leases.
+    std::shared_ptr<Lease> lease;
 
     // RFC 3261 10.2: one Call-ID for every REGISTER to the same registrar, and a CSeq that rises.
     std::string call_id;
@@ -92,6 +102,8 @@ class TrunkRegistrar : public std::enable_shared_from_this<TrunkRegistrar> {
 
   void _schedule_scan();
   void _unlisten();
+  void _request_lease(const std::shared_ptr<types::Trunk>& trunk);
+  void _hold(const std::string& name, std::shared_ptr<Lease> lease);
   void _keep(const types::Trunk& trunk);
   // Stops registering. With unregister, the carrier's binding is removed first (Expires 0, RFC 3261 10.2.2): the
   // trunk no longer asks to be registered. Without, another node has the lease and the binding is now its.

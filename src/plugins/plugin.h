@@ -10,6 +10,7 @@
 
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/post.hpp>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -24,7 +25,7 @@ namespace athenasip::plugins {
 // The plugin contract version. A plugin reports the version it was built against and the
 // registry refuses a mismatch. Bump it whenever anything in this file, or in an interface
 // derived from Plugin, changes shape.
-inline constexpr std::uint32_t API_VERSION = 25;
+inline constexpr std::uint32_t API_VERSION = 26;
 
 // The kinds AthenaSIP registers. A kind is a string, not an enum, so a plugin can
 // introduce its own.
@@ -40,13 +41,29 @@ inline constexpr char media[] = "media";
 // strand.
 using Executor = boost::asio::any_io_executor;
 
+// Why an operation failed, for a caller that acts on it; the text beside it is for people.
+enum class Reason {
+  failed,                // no more is known than the text
+  unsupported,           // the driver does not have the operation
+  not_founded,           // the cluster's store has not been founded
+  no_majority,           // too few nodes are in reach to decide
+  arriving,              // this node is still receiving what the store holds
+  lease_wait,            // no lease is given yet: `wait` says for how long
+  directory_recovering,  // the store is finding out who holds what
+  outcome_unknown,       // it may have happened or not: neither a yes nor a no
+};
+
 // The outcome of an operation that returns no value.
 struct Status {
   bool ok = false;
   std::string error;
+  Reason reason = Reason::failed;
+  std::chrono::milliseconds wait{0};
 
   static Status success() { return Status{true, {}}; }
-  static Status failure(std::string reason) { return Status{false, std::move(reason)}; }
+  static Status failure(std::string error, Reason reason = Reason::failed, std::chrono::milliseconds wait = {}) {
+    return Status{false, std::move(error), reason, wait};
+  }
 
   explicit operator bool() const { return ok; }
 };
@@ -58,9 +75,13 @@ struct Result {
   bool ok = false;
   std::string error;
   T value{};
+  Reason reason = Reason::failed;
+  std::chrono::milliseconds wait{0};
 
   static Result success(T value) { return Result{true, {}, std::move(value)}; }
-  static Result failure(std::string reason) { return Result{false, std::move(reason), T{}}; }
+  static Result failure(std::string error, Reason reason = Reason::failed, std::chrono::milliseconds wait = {}) {
+    return Result{false, std::move(error), T{}, reason, wait};
+  }
 
   explicit operator bool() const { return ok; }
 };

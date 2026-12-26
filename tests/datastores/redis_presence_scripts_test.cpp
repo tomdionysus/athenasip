@@ -158,7 +158,8 @@ TEST(RedisPresenceScriptsTest, EveryKeyAPresenceScriptTouchesIsDeclared) {
   ASSERT_TRUE(datastore->presence_put(subscription(id, aor, "node-a-" + x), 60)) << "new";
   ASSERT_TRUE(datastore->presence_put(subscription(id, aor, "node-a-" + x), 60)) << "refreshed";
   ASSERT_TRUE(datastore->presence_put(subscription(id, aor, "node-b-" + x), 60)) << "moved to another holder";
-  ASSERT_TRUE(datastore->presence_delete(Kind::Subscription, id));
+  ASSERT_TRUE(datastore->presence_replace(Kind::Subscription, id, subscription("next-" + id, aor, "node-c-" + x), 60)) << "replaced by another";
+  ASSERT_TRUE(datastore->presence_delete(Kind::Subscription, "next-" + id));
   datastore->presence_get(Kind::Subscription, "sentinel-" + x);
 
   std::vector<std::string> declared;
@@ -178,6 +179,7 @@ TEST(RedisPresenceScriptsTest, EveryKeyAPresenceScriptTouchesIsDeclared) {
   EXPECT_TRUE(contains(touched, "athena:index:presence:subscription:" + aor));
   EXPECT_TRUE(contains(touched, "athena:index:presence-node:node-a-" + x));
   EXPECT_TRUE(contains(touched, "athena:index:presence-node:node-b-" + x));
+  EXPECT_TRUE(contains(touched, "athena:index:presence-node:node-c-" + x));
 }
 
 // Another node moves the record between our reading it and writing it: the write is tried again against what is there

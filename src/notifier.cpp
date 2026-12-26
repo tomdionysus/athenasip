@@ -589,23 +589,33 @@ void Notifier::_published(std::shared_ptr<SIPMessage> request, std::shared_ptr<t
     if (changed) _signal(presentity, "{\"publication\":\"" + etag + "\"}");
   };
 
-  // The tag a refresh, modification or removal named is spent once the new state is stored.
-  auto retire = [this, self, previous, answer]() {
+  // Step 4 again, in the store's one step: another request, here or on another node, may have spent the tag since it was read.
+  auto replace = [this, self, request, transaction, presentity, previous, expires, answer](std::optional<types::PresenceRecord> record, std::string done) {
     auto core = _core.lock();
     if (!core) return;
-    if (!previous) return answer();
-
-    core->datastore->presence_delete(core->strand(), types::PresenceRecord::Kind::Publication, previous->id,
-                                     [this, self, id = previous->id, answer](plugins::Status status) {
-                                       if (!status.ok) _logger->error("Cannot remove publication " + id + " - " + status.error);
-                                       answer();
-                                     });
+    core->datastore->presence_replace(core->strand(), types::PresenceRecord::Kind::Publication, previous->id, std::move(record), expires,
+                                      [this, self, request, transaction, presentity, answer, done, id = previous->id](plugins::Result<bool> replaced) {
+                                        if (!replaced.ok) {
+                                          _logger->error("Cannot replace publication " + id + " - " + replaced.error);
+                                          // Not decided: a new publication (RFC 3903 4.4) needs no majority, and will be taken.
+                                          if (replaced.reason == plugins::Reason::no_majority) {
+                                            auto core = _core.lock();
+                                            if (!core) return;
+                                            return _send_status(transaction, request, 412, "Conditional Request Failed",
+                                                                {{"Warning", "399 " + core->config->sip_node_id + " \"no_majority\""}});
+                                          }
+                                          return _send_status(transaction, request, 500, "Server Internal Error");
+                                        }
+                                        if (!replaced.value) {
+                                          _logger->info("PUBLISH for " + presentity + " naming a publication just replaced - 412");
+                                          return _send_status(transaction, request, 412, "Conditional Request Failed");
+                                        }
+                                        _logger->info(done);
+                                        answer();
+                                      });
   };
 
-  if (removal) {
-    _logger->info(presentity + " withdraws publication " + previous->id);
-    return retire();
-  }
+  if (removal) return replace(std::nullopt, presentity + " withdraws publication " + previous->id);
 
   // RFC 3903 4.1 asks nothing of an initial publication for no time at all; there is nothing to keep.
   if (expires == 0) return answer();
@@ -617,14 +627,17 @@ void Notifier::_published(std::shared_ptr<SIPMessage> request, std::shared_ptr<t
   record.content_type = "application/pidf+xml";
   record.body = has_body ? request->body : previous->body;
 
+  const auto done = presentity + " publishes " + etag + " for " + std::to_string(expires) + "s";
+  if (previous) return replace(std::move(record), done);
+
   core->datastore->presence_put(core->strand(), std::move(record), expires,
-                                [this, self, request, transaction, presentity, etag, expires, retire](plugins::Status status) {
+                                [this, self, request, transaction, presentity, done, answer](plugins::Status status) {
                                   if (!status.ok) {
                                     _logger->error("Cannot store a publication for " + presentity + " - " + status.error);
                                     return _send_status(transaction, request, 500, "Server Internal Error");
                                   }
-                                  _logger->info(presentity + " publishes " + etag + " for " + std::to_string(expires) + "s");
-                                  retire();
+                                  _logger->info(done);
+                                  answer();
                                 });
 }
 

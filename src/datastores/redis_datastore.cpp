@@ -1882,6 +1882,22 @@ constexpr const char* kChange = R"lua(
     for i = 2, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end
     return 1
   )lua";
+
+// The same for a record another takes the place of, in one step: KEYS[2] is the new record when there is one. It is
+// written before the old one goes, so a server with no memory left refuses the whole. An old record that is not there is
+// answered with the empty string.
+constexpr const char* kReplace = R"lua(
+    local held = redis.call('GET', KEYS[1]) or ''
+    if held == '' or held ~= ARGV[1] then return held end
+    local first = 2
+    if ARGV[2] ~= '' then
+      redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+      first = 3
+    end
+    redis.call('DEL', KEYS[1])
+    for i = first, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end
+    return 1
+  )lua";
 constexpr int kMaxTries = 10;
 
 }  // namespace
@@ -2047,6 +2063,69 @@ void RedisDatastore::presence_delete(plugins::Executor on, types::PresenceRecord
   change.kind = kind;
   change.id = std::move(id);
   _presence_change(std::move(change), std::move(on), std::move(handler));
+}
+
+// The first try expects nothing, so it is answered with what the old record holds: its indexes are named only there.
+void RedisDatastore::_presence_replacement(PresenceReplacement change, plugins::Executor on, plugins::Handler<bool> handler) {
+  using Answer = plugins::Result<bool>;
+
+  std::vector<std::string> keys{_presence_key(change.kind, change.old_id)};
+  std::vector<std::string> args{change.expected, change.record ? _serialise_presence(*change.record) : "", std::to_string(change.seconds)};
+  const auto index = [&](const char* command, std::string key, std::string member) {
+    keys.push_back(std::move(key));
+    args.push_back(command);
+    args.push_back(std::move(member));
+  };
+
+  const auto by_aor = _presence_aor_index_prefix(change.kind);
+  const auto by_node = _presence_node_index_prefix();
+  const auto node_member = [&](const std::string& id) { return std::string(types::PresenceRecord::to_string(change.kind)) + ":" + id; };
+
+  // The new record is a key and no index, so it has no command.
+  if (change.record) index("", _presence_key(change.kind, change.record->id), "");
+
+  if (!change.expected.empty()) {
+    try {
+      const auto was = _parse_presence(change.expected);
+      if (was && !was->aor.empty()) index("SREM", by_aor + was->aor, change.old_id);
+      if (was && !was->node_id.empty()) index("SREM", by_node + was->node_id, node_member(change.old_id));
+    } catch (const std::exception& ex) {
+      // Replaced all the same; whatever index still names it is mended when it is read.
+      _logger->error("presence: replacing " + node_member(change.old_id) + ", which is unreadable: " + std::string(ex.what()));
+    }
+  }
+  if (change.record) {
+    index("SADD", by_aor + change.record->aor, change.record->id);
+    if (!change.record->node_id.empty()) index("SADD", by_node + change.record->node_id, node_member(change.record->id));
+  }
+
+  std::vector<std::string> command{kReplace, std::to_string(keys.size())};
+  command.insert(command.end(), keys.begin(), keys.end());
+  command.insert(command.end(), args.begin(), args.end());
+  resp::Request request;
+  request.push_range("EVAL", command);
+
+  _exec("EVAL", std::move(request), [this, on, handler, change = std::move(change)](RedisError error, std::vector<resp::Reply> replies) mutable {
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
+    auto& reply = replies.at(0);
+    if (reply.type == resp::Reply::Type::Integer) return _complete(on, handler, Answer::success(true));
+    if (reply.type != resp::Reply::Type::Bulk) return _complete(on, handler, Answer::failure(unexpected("EVAL", "an integer or a string").message()));
+    if (reply.text.empty()) return _complete(on, handler, Answer::success(false));
+    if (++change.tries >= kMaxTries) {
+      return _complete(on, handler, Answer::failure("presence: " + change.old_id + " changed under every one of " + std::to_string(kMaxTries) + " tries"));
+    }
+    change.expected = std::move(reply.text);
+    _presence_replacement(std::move(change), on, handler);
+  });
+}
+
+void RedisDatastore::presence_replace(plugins::Executor on, types::PresenceRecord::Kind kind, std::string old_id, std::optional<types::PresenceRecord> record,
+                                      std::uint32_t seconds, plugins::Handler<bool> handler) {
+  if (auto refusal = _replacement_refusal(kind, old_id, record, seconds); !refusal.empty()) {
+    return _complete(on, handler, plugins::Result<bool>::failure(std::move(refusal)));
+  }
+  if (record) record->expires_at = std::time(nullptr) + static_cast<std::time_t>(seconds);
+  _presence_replacement({kind, std::move(old_id), std::move(record), seconds, {}, 0}, std::move(on), std::move(handler));
 }
 
 RedisError RedisDatastore::_not_connected_error() const {

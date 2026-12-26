@@ -272,13 +272,16 @@ Request-URI's AOR, or 403. This is fixed, not policy, in v1.
 | No body, `SIP-If-Match` known | Refresh: new expiry, 200 with a new `SIP-ETag` |
 | Body, `SIP-If-Match` known | Modify: the body replaced, 200 with a new `SIP-ETag` |
 | `Expires: 0`, `SIP-If-Match` known | Remove: 200, the publication gone |
-| `SIP-If-Match` unknown or expired | 412 Conditional Request Failed |
+| `SIP-If-Match` unknown, expired or already used | 412 Conditional Request Failed |
+| `SIP-If-Match` known, and the store has no majority to decide by | 412 with `Warning: 399 <node> "no_majority"`; a new publication is taken |
 | No body, no `SIP-If-Match` | 400 |
 | Body not `application/pidf+xml` | 415 with `Accept: application/pidf+xml` |
 | Under `presence.min_expires` | 423 with `Min-Expires` |
 
 Entity tags are random, 128 bits, and a new one is issued on every successful PUBLISH, as
-RFC 3903 requires. Publications live in the datastore with their expiry, so a refresh may
+RFC 3903 requires. The old tag is spent in the same step as the new one is stored
+(`presence_replace`), so of two requests naming one tag only one succeeds, whichever nodes
+they reach. Publications live in the datastore with their expiry, so a refresh may
 reach any node.
 
 ## State, and where it lives
@@ -334,6 +337,7 @@ presence_get(on, kind, id, Handler<std::optional<PresenceRecord>>)
 presence_list(on, aor, kind, Handler<std::vector<PresenceRecord>>)
 presence_delete(on, kind, id, StatusHandler)       // succeeds whether or not it was there
 presence_list_node(on, node_id, Handler<std::vector<PresenceRecord>>)
+presence_replace(on, kind, old_id, std::optional<PresenceRecord>, seconds, Handler<bool>)   // contract 26; one step
 
 call_list_for_subscriber(on, aor, Handler<std::vector<std::shared_ptr<Call>>>)   // open calls only
 ```

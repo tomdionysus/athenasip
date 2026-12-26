@@ -9,12 +9,14 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "datastores/memory_datastore.h"
 #include "digest.h"
 #include "events/topics.h"
 #include "headers/cseq_header.h"
@@ -35,11 +37,35 @@ std::uint64_t cseq_of(const std::shared_ptr<SIPMessage>& message) {
   return cseq ? cseq->sequence : 0;
 }
 
+// A store that can be told to refuse its leases, or to lose its trunks, as one out of reach does.
+class RefusingDatastore : public datastores::MemoryDatastore {
+ public:
+  using MemoryDatastore::MemoryDatastore;
+
+  std::atomic<bool> lists{true};
+  std::atomic<bool> leases{true};
+  std::atomic<plugins::Reason> why{plugins::Reason::failed};
+
+  void trunk_list(plugins::Executor on, plugins::Handler<std::vector<std::shared_ptr<types::Trunk>>> handler) override {
+    if (lists) return MemoryDatastore::trunk_list(std::move(on), std::move(handler));
+    _complete(std::move(on), std::move(handler), plugins::Result<std::vector<std::shared_ptr<types::Trunk>>>::failure("out of reach"));
+  }
+
+  void lease(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds, plugins::Handler<bool> handler) override {
+    if (leases) return MemoryDatastore::lease(std::move(on), std::move(name), std::move(holder), seconds, std::move(handler));
+    _complete(std::move(on), std::move(handler), plugins::Result<bool>::failure("no lease given", why));
+  }
+};
+
+std::shared_ptr<RefusingDatastore> refusing_store() {
+  return std::make_shared<RefusingDatastore>(std::make_shared<MockLogger>(), std::make_shared<types::URL>("memory://"));
+}
+
 struct RegistrarFixture : CoreFixture {
   std::shared_ptr<MockConnection> carrier_connection;
   std::shared_ptr<Channel> carrier;
 
-  RegistrarFixture() {
+  explicit RegistrarFixture(std::shared_ptr<datastores::MemoryDatastore> with = nullptr) : CoreFixture(std::move(with)) {
     carrier = make_channel("192.0.2.30", &carrier_connection);
 
     auto acme = std::make_shared<types::Trunk>();
@@ -89,6 +115,10 @@ struct RegistrarFixture : CoreFixture {
   void advance(std::chrono::seconds by) {
     timers->advance(by);
     settle();
+  }
+
+  bool registering_nowhere() {
+    return on_strand([this]() { return core->trunk_registrar()->statuses().empty(); });
   }
 };
 
@@ -195,6 +225,92 @@ TEST(TrunkRegistrarTest, OnlyTheNodeHoldingTheLeaseRegisters) {
 
   f.start();
   EXPECT_TRUE(f.registers().empty());
+}
+
+// A lease that was refused, or whose answer never came, is not a lease: were it taken for one, every node of a cluster
+// whose store fails would register at once.
+TEST(TrunkRegistrarTest, AFailedLeaseRegistersNothing) {
+  for (const auto why : {plugins::Reason::failed, plugins::Reason::no_majority, plugins::Reason::lease_wait, plugins::Reason::outcome_unknown}) {
+    auto datastore = refusing_store();
+    datastore->leases = false;
+    datastore->why = why;
+    RegistrarFixture f(datastore);
+
+    f.start();
+    EXPECT_TRUE(f.registers().empty()) << "reason " << static_cast<int>(why);
+
+    datastore->leases = true;
+    f.advance(TrunkRegistrar::kScan);
+    EXPECT_EQ(f.registers().size(), 1u) << "registered once the lease is given";
+  }
+}
+
+// A store that has no leases serves one node, which registers.
+TEST(TrunkRegistrarTest, AStoreWithoutLeasesHasItsOneNodeRegister) {
+  auto datastore = refusing_store();
+  datastore->leases = false;
+  datastore->why = plugins::Reason::unsupported;
+  RegistrarFixture f(datastore);
+
+  f.start();
+  EXPECT_EQ(f.registers().size(), 1u);
+
+  for (int i = 0; i < 4; ++i) f.advance(TrunkRegistrar::kScan);
+  EXPECT_FALSE(f.registering_nowhere()) << "and has no lease to lose";
+}
+
+// The holder's lease runs on while the store fails, from when the request last granted was sent. Then another node may
+// hold it, so this one lets go, and does not unregister: the binding it would remove may be the other node's.
+TEST(TrunkRegistrarTest, TheHolderLetsGoWhenItsLeaseRunsOut) {
+  auto datastore = refusing_store();
+  RegistrarFixture f(datastore);
+  f.start();
+  f.answer(f.registers()[0], 200, "OK", "Expires: 3600\r\n");
+
+  f.advance(TrunkRegistrar::kScan);  // Renewed at 30 s, so held until 120.
+  datastore->leases = false;
+
+  f.advance(TrunkRegistrar::kScan);
+  f.advance(TrunkRegistrar::kScan);
+  f.advance(std::chrono::seconds(TrunkRegistrar::kLeaseSeconds - 61));
+  EXPECT_EQ(f.status().state, "registered") << "119 s: still its own";
+
+  f.advance(std::chrono::seconds(1));
+  EXPECT_TRUE(f.registering_nowhere()) << "120 s: anybody's";
+  EXPECT_EQ(f.registers().size(), 1u) << "no REGISTER with Expires 0";
+
+  datastore->leases = true;
+  f.advance(TrunkRegistrar::kScan);
+  EXPECT_EQ(f.registers().size(), 2u) << "and it registers again when it is given the lease";
+}
+
+// A store that cannot even list the trunks renews no lease either.
+TEST(TrunkRegistrarTest, TheHolderLetsGoWhenTheTrunksCannotBeRead) {
+  auto datastore = refusing_store();
+  RegistrarFixture f(datastore);
+  f.start();
+  f.answer(f.registers()[0], 200, "OK", "Expires: 3600\r\n");
+  datastore->lists = false;
+
+  f.advance(TrunkRegistrar::kScan);
+  f.advance(TrunkRegistrar::kScan);
+  f.advance(std::chrono::seconds(29));
+  EXPECT_EQ(f.status().state, "registered");
+
+  f.advance(std::chrono::seconds(1));
+  EXPECT_TRUE(f.registering_nowhere());
+  EXPECT_EQ(f.registers().size(), 1u);
+}
+
+// A lease renewed at every scan never runs out under its holder.
+TEST(TrunkRegistrarTest, ARenewedLeaseKeepsTheRegistration) {
+  RegistrarFixture f;
+  f.start();
+  f.answer(f.registers()[0], 200, "OK", "Expires: 3600\r\n");
+
+  for (int i = 0; i < 8; ++i) f.advance(TrunkRegistrar::kScan);
+  EXPECT_EQ(f.status().state, "registered");
+  EXPECT_EQ(f.registers().size(), 1u);
 }
 
 // A trunk that no longer asks to be registered has its binding removed (RFC 3261 10.2.2), then is left alone.

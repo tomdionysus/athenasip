@@ -132,6 +132,8 @@ class RedisDatastore : public Datastore {
   void presence_list(plugins::Executor on, std::string aor, types::PresenceRecord::Kind kind,
                      plugins::Handler<std::vector<types::PresenceRecord>> handler) override;
   void presence_delete(plugins::Executor on, types::PresenceRecord::Kind kind, std::string id, plugins::StatusHandler handler) override;
+  void presence_replace(plugins::Executor on, types::PresenceRecord::Kind kind, std::string old_id, std::optional<types::PresenceRecord> record,
+                        std::uint32_t seconds, plugins::Handler<bool> handler) override;
   void presence_list_node(plugins::Executor on, std::string node_id, plugins::Handler<std::vector<types::PresenceRecord>> handler) override;
 
  private:
@@ -248,6 +250,17 @@ class RedisDatastore : public Datastore {
     int tries = 0;
   };
   void _presence_change(PresenceChange change, plugins::Executor on, plugins::StatusHandler handler);
+
+  // A presence record to take out, with the one to put in its place, if any, and what the old was last seen to hold.
+  struct PresenceReplacement {
+    types::PresenceRecord::Kind kind;
+    std::string old_id;
+    std::optional<types::PresenceRecord> record;
+    std::uint32_t seconds = 0;
+    std::string expected;
+    int tries = 0;
+  };
+  void _presence_replacement(PresenceReplacement change, plugins::Executor on, plugins::Handler<bool> handler);
   static std::optional<types::PresenceRecord> _parse_presence(const std::string& value);
 
   void _call_write(const std::shared_ptr<Call>& call, bool create, plugins::Executor on, plugins::StatusHandler handler);

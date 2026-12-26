@@ -103,6 +103,8 @@ class MemoryDatastore : public Datastore {
   void presence_list(plugins::Executor on, std::string aor, types::PresenceRecord::Kind kind,
                      plugins::Handler<std::vector<types::PresenceRecord>> handler) override;
   void presence_delete(plugins::Executor on, types::PresenceRecord::Kind kind, std::string id, plugins::StatusHandler handler) override;
+  void presence_replace(plugins::Executor on, types::PresenceRecord::Kind kind, std::string old_id, std::optional<types::PresenceRecord> record,
+                        std::uint32_t seconds, plugins::Handler<bool> handler) override;
   void presence_list_node(plugins::Executor on, std::string node_id, plugins::Handler<std::vector<types::PresenceRecord>> handler) override;
 
  private:

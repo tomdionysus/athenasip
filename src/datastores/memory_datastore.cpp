@@ -748,6 +748,30 @@ void MemoryDatastore::presence_delete(plugins::Executor on, types::PresenceRecor
   _complete(std::move(on), std::move(handler), plugins::Status::success());
 }
 
+void MemoryDatastore::presence_replace(plugins::Executor on, types::PresenceRecord::Kind kind, std::string old_id, std::optional<types::PresenceRecord> record,
+                                       std::uint32_t seconds, plugins::Handler<bool> handler) {
+  if (auto refusal = _replacement_refusal(kind, old_id, record, seconds); !refusal.empty()) {
+    return _complete(std::move(on), std::move(handler), plugins::Result<bool>::failure(std::move(refusal)));
+  }
+
+  const auto now = std::time(nullptr);
+  bool replaced = false;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    const auto old = _presence.find(std::make_pair(kind, old_id));
+    if (old != _presence.end()) {
+      replaced = old->second.expires_at > now;
+      _presence.erase(old);
+    }
+    if (replaced && record) {
+      record->expires_at = now + static_cast<std::time_t>(seconds);
+      const auto key = std::make_pair(kind, record->id);
+      _presence[key] = std::move(*record);
+    }
+  }
+  _complete(std::move(on), std::move(handler), plugins::Result<bool>::success(replaced));
+}
+
 void MemoryDatastore::presence_list_node(plugins::Executor on, std::string node_id, plugins::Handler<std::vector<types::PresenceRecord>> handler) {
   std::vector<types::PresenceRecord> records;
   if (!node_id.empty()) records = _presence_select([&](const types::PresenceRecord& each) { return each.node_id == node_id; });

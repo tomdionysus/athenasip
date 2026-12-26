@@ -50,14 +50,23 @@ class Datastore : public plugins::Plugin {
   virtual bool is_connected() const = 0;
 
  protected:
+  // Why presence_replace refuses this record, or nothing: the same in every driver.
+  static std::string _replacement_refusal(types::PresenceRecord::Kind kind, const std::string& old_id, const std::optional<types::PresenceRecord>& record,
+                                          std::uint32_t seconds) {
+    if (!record) return "";
+    if (record->id.empty() || record->aor.empty() || seconds == 0) return "presence_replace: a record needs an id, a presentity and a lifetime";
+    if (record->kind != kind || record->id == old_id) return "presence_replace: a record is replaced by another of its kind";
+    return "";
+  }
+
   // The answer for an operation a driver does not implement: a failure naming it.
   void _unsupported(plugins::Executor on, plugins::StatusHandler handler, const std::string& operation) {
-    _complete(std::move(on), std::move(handler), plugins::Status::failure(name() + " does not support " + operation));
+    _complete(std::move(on), std::move(handler), plugins::Status::failure(name() + " does not support " + operation, plugins::Reason::unsupported));
   }
 
   template <typename T>
   void _unsupported(plugins::Executor on, plugins::Handler<T> handler, const std::string& operation) {
-    _complete(std::move(on), std::move(handler), plugins::Result<T>::failure(name() + " does not support " + operation));
+    _complete(std::move(on), std::move(handler), plugins::Result<T>::failure(name() + " does not support " + operation, plugins::Reason::unsupported));
   }
 
  public:
@@ -182,7 +191,9 @@ class Datastore : public plugins::Plugin {
 
   // A named lease, held by one holder at a time until it lapses: how one node of a cluster takes a job, such as
   // registering to a trunk. Answers whether `holder` holds it now; a holder that already did has it renewed for
-  // `seconds`. Optional; a node without it does the job itself.
+  // `seconds`. A failure is not a yes: the caller holds nothing new, and one that held the lease holds it until
+  // `seconds` after it sent the request last granted. Optional: a store that answers `unsupported` serves one node,
+  // which does the job itself.
   virtual void lease(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds, plugins::Handler<bool> handler) {
     (void)name;
     (void)holder;
@@ -292,6 +303,18 @@ class Datastore : public plugins::Plugin {
     (void)kind;
     (void)id;
     _unsupported(std::move(on), std::move(handler), "presence_delete");
+  }
+
+  // In one step, takes the record `old_id` out and puts `record`, if any, in its place for `seconds`. False, with nothing
+  // written, when `old_id` is not there or has lapsed: of two requests naming one entity tag, one succeeds (RFC 3903
+  // section 6). `record` is of the same kind, has an ID other than `old_id`, and is refused as presence_put refuses.
+  virtual void presence_replace(plugins::Executor on, types::PresenceRecord::Kind kind, std::string old_id, std::optional<types::PresenceRecord> record,
+                                std::uint32_t seconds, plugins::Handler<bool> handler) {
+    (void)kind;
+    (void)old_id;
+    (void)record;
+    (void)seconds;
+    _unsupported<bool>(std::move(on), std::move(handler), "presence_replace");
   }
 
   // Every unlapsed record this node holds: the subscriptions to resume on restart, or to take over from a dead node.

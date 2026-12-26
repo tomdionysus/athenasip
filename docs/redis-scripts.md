@@ -151,3 +151,39 @@ As text:
     for i = 2, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end
     return 1
 ```
+
+## `presence_replace`
+
+`RedisDatastore::_presence_replacement`, `kReplace`. Takes a presence record out and puts another in its place, if it is to have
+one, in one step and only while the old one holds what the driver expects. KEYS[1] is the old record; KEYS[2] is the
+new one when ARGV[2] is not empty; each further key is an index. ARGV[1] is the value expected, ARGV[2] the new value
+(empty for none), ARGV[3] its lifetime in seconds, then for each further key its command and member, two arguments a
+key. With a new record the first such pair belongs to KEYS[2] and is two empty strings, which the script skips. Returns
+1 when done. Otherwise it changes nothing and returns what the old record holds, and the driver tries again with that,
+at most ten times in all; the empty string says the old record is gone, which is final. The first try expects the empty
+string, so it only reads.
+
+- KEYS: 1 to 6
+- Example KEYS: `athena:presence:publication:tag-1`, `athena:presence:publication:tag-2`, `athena:index:presence:publication:sip:alice@example.com`, `athena:index:presence:publication:sip:alice@example.com`
+- Example ARGV: `{"kind":"publication","id":"tag-1","aor":"sip:alice@example.com","node_id":"","content_type":"application/pidf+xml","body":"","expires_at":1795000000}`, `{"kind":"publication","id":"tag-2","aor":"sip:alice@example.com","node_id":"","content_type":"application/pidf+xml","body":"","expires_at":1795000600}`, `600`, an empty string, an empty string, `SREM`, `tag-1`, `SADD`, `tag-2`
+
+Body, exactly:
+
+```json
+"\n    local held = redis.call('GET', KEYS[1]) or ''\n    if held == '' or held ~= ARGV[1] then return held end\n    local first = 2\n    if ARGV[2] ~= '' then\n      redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])\n      first = 3\n    end\n    redis.call('DEL', KEYS[1])\n    for i = first, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end\n    return 1\n  "
+```
+
+As text:
+
+```lua
+    local held = redis.call('GET', KEYS[1]) or ''
+    if held == '' or held ~= ARGV[1] then return held end
+    local first = 2
+    if ARGV[2] ~= '' then
+      redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+      first = 3
+    end
+    redis.call('DEL', KEYS[1])
+    for i = first, #KEYS do redis.call(ARGV[2 * i], KEYS[i], ARGV[2 * i + 1]) end
+    return 1
+```

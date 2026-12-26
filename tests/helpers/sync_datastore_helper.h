@@ -252,6 +252,13 @@ class SyncDatastore {
     return _status([this, kind, id](auto on, auto handler) { _store->presence_delete(std::move(on), kind, id, std::move(handler)); });
   }
 
+  bool presence_replace(athenasip::types::PresenceRecord::Kind kind, const std::string& old_id, std::optional<athenasip::types::PresenceRecord> record,
+                        std::uint32_t seconds) {
+    return _value<bool>([this, kind, old_id, record, seconds](auto on, auto handler) {
+      _store->presence_replace(std::move(on), kind, old_id, record, seconds, std::move(handler));
+    });
+  }
+
   std::vector<athenasip::types::PresenceRecord> presence_list_node(const std::string& node_id) {
     return _value<std::vector<athenasip::types::PresenceRecord>>(
         [this, node_id](auto on, auto handler) { _store->presence_list_node(std::move(on), node_id, std::move(handler)); });

@@ -18,7 +18,9 @@ the service with it. Any node serves any subscriber. Terms are in the
 | Configuration and scripts | Each node reads its own file and, with `lua://`, its own scripts. Keep them the same on every node: a call may be decided by any of them. The node status carries the scripts' fingerprint, so a node running different ones shows. |
 
 A trunk that registers is registered by one node at a time, which holds a lease on it in
-Redis; when that node stops, another takes it over within two minutes. A carrier that
+Redis; when that node stops, another takes it over within two minutes.
+A node that cannot reach Redis to renew the lease lets the trunk go when the lease runs out,
+and no node starts registering a trunk without one. A carrier that
 sends calls to a fixed address can be given every node's address.
 
 So a cluster needs `redis://` and `mqtt://`. With `memory://` or `local://` each node is on

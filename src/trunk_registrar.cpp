@@ -112,6 +112,7 @@ void TrunkRegistrar::stop() {
   if (_scan_timer) _scan_timer->cancel();
   for (auto& [name, registration] : _registrations) {
     if (registration.timer) registration.timer->cancel();
+    if (registration.lease) registration.lease->timer->cancel();
   }
 }
 
@@ -162,7 +163,7 @@ void TrunkRegistrar::scan() {
 
     if (!found.ok) {
       // A datastore that holds no trunks has none to register.
-      if (found.error.find("does not support") == std::string::npos) _logger->error("Cannot read the trunks - " + found.error);
+      if (found.reason != plugins::Reason::unsupported) _logger->error("Cannot read the trunks - " + found.error);
       return;
     }
 
@@ -178,13 +179,7 @@ void TrunkRegistrar::scan() {
       if (!trunk->register_enabled) continue;
       wanted.push_back(trunk->key());
 
-      // One node per trunk: the carrier would see the Contact change at every refresh otherwise.
-      core->datastore->lease(core->strand(), "trunk-register:" + trunk->key(), core->config->sip_node_id, kLeaseSeconds,
-                             [this, self, trunk](plugins::Result<bool> held) {
-                               // A store with no leases serves one node, which registers.
-                               if (!held.ok || held.value) return _keep(*trunk);
-                               _drop(trunk->key(), false);
-                             });
+      _request_lease(trunk);
     }
 
     std::vector<std::string> gone;
@@ -193,6 +188,60 @@ void TrunkRegistrar::scan() {
     }
     for (const auto& key : gone) _drop(key, true);
   });
+}
+
+// One node per trunk: the carrier would see the Contact change at every refresh otherwise.
+void TrunkRegistrar::_request_lease(const std::shared_ptr<types::Trunk>& trunk) {
+  auto core = _core.lock();
+  if (!core) return;
+
+  const auto key = trunk->key();
+  auto lease = std::make_shared<Lease>();
+  lease->timer =
+      core->timer_source()->schedule(std::chrono::seconds(kLeaseSeconds), [weak_self = weak_from_this(), key, weak_lease = std::weak_ptr<Lease>(lease)]() {
+        auto self = weak_self.lock();
+        auto core = self ? self->_core.lock() : nullptr;
+        if (!core) return;
+        core->post([self, key, weak_lease]() {
+          auto lease = weak_lease.lock();
+          if (!lease) return;
+          lease->over = true;
+
+          auto found = self->_registrations.find(key);
+          if (found == self->_registrations.end() || found->second.lease != lease) return;
+          self->_logger->warn("The lease on trunk " + found->second.trunk.name + " ran out before it could be renewed");
+          self->_drop(key, false);
+        });
+      });
+
+  core->datastore->lease(core->strand(), "trunk-register:" + key, core->config->sip_node_id, kLeaseSeconds,
+                         [this, self = shared_from_this(), trunk, lease](plugins::Result<bool> held) {
+                           const auto key = trunk->key();
+
+                           if (held.ok && held.value && !lease->over && _running) {
+                             _keep(*trunk);
+                             return _hold(key, lease);
+                           }
+                           lease->timer->cancel();
+                           if (!_running) return;
+
+                           // A store with no leases serves one node, which registers.
+                           if (!held.ok && held.reason == plugins::Reason::unsupported) return _keep(*trunk);
+
+                           // Refused, or not known: what this node held it holds until that lease runs out.
+                           if (!held.ok) return _logger->error("Cannot take the lease on trunk " + trunk->name + " - " + held.error);
+                           if (!held.value) _drop(key, false);
+                         });
+}
+
+void TrunkRegistrar::_hold(const std::string& name, std::shared_ptr<Lease> lease) {
+  auto found = _registrations.find(name);
+  if (found == _registrations.end()) {
+    lease->timer->cancel();
+    return;
+  }
+  if (found->second.lease) found->second.lease->timer->cancel();
+  found->second.lease = std::move(lease);
 }
 
 void TrunkRegistrar::_keep(const types::Trunk& trunk) {
@@ -266,6 +315,7 @@ void TrunkRegistrar::_gone(const std::string& name) {
   if (found == _registrations.end()) return;
 
   if (found->second.timer) found->second.timer->cancel();
+  if (found->second.lease) found->second.lease->timer->cancel();
   _logger->info("No longer registering to trunk " + found->second.trunk.name);
 
   // A retained status for a trunk nobody registers would be shown for ever; an empty one clears it.
@@ -505,7 +555,7 @@ void TrunkRegistrar::_publish(const std::string& name) {
   const auto topic = events::topics::trunk_status(key);
   auto self = shared_from_this();
   core->datastore->trunk_status_set(core->strand(), key, report, [this, self, topic, report](plugins::Status written) {
-    if (!written.ok && written.error.find("does not support") == std::string::npos) _logger->warn("Cannot keep the trunk's status - " + written.error);
+    if (!written.ok && written.reason != plugins::Reason::unsupported) _logger->warn("Cannot keep the trunk's status - " + written.error);
     if (auto core = _core.lock(); core && core->events) core->events->publish_state(topic, boost::json::serialize(report));
   });
 }

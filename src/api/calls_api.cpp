@@ -536,7 +536,7 @@ void CallsAPI::_reoffers(RouteContext context) {
   auto self = shared_from_this();
   core->datastore->reoffer_list(_executor, [self, context](plugins::Result<std::vector<media::Reoffer>> found) mutable {
     // A store that keeps none has none to list.
-    if (!found.ok && found.error.find("does not support") == std::string::npos) {
+    if (!found.ok && found.reason != plugins::Reason::unsupported) {
       write_error(context.response, http::status::internal_server_error, "datastore_error", found.error);
       return context.done();
     }

@@ -377,7 +377,7 @@ std::vector<CheckLine> check_trunks(const std::shared_ptr<datastores::Datastore>
         datastore->trunk_list(std::move(on), std::move(handler));
       });
   if (!listed.ok) {
-    if (listed.error.find("does not support") == std::string::npos) lines.push_back(line(false, "trunks", "cannot read them - " + listed.error));
+    if (listed.reason != plugins::Reason::unsupported) lines.push_back(line(false, "trunks", "cannot read them - " + listed.error));
     return lines;
   }
 

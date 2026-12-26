@@ -26,7 +26,8 @@ struct ProxyFixture : CoreFixture {
   std::shared_ptr<athenasip::types::Subscriber> bob;
 
   // The public address is set before any channel opens, as at node start: a flow's registered address depends on it.
-  explicit ProxyFixture(const std::string& public_address = "") {
+  explicit ProxyFixture(const std::string& public_address = "", std::shared_ptr<athenasip::datastores::MemoryDatastore> with = nullptr)
+      : CoreFixture(std::move(with)) {
     if (!public_address.empty()) config->sip_public_address = public_address;
 
     seed_realm("example.com");

@@ -131,6 +131,12 @@ is never on the call path, so callers do not wait on it. Use
 - `user_*` and `session_*` default to a failure such as `memory does not support
   user_get`. Implement them if the store should hold admin users
   ([Authentication](authentication.md)).
+- A failure carries a `plugins::Reason` beside its text, and callers go by the reason.
+  `unsupported` is the default answer for an optional operation, `no_majority` a decision the
+  store cannot make now, `outcome_unknown` one that may or may not have been made; `failed`
+  is everything else.
+- A `lease` that fails leaves the caller as it was: it keeps what it holds until the lease
+  it last took would have run out, counted from when it asked, and starts nothing new.
 - `realm_create`, `user_create` and `subscriber_create` fail if the record exists;
   the matching `*_update` fails if it does not. The API tells "already exists" from
   "not found" by which failed.
@@ -149,11 +155,14 @@ is never on the call path, so callers do not wait on it. Use
 - A session's absolute expiry and a binding's `expires_seconds` are the store's to
   enforce.
 - Presence is optional as a set: `supports_presence()` says whether the driver implements
-  `call_list_for_subscriber` and the five `presence_*` operations, and a node on one that
+  `call_list_for_subscriber` and the six `presence_*` operations, and a node on one that
   does not has presence off. A presence record's lifetime is the store's to enforce, and
   it is listed by presentity within its kind and by its holder; a record rewritten with
   another holder is listed under the new one only. `presence_delete` succeeds whether or
-  not the record was there. `call_list_for_subscriber` returns only calls not yet closed.
+  not the record was there. `presence_replace` takes a record out and puts another in its
+  place, or none, in one step, and answers false when the old one is gone or has lapsed: of
+  two requests naming one entity tag, on any two nodes, only one is answered true.
+  `call_list_for_subscriber` returns only calls not yet closed.
 - `call_list` returns the calls not yet closed, and only those. `call_history` returns the
   ended ones, newest first and no more than its limit. A call and whatever index lists it are
   written together: a record nothing lists is never removed.

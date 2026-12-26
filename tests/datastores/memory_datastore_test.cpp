@@ -12,6 +12,7 @@
 #include <chrono>
 #include <ctime>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -899,6 +900,66 @@ TEST(MemoryDatastoreTest, ASubscriptionIsListedUnderItsHolderAndMovesWithIt) {
   ASSERT_EQ(datastore->presence_list_node("node-b").size(), 1u);
   EXPECT_EQ(datastore->presence_get(Kind::Subscription, "sub-1")->node_id, "node-b");
   EXPECT_EQ(datastore->presence_list("sip:1001@example.com", Kind::Subscription).size(), 1u) << "rewritten, not added";
+}
+
+// RFC 3903 section 6: a refresh names the entity tag it replaces, and of two naming the same one only the first may
+// have it. The store decides, in one step, so it holds whichever nodes the two reach.
+TEST(MemoryDatastoreTest, APublicationIsReplacedOnce) {
+  auto datastore = make_datastore();
+  const auto aor = "sip:replaced@example.com";
+  ASSERT_TRUE(datastore->presence_put(make_presence(Kind::Publication, "tag-1", aor), 60));
+
+  EXPECT_TRUE(datastore->presence_replace(Kind::Publication, "tag-1", make_presence(Kind::Publication, "tag-2", aor), 60));
+  EXPECT_FALSE(datastore->presence_get(Kind::Publication, "tag-1").has_value());
+  EXPECT_TRUE(datastore->presence_get(Kind::Publication, "tag-2").has_value());
+
+  EXPECT_FALSE(datastore->presence_replace(Kind::Publication, "tag-1", make_presence(Kind::Publication, "tag-3", aor), 60));
+  EXPECT_TRUE(datastore->last_error().empty()) << "a tag already replaced is an answer, not a failure: " << datastore->last_error();
+  EXPECT_FALSE(datastore->presence_get(Kind::Publication, "tag-3").has_value()) << "and nothing is written";
+
+  const auto listed = datastore->presence_list(aor, Kind::Publication);
+  ASSERT_EQ(listed.size(), 1u) << "the index follows";
+  EXPECT_EQ(listed.front().id, "tag-2");
+}
+
+// A removal names a tag too: with no record to put, the old one is only taken out, and once.
+TEST(MemoryDatastoreTest, APublicationIsRemovedOnce) {
+  auto datastore = make_datastore();
+  const auto aor = "sip:removed@example.com";
+  ASSERT_TRUE(datastore->presence_put(make_presence(Kind::Publication, "tag-1", aor), 60));
+
+  EXPECT_TRUE(datastore->presence_replace(Kind::Publication, "tag-1", std::nullopt, 0));
+  EXPECT_TRUE(datastore->presence_list(aor, Kind::Publication).empty());
+  EXPECT_FALSE(datastore->presence_replace(Kind::Publication, "tag-1", std::nullopt, 0));
+  EXPECT_FALSE(datastore->presence_replace(Kind::Publication, "tag-1", make_presence(Kind::Publication, "tag-2", aor), 60));
+  EXPECT_TRUE(datastore->last_error().empty()) << datastore->last_error();
+}
+
+// One that has lapsed is as gone as one replaced.
+TEST(MemoryDatastoreTest, ALapsedPublicationIsNotReplaced) {
+  auto datastore = make_datastore();
+  const auto aor = "sip:lapsed@example.com";
+  ASSERT_TRUE(datastore->presence_put(make_presence(Kind::Publication, "tag-1", aor), 1));
+  std::this_thread::sleep_for(std::chrono::milliseconds(2100));
+
+  EXPECT_FALSE(datastore->presence_replace(Kind::Publication, "tag-1", make_presence(Kind::Publication, "tag-2", aor), 60));
+  EXPECT_TRUE(datastore->last_error().empty()) << datastore->last_error();
+  EXPECT_TRUE(datastore->presence_list(aor, Kind::Publication).empty());
+}
+
+// What presence_put refuses, a replacement refuses, and the old record stays.
+TEST(MemoryDatastoreTest, AReplacementThatCannotBeStoredLeavesTheOld) {
+  auto datastore = make_datastore();
+  const auto aor = "sip:refused@example.com";
+  ASSERT_TRUE(datastore->presence_put(make_presence(Kind::Publication, "tag-1", aor), 60));
+
+  EXPECT_FALSE(datastore->presence_replace(Kind::Publication, "tag-1", make_presence(Kind::Publication, "", aor), 60));
+  EXPECT_FALSE(datastore->last_error().empty());
+  EXPECT_FALSE(datastore->presence_replace(Kind::Publication, "tag-1", make_presence(Kind::Publication, "tag-2", aor), 0));
+  EXPECT_FALSE(datastore->last_error().empty());
+  EXPECT_FALSE(datastore->presence_replace(Kind::Publication, "tag-1", make_presence(Kind::Subscription, "tag-2", aor), 60)) << "another kind";
+  EXPECT_FALSE(datastore->last_error().empty());
+  EXPECT_TRUE(datastore->presence_get(Kind::Publication, "tag-1").has_value());
 }
 
 // Deleting a record takes it out of every index, and deleting one that is not there is not an error: an

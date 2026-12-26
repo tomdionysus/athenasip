@@ -37,14 +37,15 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
 2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is
    not repeated; item 1's green suite is its gate. When that passes: judge any test that closes a stream channel against
    the binding decision, run the Redis tests' red still owed (`build/flows/spin-again.sh`), put the counts in
-   `TODO/COMPLETED.md`, and ask the maintainer, through the coordinating session, for the merge into `develop` of only
-   what that suite covered.
+   `TODO/COMPLETED.md` and send them to the coordinating session. The mend then stays on its branch, gated, and goes out
+   with item 1's work, which contains it; no merge or release of its own is asked for.
 3. Everything else below waits behind these.
 
 The releases of Dannan and Dagda on the 4f design replace the planned Dannan 0.16.0 and Dagda 0.9.0 (the maintainer,
 2026-12-26 16:00Z, relayed), so AthenaSIP moves its pins once, to contract version 2. Where this file says Dannan
-0.16.0 or 0.17.0, read that release, and check there what it carries. Asked of the coordinating session: whether
-node-b's mend, which needs neither, may still be released before it on the present pins.
+0.16.0 or 0.17.0, read that release, and check there what it carries. node-b's mend waits for it too: "Wait
+for the 4f line" (the maintainer, 2026-12-26, relayed). There is no patch release on the present pins, and AthenaSIP on
+node-b stays down until the contract 2 release, which carries the mend.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
 The dated state below was written on 2026-12-25. Start a fresh session, and before its context passes about 200k
@@ -63,7 +64,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - First: node-b's `0.14.1` span one thread at 100% of a core for days and answered its callers 500 (A node that spins, below).
   Its service was stopped on the maintainer's order (2026-12-25, 15:28Z, through the coordinating session): it is
   disabled at boot too since about 16:00Z, on the maintainer's yes (relayed). Do not start or enable it without the
-  maintainer's yes; both come with the mended release. The cause is found and the
+  maintainer's yes; both come with the contract 2 release. The cause is found and the
   coordinating session told; the mend is on `feature/redis-large-replies` (worktree `build/spin`, off `develop`), red first,
   and its state is below. It is released on the maintainer's yes.
 - In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on

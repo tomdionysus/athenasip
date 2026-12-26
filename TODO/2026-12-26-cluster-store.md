@@ -158,5 +158,8 @@ states; the will on a cut, none on a clean close; one delivery to each subscribe
 3. The adapter, once Dagda's version with the second contract is released.
 4. Founding: `athenasip --found`, the Docker quickstart running it before the first administrator, the package only
    printing it.
+   Written, not compiled: `cli::found` over the port `cli::Founder` (`src/cli_found.h`): exit 0 founded, 3 founded
+   already, 1 otherwise. The adapter is `Operator::found_here`. The flag is added with it, not before. Asked of the
+   coordinating session: how the command reaches a node that is running and waiting, as a second process.
 5. node-b and node-c, each on the maintainer's yes. A new store beside Redis; Redis is not touched, so going back is
    the old configuration. No tool copies records from Redis yet.

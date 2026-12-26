@@ -181,7 +181,7 @@ void RedisDatastore::realm_create(plugins::Executor on, std::shared_ptr<types::R
   // An existing realm is a conflict, not an overwrite.
   _async_exists(key, [this, on, handler, key, index, name, body](RedisError error, bool exists) mutable {
     if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
-    if (exists) return _complete(on, handler, plugins::Status::failure("realm_create: " + name + " already exists"));
+    if (exists) return _complete(on, handler, plugins::Status::failure("realm_create: " + name + " already exists", plugins::Reason::exists));
 
     _async_set(key, body, [this, on, handler, index, name](RedisError error, bool ok) mutable {
       if (error || !ok) return _complete(on, handler, plugins::Status::failure(error ? error.message() : "realm_create: SET failed"));
@@ -300,7 +300,7 @@ void RedisDatastore::user_create(plugins::Executor on, std::shared_ptr<types::Us
   // An existing user is a conflict. The key is case-folded, so "Ada" and "ada" collide.
   _async_exists(key, [this, on, handler, key, index, name, body](RedisError error, bool exists) mutable {
     if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
-    if (exists) return _complete(on, handler, plugins::Status::failure("user_create: " + name + " already exists"));
+    if (exists) return _complete(on, handler, plugins::Status::failure("user_create: " + name + " already exists", plugins::Reason::exists));
 
     _async_set(key, body, [this, on, handler, index, name](RedisError error, bool ok) mutable {
       if (error || !ok) return _complete(on, handler, plugins::Status::failure(error ? error.message() : "user_create: SET failed"));
@@ -444,7 +444,7 @@ void RedisDatastore::trunk_create(plugins::Executor on, std::shared_ptr<types::T
 
   _async_exists(key, [this, on, handler, key, name, body](RedisError error, bool exists) mutable {
     if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
-    if (exists) return _complete(on, handler, plugins::Status::failure("trunk_create: " + name + " already exists"));
+    if (exists) return _complete(on, handler, plugins::Status::failure("trunk_create: " + name + " already exists", plugins::Reason::exists));
 
     _async_set(key, body, [this, on, handler, name](RedisError error, bool ok) mutable {
       if (error || !ok) return _complete(on, handler, plugins::Status::failure(error ? error.message() : "trunk_create: SET failed"));
@@ -713,7 +713,7 @@ void RedisDatastore::subscriber_create(plugins::Executor on, std::shared_ptr<typ
 
   _async_exists(key, [this, on, handler, key, index, user, body](RedisError error, bool exists) mutable {
     if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
-    if (exists) return _complete(on, handler, plugins::Status::failure("subscriber_create: " + user + " already exists"));
+    if (exists) return _complete(on, handler, plugins::Status::failure("subscriber_create: " + user + " already exists", plugins::Reason::exists));
 
     _async_set(key, body, [this, on, handler, index, user](RedisError error, bool ok) mutable {
       if (error || !ok) return _complete(on, handler, plugins::Status::failure(error ? error.message() : "subscriber_create: SET failed"));

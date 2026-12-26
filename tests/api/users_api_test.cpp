@@ -10,10 +10,12 @@
 
 #include <boost/asio/connect.hpp>
 #include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/post.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/json.hpp>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,10 +54,23 @@ struct Response {
   }
 };
 
+// Refuses to create a user, for the reason given.
+class RefusingDatastore : public datastores::MemoryDatastore {
+ public:
+  using MemoryDatastore::MemoryDatastore;
+
+  std::optional<plugins::Reason> refuses;
+
+  void user_create(plugins::Executor on, std::shared_ptr<types::User> user, plugins::StatusHandler handler) override {
+    if (!refuses) return MemoryDatastore::user_create(on, std::move(user), std::move(handler));
+    boost::asio::post(on, [handler, reason = *refuses] { handler(plugins::Status::failure("the store's own words", reason)); });
+  }
+};
+
 struct UsersFixture {
   std::shared_ptr<MockLogger> logger = std::make_shared<MockLogger>();
   std::shared_ptr<Config> config;
-  std::shared_ptr<datastores::MemoryDatastore> datastore;
+  std::shared_ptr<RefusingDatastore> datastore;
   std::shared_ptr<SyncDatastore> store;
   std::shared_ptr<api::AdminAPI> admin;
   std::shared_ptr<api::Router> router;
@@ -68,7 +83,7 @@ struct UsersFixture {
     config = std::make_shared<Config>(logger);
     config->sip_node_id = "test-node";
 
-    datastore = std::make_shared<datastores::MemoryDatastore>(logger, std::make_shared<types::URL>("memory://"));
+    datastore = std::make_shared<RefusingDatastore>(logger, std::make_shared<types::URL>("memory://"));
     store = std::make_shared<SyncDatastore>(datastore);
     store->connect();
 
@@ -186,6 +201,22 @@ TEST(UsersApiTest, APasswordNeverComesBackOut) {
   EXPECT_EQ(f.get("/api/v1/users/ada").body.find("password_hash"), std::string::npos);
   EXPECT_EQ(f.get("/api/v1/users").body.find("password_hash"), std::string::npos);
   EXPECT_EQ(created.body.find("a long enough password"), std::string::npos);
+}
+
+// RFC 9110 15.5.10 and 15.6: a conflict is with what is there; a store that failed or cannot say is the server's.
+TEST(UsersApiTest, AStoreThatFailsIsNotATakenName) {
+  UsersFixture f;
+  const std::string ada = R"({"username":"ada","password":"a long enough password"})";
+
+  for (const auto& [reason, status] :
+       {std::pair{plugins::Reason::failed, 500u}, std::pair{plugins::Reason::unsupported, 500u}, std::pair{plugins::Reason::no_majority, 503u},
+        std::pair{plugins::Reason::arriving, 503u}, std::pair{plugins::Reason::outcome_unknown, 503u}}) {
+    f.datastore->refuses = reason;
+    const auto response = f.post("/api/v1/users", ada);
+    EXPECT_EQ(response.status, status);
+    EXPECT_EQ(response.json().at("error").at("code").as_string(), "datastore_error");
+    EXPECT_NE(response.body.find("the store's own words"), std::string::npos);
+  }
 }
 
 TEST(UsersApiTest, ATakenUsernameIsAConflictRatherThanAnOverwrite) {

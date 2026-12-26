@@ -52,14 +52,7 @@ Result add_user(std::shared_ptr<datastores::Datastore> datastore, plugins::Execu
   const auto status = future.get();
 
   if (!status.ok) {
-    // Ask whether the user exists rather than parsing the error: drivers word it differently.
-    std::promise<plugins::Result<std::shared_ptr<types::User>>> existing;
-    auto found = existing.get_future();
-
-    datastore->user_get(executor, user->key(), [&existing](plugins::Result<std::shared_ptr<types::User>> result) { existing.set_value(std::move(result)); });
-
-    const auto answer = found.get();
-    if (answer.ok && answer.value) return fail(Result::Outcome::taken, "a user called " + user->key() + " already exists");
+    if (status.reason == plugins::Reason::exists) return fail(Result::Outcome::taken, "a user called " + user->key() + " already exists");
 
     return fail(Result::Outcome::refused, status.error);
   }

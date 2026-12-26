@@ -81,9 +81,8 @@ class ProvisioningAPI : public std::enable_shared_from_this<ProvisioningAPI> {
   // Looks up the realm a request names, or answers 404.
   void _with_realm(const std::string& realm_name, RouteContext context, std::function<void(std::shared_ptr<types::Realm>, RouteContext)> then);
 
-  // Answers for a failed operation. The contract does not say why a write failed, so a
-  // failed create checks whether the thing already exists: 409 rather than 500.
-  void _fail(RouteContext context, const plugins::Status& status, std::string code, std::string message, http::status http_status);
+  // Answers for a creation that was not made; `taken` is what to say when the name is.
+  void _not_created(RouteContext context, const plugins::Status& status, std::string taken);
 
   boost::json::object _realm_json(const types::Realm& realm) const;
   static boost::json::object _subscriber_json(const types::Subscriber& subscriber);

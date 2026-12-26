@@ -20,18 +20,16 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    - The `ClusterBus` port, its fake and the `dannan://` event system over it.
    - `cli::found` over the port `cli::Founder`; the `--found` flag comes with the adapter, and no release before it.
 
-   Queued for corvus-neptune: `build/flows/cluster-driver.sh` (output `build/flows/cluster-driver.out`): the 503 test red
-   over `build/flows/red-driver/`, then the new code's named tests and the whole suite once over
+   Queued for corvus-neptune: `build/flows/cluster-driver.sh` (output `build/flows/cluster-driver.out`): the 503 test
+   and the taken-name tests red over `build/flows/red-driver/`, then the new code's named tests and the whole suite once over
    `build/flows/green-driver/` (equal to the branch's head). It holds step 1's changes and `feature/binding-close`, so its suite
    is the green of all three. Step 1's own run (`build/flows/cluster-step1.sh`) was stopped at 17:53Z, about 16% built, when
    the scheduler asked for its cores: only its red (`build/flows/red-cluster/`, the tests its script names) is still to
    run, after this one, since a session has one wait at a time.
 
-   Found by reading, not mended: creating a realm, subscriber, trunk or administrator over the API answers 409 "already
-   exists" for every failure (`_fail` in `provisioning_api.cpp`, `users_api.cpp`, `trunks_api.cpp`), so an unknown outcome
-   or a store out of reach is reported as a taken name. The mend is a `Reason` for "exists" from every driver, 503 or 500
-   for the rest; it belongs in contract version 26, before that is released. Failed reads are right: never a 404, and
-   health answers 503 while the store waits.
+   Written after that and added to the same run, red and green: a creation answers 409 only when the name is taken. Every
+   driver says so with `plugins::Reason::exists` (contract version 26); the API answers 503 when the store cannot say now
+   or does not know, 500 for the rest, and `--add-user` goes by the reason. Failed reads were right already.
 
    Waiting: the adapters on the releases of Dagda and Dannan with contract version 2 (the headers can be read already),
    founding on Dannan's found act. The several-keys rule (4.7) is on hold until its model passes; we do not need it.

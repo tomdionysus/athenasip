@@ -45,6 +45,7 @@ using Executor = boost::asio::any_io_executor;
 enum class Reason {
   failed,                // no more is known than the text
   unsupported,           // the driver does not have the operation
+  exists,                // there is one of that name already
   not_founded,           // the cluster's store has not been founded
   no_majority,           // too few nodes are in reach to decide
   arriving,              // what the store holds, or which store it is, has not reached this node yet
@@ -137,6 +138,12 @@ class Plugin {
     if (!handler) return;
 
     boost::asio::post(std::move(on), [handler = std::move(handler), value = std::move(value)]() mutable { handler(std::move(value)); });
+  }
+
+  // A Status for a creation: of something well formed, the only failure is that there is one already.
+  static Status _created(bool well_formed, bool made, const std::string& operation) {
+    if (made || !well_formed) return _status(made, operation);
+    return Status::failure(operation + ": it already exists", Reason::exists);
   }
 
   // A Status for an operation whose only failure is "<operation> failed".

@@ -8,9 +8,12 @@
 
 #include <boost/beast/http.hpp>
 #include <boost/json.hpp>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+
+#include "plugins/plugin.h"
 
 namespace athenasip::api {
 
@@ -38,6 +41,27 @@ inline void write_json(const std::shared_ptr<http::response<http::string_body>>&
   response->result(status);
   response->set(http::field::content_type, "application/json");
   response->body() = boost::json::serialize(value);
+}
+
+// Answers for a creation the datastore did not make. Only a name that is taken is a conflict: a store that cannot say now
+// is a 503, and one that failed is a 500, both with its own words.
+inline void write_not_created(const std::shared_ptr<http::response<http::string_body>>& response, const plugins::Status& status, std::string taken) {
+  switch (status.reason) {
+    case plugins::Reason::exists:
+      return write_error(response, http::status::conflict, "conflict", std::move(taken));
+    case plugins::Reason::outcome_unknown:
+      return write_error(response, http::status::service_unavailable, "datastore_error", "it may have been created or not: " + status.error);
+    case plugins::Reason::not_founded:
+    case plugins::Reason::no_majority:
+    case plugins::Reason::arriving:
+    case plugins::Reason::lease_wait:
+    case plugins::Reason::directory_recovering:
+      return write_error(response, http::status::service_unavailable, "datastore_error", status.error);
+    case plugins::Reason::failed:
+    case plugins::Reason::unsupported:
+      break;
+  }
+  write_error(response, http::status::internal_server_error, "datastore_error", status.error);
 }
 
 // 204 carries no body and no content type.

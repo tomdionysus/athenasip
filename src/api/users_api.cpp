@@ -185,9 +185,8 @@ void UsersAPI::_create(RouteContext context) {
 
   _datastore->user_create(_executor, user, [self, context, user](plugins::Status status) mutable {
     if (!status.ok) {
-      // user_create refuses an existing username, so a failure here is a conflict.
       self->_logger->debug("user_create refused: " + status.error);
-      write_error(context.response, http::status::conflict, "conflict", "a user called " + user->username + " already exists");
+      write_not_created(context.response, status, "a user called " + user->username + " already exists");
       return context.done();
     }
 

@@ -451,7 +451,8 @@ void MemoryDatastore::realm_get_by_name(plugins::Executor on, std::string realm_
 }
 
 void MemoryDatastore::realm_create(plugins::Executor on, std::shared_ptr<types::Realm> realm, plugins::StatusHandler handler) {
-  _complete(std::move(on), std::move(handler), _status(_realm_create(std::move(realm)), "realm_create"));
+  const bool well_formed = realm && !realm->name.empty();
+  _complete(std::move(on), std::move(handler), _created(well_formed, _realm_create(std::move(realm)), "realm_create"));
 }
 
 void MemoryDatastore::realm_update(plugins::Executor on, std::shared_ptr<types::Realm> realm, plugins::StatusHandler handler) {
@@ -479,11 +480,12 @@ void MemoryDatastore::trunk_get(plugins::Executor on, std::string name, plugins:
 
 void MemoryDatastore::trunk_create(plugins::Executor on, std::shared_ptr<types::Trunk> trunk, plugins::StatusHandler handler) {
   bool created = false;
-  if (trunk && !trunk->name.empty()) {
+  const bool well_formed = trunk && !trunk->name.empty();
+  if (well_formed) {
     std::lock_guard<std::mutex> lock(_mutex);
     created = _trunks.emplace(trunk->key(), *trunk).second;
   }
-  _complete(std::move(on), std::move(handler), _status(created, "trunk_create"));
+  _complete(std::move(on), std::move(handler), _created(well_formed, created, "trunk_create"));
 }
 
 void MemoryDatastore::trunk_update(plugins::Executor on, std::shared_ptr<types::Trunk> trunk, plugins::StatusHandler handler) {
@@ -601,7 +603,8 @@ void MemoryDatastore::user_get(plugins::Executor on, std::string username, plugi
 }
 
 void MemoryDatastore::user_create(plugins::Executor on, std::shared_ptr<types::User> user, plugins::StatusHandler handler) {
-  _complete(std::move(on), std::move(handler), _status(_user_create(std::move(user)), "user_create"));
+  const bool well_formed = user && !user->username.empty();
+  _complete(std::move(on), std::move(handler), _created(well_formed, _user_create(std::move(user)), "user_create"));
 }
 
 void MemoryDatastore::user_update(plugins::Executor on, std::shared_ptr<types::User> user, plugins::StatusHandler handler) {
@@ -638,7 +641,8 @@ void MemoryDatastore::subscriber_get(plugins::Executor on, std::shared_ptr<types
 }
 
 void MemoryDatastore::subscriber_create(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, plugins::StatusHandler handler) {
-  _complete(std::move(on), std::move(handler), _status(_subscriber_create(std::move(subscriber)), "subscriber_create"));
+  const bool well_formed = subscriber && subscriber->identity && subscriber->identity->uri;
+  _complete(std::move(on), std::move(handler), _created(well_formed, _subscriber_create(std::move(subscriber)), "subscriber_create"));
 }
 
 void MemoryDatastore::subscriber_update(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, plugins::StatusHandler handler) {

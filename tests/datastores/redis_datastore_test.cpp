@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 
+#include "../helpers/creation_reasons_helper.h"
 #include "../helpers/scripted_resp_server_helper.h"
 #include "../helpers/sync_datastore_helper.h"
 #include "../mocks/logger_mock.h"
@@ -668,6 +669,11 @@ TEST(RedisDatastoreTest, CallRoundTripsWithItsParticipants) {
   EXPECT_EQ(datastore->call_get(id)->state, Call::State::Connected);
 
   EXPECT_GE(datastore->call_list().size(), 1u);
+}
+
+TEST(RedisDatastoreTest, OnlyATakenNameIsSaidToExist) {
+  REQUIRE_REDIS(datastore);
+  expect_only_a_taken_name_exists(*datastore->driver(), unique_suffix() + ".example.com");
 }
 
 // The list is what is up now, which a sweep reads every minute; what is over is asked for apart, and by how much.

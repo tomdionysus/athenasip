@@ -137,9 +137,9 @@ is never on the call path, so callers do not wait on it. Use
   is everything else.
 - A `lease` that fails leaves the caller as it was: it keeps what it holds until the lease
   it last took would have run out, counted from when it asked, and starts nothing new.
-- `realm_create`, `user_create` and `subscriber_create` fail if the record exists;
-  the matching `*_update` fails if it does not. The API tells "already exists" from
-  "not found" by which failed.
+- `realm_create`, `user_create`, `trunk_create` and `subscriber_create` fail with the reason
+  `exists` if there is one of that name; the matching `*_update` fails if there is not. The API
+  answers `409` for `exists` alone, `503` when the store cannot say now, and `500` otherwise.
 - `session_delete` succeeds whether or not the hash was held.
 - `reoffer_record` and `reoffer_list` keep which subscribers refused the media profile they
   were first offered, one record per subscriber and profile with a count, for about thirty

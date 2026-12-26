@@ -57,6 +57,8 @@ class Refused : public std::runtime_error {
   std::chrono::milliseconds wait;
 };
 
+Refused taken(const std::string& what) { return Refused(what + " already exists", plugins::Reason::exists, {}); }
+
 // A handler-style operation of the store as something to await. `start` is given the executor and the handler.
 template <typename Answer, typename Start>
 boost::asio::awaitable<Answer> ask(Start start) {
@@ -342,7 +344,7 @@ void DagdaDatastore::realm_create(plugins::Executor on, std::shared_ptr<types::R
   _change(std::move(on), std::move(handler), "realm_create", [this, prefix = part(realm->name) + "/", value = records::serialise_realm(realm)]() -> Task<bool> {
     const auto turn = co_await _turns.take(kRealms + ("/" + prefix));
     const auto entries = co_await _all(kRealms, prefix);
-    if (realm_items(entries, prefix.size()).contains("name")) co_return false;
+    if (realm_items(entries, prefix.size()).contains("name")) throw taken("the realm");
 
     // Items an earlier realm of this name left behind are not this one's.
     Changes changes;
@@ -433,7 +435,7 @@ DagdaDatastore::Task<bool> DagdaDatastore::_named_create(std::string space, std:
   const auto prefix = part(name) + "/";
   const auto turn = co_await _turns.take(space + "/" + prefix);
   const auto held = co_await _first(space, prefix);
-  if (held) co_return false;
+  if (held) throw taken(name);
 
   Changes changes;
   changes.put(space, prefix + part(_identities()), std::move(value));
@@ -777,7 +779,7 @@ void DagdaDatastore::subscriber_create(plugins::Executor on, std::shared_ptr<typ
       [this, id = subscriber->id, prefix = subscriber_prefix(*subscriber->identity->uri), value = records::serialise_subscriber(subscriber)]() -> Task<bool> {
         const auto turn = co_await _turns.take(kSubscribers + ("/" + prefix));
         const auto held = co_await _first(kSubscribers, prefix);
-        if (held) co_return false;
+        if (held) throw taken("the subscriber");
 
         Changes changes;
         changes.put(kSubscribers, prefix + digits(id), value);

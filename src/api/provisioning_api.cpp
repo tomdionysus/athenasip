@@ -258,7 +258,7 @@ void ProvisioningAPI::_realm_create(RouteContext context) {
   auto self = shared_from_this();
   _datastore->realm_create(_executor, realm, [self, context, realm](plugins::Status status) mutable {
     if (!status.ok) {
-      return self->_fail(std::move(context), status, "conflict", "realm " + realm->name + " already exists", http::status::conflict);
+      return self->_not_created(std::move(context), status, "realm " + realm->name + " already exists");
     }
 
     write_json(context.response, http::status::created, self->_realm_json(*realm));
@@ -407,7 +407,7 @@ void ProvisioningAPI::_subscriber_create(RouteContext context) {
 
     self->_datastore->subscriber_create(self->_executor, subscriber, [self, context, subscriber](plugins::Status status) mutable {
       if (!status.ok) {
-        return self->_fail(std::move(context), status, "conflict", "that subscriber already exists", http::status::conflict);
+        return self->_not_created(std::move(context), status, "that subscriber already exists");
       }
 
       write_json(context.response, http::status::created, _subscriber_json(*subscriber));
@@ -895,10 +895,10 @@ void ProvisioningAPI::_with_realm(const std::string& realm_name, RouteContext co
   });
 }
 
-void ProvisioningAPI::_fail(RouteContext context, const plugins::Status& status, std::string code, std::string message, http::status http_status) {
+void ProvisioningAPI::_not_created(RouteContext context, const plugins::Status& status, std::string taken) {
   _logger->debug("provisioning refused: " + status.error);
 
-  write_error(context.response, http_status, std::move(code), std::move(message));
+  write_not_created(context.response, status, std::move(taken));
   context.done();
 }
 

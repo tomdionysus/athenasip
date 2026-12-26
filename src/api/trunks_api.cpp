@@ -193,7 +193,7 @@ void TrunksAPI::_create(RouteContext context) {
   auto self = shared_from_this();
   _datastore->trunk_create(_executor, trunk, [self, context, trunk](plugins::Status status) mutable {
     if (!status.ok) {
-      write_error(context.response, http::status::conflict, "conflict", "trunk " + trunk->name + " already exists");
+      write_not_created(context.response, status, "trunk " + trunk->name + " already exists");
       return context.done();
     }
     self->_announce(trunk->name);

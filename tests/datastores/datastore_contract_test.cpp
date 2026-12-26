@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "../helpers/creation_reasons_helper.h"
 #include "../helpers/datastore_records_helper.h"
 #include "../helpers/fake_cluster_helper.h"
 #include "../helpers/sync_datastore_helper.h"
@@ -96,6 +97,8 @@ TEST_P(DatastoreContractTest, ARealmIsCreatedOnceUpdatedAndListed) {
   EXPECT_EQ(_store->realm_list().size(), 2u);
   EXPECT_FALSE(_store->realm_get_by_name("example"));
 }
+
+TEST_P(DatastoreContractTest, OnlyATakenNameIsSaidToExist) { expect_only_a_taken_name_exists(*_store->driver(), "example.com"); }
 
 TEST_P(DatastoreContractTest, ARealmGoesWithItsSubscribersAndTheirBindings) {
   _store->realm_create(stored::realm("example.com"));

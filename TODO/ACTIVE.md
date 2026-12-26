@@ -9,7 +9,7 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4g (no objection up to its entry 125, on sha256 `19a0ca64`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
+1. Conform to the cluster design, draft 4g (no objection up to its entry 127, read on sha256 `ded91424`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
    the order. It is on `feature/cluster-store` (worktree `build/cluster`, off `feature/binding-close`, which it
    contains). Written, and none of it compiled or run yet:
    - Contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs (`d265cbc`).
@@ -50,8 +50,10 @@ Ruled by the maintainer on 2026-12-26, relayed: removing an administrator is fin
 cut-off side; every other edit of one is merged, the later winning.
 
 Entries 120 to 125 were answered to the coordinating session at 18:24Z (no objection; the hold read as covering decided
-changes only, since our commits of several keys are merged: it says if that is wrong). Entries 126 and 127 are in the file
-since (`bd7fcb47`) and not answered.
+changes only, since our commits of several keys are merged: that question is with Dannan, and the reading stands until it answers). Entries 126 and 127: no
+objection, no condition. We keep two things in registers, a trunk's lease and a presence publication changed by condition; a
+value kept aside is logged and never applied, since a lease is asked for again and a publisher refused with 412 publishes
+afresh. Entries 128 and 129 are in the file since (`ded91424`) and not asked of us yet.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
 The dated state below was written on 2026-12-25. Start a fresh session, and before its context passes about 200k

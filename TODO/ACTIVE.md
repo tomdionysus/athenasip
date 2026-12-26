@@ -9,7 +9,7 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4f, before other work: `TODO/2026-12-26-cluster-store.md` has the mapping, the
+1. Conform to the cluster design, draft 4f (4g is out for answers; ours is "no objection"), before other work: `TODO/2026-12-26-cluster-store.md` has the mapping, the
    shape of the contract's changes and the order of work. It is on `feature/cluster-store` (worktree `build/cluster`,
    off `feature/binding-close`, which it contains), none of it compiled yet:
    - Step 1, `d265cbc`: contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs.

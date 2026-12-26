@@ -150,6 +150,15 @@ The adapter, from `cluster.h` (read whole 2026-12-26): `state` from `Cluster::st
 Tests first, over the fake: the shared cases of `local://`; a filter across nodes; a late subscriber's state; a joiner's
 states; the will on a cut, none on a clean close; one delivery to each subscriber; a rejoin replaces the `down`.
 
+## What draft 4g adds for the adapter
+
+Read 2026-12-26 (its changes from 4f, sha256 `6cbc000e`). Nothing written here changes.
+
+- `timed_out` is the one fault after which a write may yet land: it becomes `outcome_unknown`. `refused` carries the
+  reason; any other fault means the call was not made, a plain failure.
+- `no_entry` naming our domain: this node was cut off when it first declared the domain and has not heard its identity.
+  The store is not ready until it has; phones get 503, as when not founded, and the log says which it is.
+
 ## Order
 
 1. The contract's changes above, tests first, on `memory://` and `redis://`.
@@ -159,7 +168,9 @@ states; the will on a cut, none on a clean close; one delivery to each subscribe
 4. Founding: `athenasip --found`, the Docker quickstart running it before the first administrator, the package only
    printing it.
    Written, not compiled: `cli::found` over the port `cli::Founder` (`src/cli_found.h`): exit 0 founded, 3 founded
-   already, 1 otherwise. The adapter is `Operator::found_here`. The flag is added with it, not before. Asked of the
-   coordinating session: how the command reaches a node that is running and waiting, as a second process.
+   already, 1 otherwise. The adapter is `Operator::found_here`. The flag is added with it, not before. The
+   command reaches a node that is running and waiting over that node's own loopback listener, proving itself by the
+   node's key (draft 4g, section 5), so it must run as a user who can read that key. Asked: that the library carries the
+   asking half, for our own command to use, and how the command finds the listener.
 5. node-b and node-c, each on the maintainer's yes. A new store beside Redis; Redis is not touched, so going back is
    the old configuration. No tool copies records from Redis yet.

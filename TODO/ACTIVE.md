@@ -9,22 +9,22 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4f (4g is out for answers; ours is "no objection", with two sentences asked for
-   on the operator's route), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
+1. Conform to the cluster design, draft 4g (answered "no objection" up to its entry 114, on sha256 `bfea9e73`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
    the order. It is on `feature/cluster-store` (worktree `build/cluster`, off `feature/binding-close`, which it
    contains). Written, and none of it compiled or run yet:
    - Contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs (`d265cbc`).
    - The `ClusterStore` port, its fake and the `dagda://` driver over it; the records' JSON form in
      `src/datastores/records.{h,cpp}`; the datastore contract tests.
-   - Phones answered 503 and store commands refused while the cluster is not founded.
+   - Phones answered 503 and store commands refused while the cluster is not founded, or its data has not reached the
+     node (`plugins::is_waiting`, `9501fb5`).
    - The `ClusterBus` port, its fake and the `dannan://` event system over it.
    - `cli::found` over the port `cli::Founder`; the `--found` flag comes with the adapter, and no release before it.
 
    In progress since 17:41Z: `build/flows/cluster-step1.sh` on corvus-mars (output `build/flows/cluster-step1.out`). It
    runs up to `25608a8` red (`build/flows/red-cluster/`), then green with the whole suite (`build/flows/green-cluster/`),
-   and that suite covers `feature/binding-close` too. Queued for corvus-neptune: `build/flows/cluster-driver.sh`, the
-   build, the named tests and the suite once for all the rest, over `build/flows/green-driver/` (refreshed at `b741098`;
-   no source has changed since).
+   and that suite covers `feature/binding-close` too. Queued for corvus-neptune: `build/flows/cluster-driver.sh`
+   (output `build/flows/cluster-driver.out`), for all the rest: the 503 test red over `build/flows/red-driver/`, then the
+   named tests and the suite once over `build/flows/green-driver/` (equal to `9501fb5`).
 
    Waiting: the adapters on the releases of Dagda and Dannan with contract version 2 (the headers can be read already),
    founding on Dannan's found act. The several-keys rule (4.7) is not to be built on until its model passes; we do not

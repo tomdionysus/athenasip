@@ -52,7 +52,8 @@ cut-off side; every other edit of one is merged, the later winning.
 Entries up to 131 are answered: no objection, no condition. The hold does not cover our merged commits of several keys
 (Dannan, 2026-12-26, relayed); it stands for the engine's own decided changes over several keys or sets, and we make none.
 We read no seed, so 128 asks nothing of us, and we rename nothing that is claimed by name. A register's value kept aside is
-logged and never applied. Asked of Dagda, for the adapter: what a plain put answers on a key removed for good.
+logged and never applied. Dagda refuses a put on a key this node
+knows to be removed for good; one whose removal has not arrived is saved here and lost at the merge, for the adapter to log.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
 The dated state below was written on 2026-12-25. Start a fresh session, and before its context passes about 200k

@@ -98,6 +98,31 @@ TEST(ClusterStoreTest, MergedWritesGoOnOnBothSidesAndTheLaterWins) {
   }
 }
 
+TEST(ClusterStoreTest, AKeyRemovedForGoodIsNotWrittenAgain) {
+  ClusterFixture f;
+  const std::string space = "administrators";
+  ASSERT_TRUE(ClusterStore::removal_is_final(space));
+  const auto commit = [&f](std::size_t node, std::vector<ClusterStore::Write> writes) {
+    return f.wait<plugins::Status>([&](auto handler) { f.cluster.node(node)->commit(f.io.get_executor(), writes, handler); });
+  };
+  const auto held = [&f, &space](std::size_t node) {
+    return f.wait<plugins::Result<std::optional<std::string>>>([&](auto handler) { f.cluster.node(node)->read(f.io.get_executor(), space, "a", handler); })
+        .value;
+  };
+  ASSERT_TRUE(commit(0, {{space, "a", "first", 0}}).ok);
+  f.cluster.cut({2});
+  ASSERT_TRUE(commit(0, {{space, "a", std::nullopt, 0}}).ok);
+
+  EXPECT_FALSE(commit(1, {{"space", "beside", "1", 0}, {space, "a", "edited", 0}}).ok);
+  EXPECT_EQ(f.get(1, "beside"), std::nullopt) << "refused whole, the other keys with it";
+  EXPECT_TRUE(commit(1, {{space, "a", std::nullopt, 0}}).ok) << "removing it again is no write";
+
+  EXPECT_TRUE(commit(2, {{space, "a", "edited", 0}}).ok) << "this node has not heard of the removal";
+  EXPECT_EQ(held(2), "edited");
+  f.cluster.join();
+  EXPECT_EQ(held(2), std::nullopt);
+}
+
 TEST(ClusterStoreTest, OnlyAMajorityDecides) {
   ClusterFixture f;
   ASSERT_TRUE(f.put(0, "tag", "one").ok);

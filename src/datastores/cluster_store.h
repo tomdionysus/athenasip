@@ -52,7 +52,8 @@ class ClusterStore {
   // administrator removed on one side of a split stays removed. A key of such a space is never used again.
   static bool removal_is_final(const std::string& space) { return space == "administrators"; }
 
-  // Merged: all of the writes are seen on this node, or none.
+  // Merged: all of the writes are seen on this node, or none. A value for a key this node knows to be removed for good fails
+  // them all. A removal it has not heard of yet cannot fail them: the value is held here, and is lost when the two meet.
   virtual void commit(plugins::Executor on, std::vector<Write> writes, plugins::StatusHandler handler) = 0;
 
   // Merged: what this node knows. Nothing for a key that is not there, was deleted or has lapsed.

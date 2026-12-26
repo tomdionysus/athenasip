@@ -126,8 +126,13 @@ still change; corrections go through the coordinating session):
   the later write; and for `administrators` also `tombstone_wins` and `TombstonePolicy::never`. A space founded wrongly
   can only be replaced by a new one. We have none yet: `dagda://` has never run.
 - A put on a key removed for good must come back as a failure, not a success: an edit of an administrator can race the
-  removal. The adapter's test asks for it. Dagda says a put that expects the key absent is refused; what a plain put
-  answers is asked.
+  removal. Dagda refuses it when this node holds the removal, the whole commit with it (its answer of 2026-12-26, from its
+  code): `settled` is `refused`, `conflict` names the key and `found->tombstone` is true; any other conflict is a stale
+  condition. The fake does the same, and the adapter's test asks for it.
+- A removal made on another node and not yet received cannot be refused: the edit is saved on this node and lost when the
+  removal arrives. So an edit's success means saved here, never saved everywhere. Dagda advises the adapter to watch the
+  space (`Heads::watch`), read the edited key again when its head moves, and report an edit found removed as lost. Not
+  built: it goes with the adapter, as a line in the log naming the administrator.
 - Administrators carried over from another store, if a tool for that is ever written: the identity comes from the old
   record, not at random, and is put expecting the key absent, so that two nodes doing it make one.
 

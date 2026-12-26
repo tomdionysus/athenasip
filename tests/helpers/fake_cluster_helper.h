@@ -170,9 +170,17 @@ class FakeCluster {
     return found == _copies[index].end() ? std::nullopt : _value(found->second);
   }
 
+  bool _removed_for_good(std::size_t index, const At& at) const {
+    const auto found = _copies[index].find(at);
+    return ClusterStore::removal_is_final(at.first) && found != _copies[index].end() && !found->second.value;
+  }
+
   Status _commit(std::size_t index, const std::vector<ClusterStore::Write>& writes) {
     std::lock_guard<std::mutex> lock(_mutex);
     if (!_founded) return _not_founded<Status>();
+    for (const auto& write : writes) {
+      if (write.value && _removed_for_good(index, {write.space, write.key})) return Status::failure("a removed key is never written again in this space");
+    }
     for (const auto& write : writes) _write(index, {write.space, write.key}, write.value, write.seconds);
     return Status::success();
   }

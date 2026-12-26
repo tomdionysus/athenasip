@@ -120,6 +120,17 @@ still change; corrections go through the coordinating session):
 - Dagda's `context_v10.h` has no merged space of small values yet: opened by name with its merge rule (Dagda's step 6),
   a decided change in one and a lease in a decided space (its step 10). `commit`, `read` and `walk` wait on step 6.
 
+- A space's options are fixed when Dagda founds it, and opening it later with another tombstone policy is refused, empty
+  or not (Dagda, 2026-12-26, relayed; read in its code at `da2dbe748`, not run). So the adapter names them all at the
+  founding: `ConcurrentRule::later_write_wins` for every merged space, since the default is `keep_both` and the port promises
+  the later write; and for `administrators` also `tombstone_wins` and `TombstonePolicy::never`. A space founded wrongly
+  can only be replaced by a new one. We have none yet: `dagda://` has never run.
+- A put on a key removed for good must come back as a failure, not a success: an edit of an administrator can race the
+  removal. The adapter's test asks for it. Dagda says a put that expects the key absent is refused; what a plain put
+  answers is asked.
+- Administrators carried over from another store, if a tool for that is ever written: the identity comes from the old
+  record, not at random, and is put expecting the key absent, so that two nodes doing it make one.
+
 Tests: `tests/datastores/datastore_contract_test.cpp`, the same cases on `memory://` and on this driver over the fake;
 `tests/datastores/dagda_datastore_test.cpp`, what a split does. The tests of the other drivers stay as they are.
 

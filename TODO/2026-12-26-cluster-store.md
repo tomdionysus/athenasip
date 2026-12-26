@@ -39,7 +39,8 @@ or several sets, so nothing here waits on 4.7's several-keys rule.
 - Records found by a random identity, the name an attribute. Moving existing subscriber ids waits on the maintainer.
 - The store's state, readable and told: a node not founded answers phones 503 and refuses `--add-user`, naming the
   command that founds. Written, not yet compiled: `Datastore::state()`, the gate in `Core::process_message`, and the
-  refusal in `main.cpp`, which has no test and names `athenasip --found`, a command that comes with founding.
+  refusal (`cli::needs_founded`), which names `athenasip --found`, a command that comes with founding: no release
+  before it.
 
 `redis://` and `memory://` stay, and stay whole: they give the same answers where the case can arise in them.
 

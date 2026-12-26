@@ -48,6 +48,18 @@ TEST(CliTest, TheVersionCanBeAskedFor) {
   EXPECT_TRUE(parse_of({"-h"}).help);
 }
 
+// Before the cluster is founded the server may start; a command that needs the store is refused, naming the way out.
+TEST(CliTest, OnlyACommandOnTheStoreNeedsTheClusterFounded) {
+  using athenasip::cli::needs_founded;
+  EXPECT_FALSE(needs_founded(parse_of({})));
+  EXPECT_FALSE(needs_founded(parse_of({"--config", "/etc/athenasip/config.yaml"})));
+  EXPECT_TRUE(needs_founded(parse_of({"--add-user", "root"})));
+  EXPECT_TRUE(needs_founded(parse_of({"--reset-password", "root"})));
+  EXPECT_TRUE(needs_founded(parse_of({"--explain", "invite.txt"})));
+  EXPECT_TRUE(needs_founded(parse_of({"--check-trunks"})));
+  EXPECT_NE(athenasip::cli::kNotFounded.find("athenasip --found"), std::string::npos);
+}
+
 // An unknown option, or one missing its value, is an error rather than ignored.
 TEST(CliTest, WhatIsNotUnderstoodIsRefused) {
   const auto unknown = parse_of({"--colour=green"});

@@ -69,6 +69,15 @@ struct Options {
   std::string error;
 };
 
+// What a node says while its cluster is not founded.
+inline const std::string kNotFounded = "the cluster is not founded: run athenasip --found on one of its nodes first";
+
+// Whether these options are a command that reads or writes the store and exits. The server itself starts without a
+// founded cluster and answers 503 until it is; a command has nothing to work on.
+inline bool needs_founded(const Options& options) {
+  return options.check_trunks || !options.explain.empty() || !options.add_user.empty() || !options.reset_password.empty();
+}
+
 // `settings` are those that may be given as flags (config_reader).
 inline Options parse(int argc, char* argv[], const std::vector<dannan::config::Setting>& settings = {}) {
   Options options;

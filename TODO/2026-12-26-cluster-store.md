@@ -21,7 +21,7 @@ or several sets, so nothing here waits on 4.7's several-keys rule.
 | `bindings` | merged, expiring | `<subscriber id>/<binding>` | Call-ID and CSeq are the node's own guard on REGISTER; so is node and flow when a connection closes |
 | `calls` | merged | `o/<id>` open, `h/<ended>/<id>` ended, `s/<address of record>/<id>` | Record and index keys in one commit |
 | `subscriptions` | merged, expiring | `<presentity>/<id>`, `n/<node>/<id>` | |
-| `publications` | merged, with decided calls | `<presentity>/<entity>` | A first PUBLISH is merged; one with SIP-If-Match is decided, and is answered 412 with the reason in a header when no majority is there |
+| `publications` | merged, with decided calls | `<presentity>/<entity>` | A first PUBLISH is merged; one with SIP-If-Match is decided, and is answered 412 with `Warning: 399 <node> "no_majority"` when no majority is there (RFC 3326 lets `Reason` into a response only where its code says so, and 412 does not; `Warning` is RFC 3261 20.43) |
 | `counters` | merged | `<name>/<node>` | Each node writes its own cell, a read sums them. How a window starts across nodes is open |
 | `reoffers` | merged, expiring | `<subscriber id>/<profile>/<node>` | Own cell for each node |
 | `leases` | decided | `trunk/<trunk id>` 90 s, `takeover/<node>` 60 s | Longest term 90 s |

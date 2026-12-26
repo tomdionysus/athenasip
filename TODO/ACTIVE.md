@@ -11,11 +11,27 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
 
 1. Conform to the cluster design, draft 4f, before other work: `TODO/2026-12-26-cluster-store.md` has the mapping, the
    shape of the contract's changes and the order of work, on `feature/cluster-store` (worktree `build/cluster`, off
-   `feature/binding-close`). Its step 1 is in hand; no code is written yet. We answered every draft "no objection". The
+   `feature/binding-close`). Its step 1 is written and
+   uncommitted there, not yet compiled or run: contract version 26, the registrar, both drivers, PUBLISH, their tests and
+   the docs. `build/flows/cluster-step1.sh` is queued since 15:02Z for two cores on corvus-neptune or corvus-mars
+   (`step1`; output in `build/flows/cluster-step1.out`) and runs it red (`build/flows/red-cluster/`, the tree before
+   the code) and then green with the whole suite, from
+   the frozen copy `build/flows/green-cluster/`: what is written in the worktree after 15:02Z is not in it, so commit
+   step 1 from that copy's files. That suite covers
+   `feature/binding-close` too, which this branch contains. Commit it when green, then
+   the plan's step 2: the `ClusterStore` port (`src/datastores/cluster_store.h`) and its fake
+   (`tests/helpers/fake_cluster_helper.h`) with the fake's own tests
+   (`tests/datastores/cluster_store_test.cpp`) are written there, in the frozen copy too, not
+   compiled. They go in a commit of their own. In hand after them, nothing written yet: the JSON form of the records
+   moves out of `redis_datastore.cpp` (its `_serialise_*`, `_parse_*`, `json_*`, `parse_location`) into
+   `src/datastores/records.{h,cpp}` as a pure move, a commit by itself; then the `dagda://` driver over `ClusterStore`,
+   tests first: the shared datastore cases, then the split cases.
+   We answered every draft "no objection". The
    several-keys rule (its 4.7) is not to be built on until its model passes; we do not need it.
-2. Beside it, because step 1 edits the same files: `feature/binding-close` (with node-b's mend) is being built on
-   corvus-mars and its whole suite run once, since 14:47Z (`build/flows/green-mars.sh`, output in
-   `build/flows/green-close.out`; the script releases the claim). Then the Redis tests' red, the record, and its merge.
+2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is
+   not repeated; item 1's green suite is its gate. When that passes: judge any test that closes a stream channel against
+   the binding decision, run the Redis tests' red still owed (`build/flows/spin-again.sh`), put the counts in
+   `TODO/COMPLETED.md`, merge both branches into `develop` and push.
 3. Everything else below waits behind these.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
@@ -286,6 +302,11 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-26, ours) **A conditional PUBLISH no majority can decide is answered 412 with `Warning: 399 <node>
+  "no_majority"`**, because the client then publishes anew, which needs no majority; `Warning` and not `Reason`, which
+  RFC 3326 keeps out of a 412.
+- (2026-12-26, ours) **One JSON form for the records**, shared by `redis://` and `dagda://`
+  (`src/datastores/records.{h,cpp}`), so a field added to a record is added once.
 - (2026-12-25) **Admin interfaces** (the maintainer, relayed by the coordinating session): "Generally, admin interfaces
   shouldn't care what they're served under. Especially, because the individual admin interfaces should really be just
   containers for the admin plugin for that system - the plugins can be combined in Tir Admin." And: "they're expected to

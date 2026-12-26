@@ -22,10 +22,11 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    (`step1`; output in `build/flows/cluster-step1.out`). It runs the first two commits red
    (`build/flows/red-cluster/`) and then green with the whole suite, from the frozen copy
    `build/flows/green-cluster/`; that suite covers `feature/binding-close` too. The records' move is not in the copy
-   and is to be built and run with the driver. Next: the `dagda://` driver over `ClusterStore`, its keys and
-   rules settled in the mapping ("The seam"), tests first: the shared datastore cases, then the split cases. The tests
-   are written (`tests/datastores/datastore_contract_test.cpp`, `tests/datastores/dagda_datastore_test.cpp`,
-   `tests/helpers/datastore_records_helper.h`); the driver is being written. The adapter waits on Dagda's release with
+   and is to be built and run with the driver. Written, never compiled: the `dagda://` driver over `ClusterStore`, its keys and
+   rules in the mapping ("The seam"), with `src/datastores/turns.h` and its tests (`tests/datastores/datastore_contract_test.cpp`, `tests/datastores/dagda_datastore_test.cpp`,
+   `tests/helpers/datastore_records_helper.h`). Next, once step 1's run has ended: its build, its named tests and the whole
+   suite once on a claimed machine. To ask Dagda, the coordinating session copied: how a value lapses, and the merge
+   rule of a merged space of small values. The adapter waits on Dagda's release with
    contract v2, founding on Dannan's; the headers of both can be read already (the mapping, "The seam").
    We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
    passes; we do not need it.

@@ -69,7 +69,7 @@ read; lease; states and events. One adapter speaks to Dagda and Dannan, one fake
 cut apart and rejoin. The composition root makes the adapter. `dannan://`, the event system, has a port of its own over
 Dannan's channels.
 
-The driver, `src/datastores/dagda_datastore.{h,cpp}`, as settled on 2026-12-26 before it was written:
+The driver, `src/datastores/dagda_datastore.{h,cpp}`, written on 2026-12-26 and not yet compiled:
 
 - It is constructed with the logger, the `ClusterStore`, and the wall clock as a function. It is not in the scheme
   registry until the adapter exists. `connect` answers the store's state, so a cluster not founded says so by its reason.
@@ -86,6 +86,7 @@ The driver, `src/datastores/dagda_datastore.{h,cpp}`, as settled on 2026-12-26 b
   key each. Two made apart under one name both stay and both are listed; the lowest
   identity answers by name. Deleting a name deletes all that is under it, for subscribers too, so that no second
   administrator of that name is left able to sign in. A trunk's status is keyed by the trunk's name.
+- A record handed over is serialised at the call, before anything is awaited: the caller goes on changing its own.
 - Every operation is one coroutine on the caller's executor (`boost::asio::awaitable`, nothing new to depend on): a
   walk, a read and a commit in sequence read as they run. A record that cannot be parsed is a failure, not a crash.
 - Calls: `h/<largest time less ended>/<id>`, so a walk gives the latest first, and `e/<id>` naming that key, because a

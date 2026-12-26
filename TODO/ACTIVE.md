@@ -49,9 +49,9 @@ node-b stays down until the contract 2 release, which carries the mend.
 Ruled by the maintainer on 2026-12-26, relayed: removing an administrator is final, even against a later edit made on a
 cut-off side; every other edit of one is merged, the later winning.
 
-Owed to the coordinating session: the answer on entries 120 to 125 (no objection; no seed read by us; the hold read as
-covering decided changes only, since our commits of several keys are merged). Sent twice on 2026-12-26 about 18:19Z, both
-unconfirmed. Entries 126 and 127 are in the file since (`bd7fcb47`) and not answered.
+Entries 120 to 125 were answered to the coordinating session at 18:24Z (no objection; the hold read as covering decided
+changes only, since our commits of several keys are merged: it says if that is wrong). Entries 126 and 127 are in the file
+since (`bd7fcb47`) and not answered.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
 The dated state below was written on 2026-12-25. Start a fresh session, and before its context passes about 200k

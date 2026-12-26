@@ -46,6 +46,10 @@ The releases of Dannan and Dagda on the 4f design replace the planned Dannan 0.1
 for the 4f line" (the maintainer, 2026-12-26, relayed). There is no patch release on the present pins, and AthenaSIP on
 node-b stays down until the contract 2 release, which carries the mend.
 
+Ruled by the maintainer on 2026-12-26, relayed: "Removal stops it". A node's settings never let in a token, credential or
+administrator the cluster's data shows as removed. We let nobody in from the settings (`http.api.tokens` is refused), and
+`--add-user` on a removed name makes a new administrator with a new identity, so nothing changes in the code.
+
 Ruled by the maintainer on 2026-12-26, relayed: removing an administrator is final, even against a later edit made on a
 cut-off side; every other edit of one is merged, the later winning.
 

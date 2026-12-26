@@ -157,7 +157,15 @@ Read 2026-12-26 (its changes from 4f, sha256 `6cbc000e`). Nothing written here c
 - `timed_out` is the one fault after which a write may yet land: it becomes `outcome_unknown`. `refused` carries the
   reason; any other fault means the call was not made, a plain failure.
 - `no_entry` naming our domain: this node was cut off when it first declared the domain and has not heard its identity.
-  The store is not ready until it has; phones get 503, as when not founded, and the log says which it is.
+  The store is not ready until it has; phones get 503, as when not founded, and the log says which it is. The adapter
+  answers `arriving` from `state()` and from every operation, never "nothing there". Checked 2026-12-26: only
+  `not_founded` was covered, so such a node would have refused to start, or answered from an empty store; mended with
+  `plugins::is_waiting`, not yet compiled.
+
+Entries 89 to 114 (sha256 `bfea9e73`) change nothing else here: `absent` covers a key removed as well as one never
+written, which is all `decide` asks; `cancelled` means nothing was sent, a plain failure. Administrators are merged, later
+write wins, as ours are. We do not need Dagda's adapter for the kit's `UserStore`: our administrators are in our own
+datastore contract, which must hold on `redis://` too, so ours would be written over that.
 
 ## Order
 

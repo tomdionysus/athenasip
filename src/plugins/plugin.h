@@ -47,7 +47,7 @@ enum class Reason {
   unsupported,           // the driver does not have the operation
   not_founded,           // the cluster's store has not been founded
   no_majority,           // too few nodes are in reach to decide
-  arriving,              // this node is still receiving what the store holds
+  arriving,              // what the store holds, or which store it is, has not reached this node yet
   lease_wait,            // no lease is given yet: `wait` says for how long
   directory_recovering,  // the store is finding out who holds what
   outcome_unknown,       // it may have happened or not: neither a yes nor a no
@@ -67,6 +67,10 @@ struct Status {
 
   explicit operator bool() const { return ok; }
 };
+
+// Whether a store in this state serves later with nothing changed on this node. Until then what it does not find may yet
+// be there, so nobody is told that it is not.
+inline bool is_waiting(const Status& state) { return !state.ok && (state.reason == Reason::not_founded || state.reason == Reason::arriving); }
 
 // The outcome of an operation that returns a value. A read that finds nothing succeeds
 // with an empty value; failure means the store could not answer.

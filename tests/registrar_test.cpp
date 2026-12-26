@@ -47,14 +47,14 @@ std::string digest_response_sha256(const std::string& ha1, const std::string& no
   return Util::sha256(ha1 + ":" + nonce + ":" + Util::sha256(method + ":" + uri));
 }
 
-// A node of a cluster nobody has founded yet, until `founded`.
-class UnfoundedDatastore : public datastores::MemoryDatastore {
+// A node whose cluster's store cannot be read here yet, for `reason`, until it is `ready`.
+class WaitingDatastore : public datastores::MemoryDatastore {
  public:
-  using MemoryDatastore::MemoryDatastore;
-  plugins::Status state() const override {
-    return founded ? plugins::Status::success() : plugins::Status::failure("not founded", plugins::Reason::not_founded);
-  }
-  bool founded = false;
+  explicit WaitingDatastore(plugins::Reason reason)
+      : MemoryDatastore(std::make_shared<MockLogger>(), std::make_shared<types::URL>("memory://")), reason(reason) {}
+  plugins::Status state() const override { return ready ? plugins::Status::success() : plugins::Status::failure("not yet", reason); }
+  const plugins::Reason reason;
+  bool ready = false;
 };
 
 struct Fixture : CoreFixture {
@@ -845,7 +845,7 @@ TEST(RegistrarTest, AnAddressThatKeepsGuessingIsBannedAndThenNotAnswered) {
 // RFC 3261 21.5.4: a node that cannot serve yet says so, and when to try again.
 TEST(RegistrarTest, APhoneIsAnswered503UntilTheClusterIsFounded) {
   Fixture f;
-  auto store = std::make_shared<UnfoundedDatastore>(std::make_shared<MockLogger>(), std::make_shared<types::URL>("memory://"));
+  auto store = std::make_shared<WaitingDatastore>(plugins::Reason::not_founded);
   f.core->datastore = store;
 
   f.receive(f.channel, f.register_request());
@@ -853,8 +853,24 @@ TEST(RegistrarTest, APhoneIsAnswered503UntilTheClusterIsFounded) {
   ASSERT_NE(refused, nullptr);
   EXPECT_TRUE(refused->header->contains("Retry-After"));
 
-  store->founded = true;
+  store->ready = true;
   f.receive(f.channel, f.register_request("", "", "", "z9hG4bK-founded"));
+  EXPECT_EQ(f.responses_with(f.connection, 503).size(), 1u);
+}
+
+// A node cut off when its cluster first declared its data knows of no subscriber: that is not a 404.
+TEST(RegistrarTest, APhoneIsAnswered503UntilTheClustersDataHasReachedTheNode) {
+  Fixture f;
+  auto store = std::make_shared<WaitingDatastore>(plugins::Reason::arriving);
+  f.core->datastore = store;
+
+  f.receive(f.channel, f.register_request());
+  auto refused = f.response_with(f.connection, 503);
+  ASSERT_NE(refused, nullptr);
+  EXPECT_TRUE(refused->header->contains("Retry-After"));
+
+  store->ready = true;
+  f.receive(f.channel, f.register_request("", "", "", "z9hG4bK-arrived"));
   EXPECT_EQ(f.responses_with(f.connection, 503).size(), 1u);
 }
 

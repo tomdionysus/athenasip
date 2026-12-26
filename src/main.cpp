@@ -376,14 +376,16 @@ int main(int argc, char* argv[]) {
   const auto datastore_connected =
       connect_and_wait([&datastore](plugins::Executor on, plugins::StatusHandler handler) { datastore->connect(std::move(on), std::move(handler)); });
 
-  // Not founded: the node starts and answers phones 503 until it is, but nothing can be read or written for a command.
-  if (datastore_connected.reason == plugins::Reason::not_founded) {
+  // Not founded, or its data not here yet: the node starts and answers phones 503 until it is, but nothing can be read or
+  // written for a command.
+  if (plugins::is_waiting(datastore_connected)) {
+    const auto why = datastore_connected.reason == plugins::Reason::not_founded ? cli::kNotFounded : datastore_connected.error;
     if (cli::needs_founded(options)) {
-      std::cerr << "athenasip: " << cli::kNotFounded << "\n";
+      std::cerr << "athenasip: " << why << "\n";
       datastore->close();
       return 1;
     }
-    logger->warn("Phones are answered 503, as " + cli::kNotFounded);
+    logger->warn("Phones are answered 503, as " + why);
   } else if (!datastore_connected.ok) {
     logger->error("Datastore Connection Failed: " + cli::redacted(config->db_url) + " - " + datastore_connected.error);
     return -3;

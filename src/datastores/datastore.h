@@ -49,7 +49,7 @@ class Datastore : public plugins::Plugin {
   virtual void close() = 0;
   virtual bool is_connected() const = 0;
 
-  // Whether the store can serve, and why not. A cluster not founded says so here, and phones are answered 503.
+  // Whether the store can serve, and why not. While it waits (plugins::is_waiting) phones are answered 503.
   virtual plugins::Status state() const { return is_connected() ? plugins::Status::success() : plugins::Status::failure("not connected"); }
 
  protected:

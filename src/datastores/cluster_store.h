@@ -64,7 +64,9 @@ class ClusterStore {
   // asked. `lease_wait` says no lease is given yet, and for how long.
   virtual void lease(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds, plugins::Handler<bool> handler) = 0;
 
-  // Whether this node can serve, and if not the reason: `not_founded` until the cluster is.
+  // Whether this node can serve, and if not the reason: `not_founded` until the cluster is, `arriving` until this node has
+  // heard which store is the cluster's (Dannan's `no_entry`). An operation fails with the same reason meanwhile: it never
+  // answers that nothing is there.
   virtual plugins::Status state() const = 0;
 
   // Calls `changed` on the executor at every change of state, until the store is destroyed.

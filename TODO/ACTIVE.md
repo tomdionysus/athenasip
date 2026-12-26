@@ -20,7 +20,7 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    - The `ClusterBus` port, its fake and the `dannan://` event system over it.
    - `cli::found` over the port `cli::Founder`; the `--found` flag comes with the adapter, and no release before it.
 
-   In progress since 17:45Z: `build/flows/cluster-step1.sh` on corvus-mars (output `build/flows/cluster-step1.out`). It
+   In progress since 17:41Z: `build/flows/cluster-step1.sh` on corvus-mars (output `build/flows/cluster-step1.out`). It
    runs up to `25608a8` red (`build/flows/red-cluster/`), then green with the whole suite (`build/flows/green-cluster/`),
    and that suite covers `feature/binding-close` too. Queued for corvus-neptune: `build/flows/cluster-driver.sh`, the
    build, the named tests and the suite once for all the rest, over `build/flows/green-driver/` (refreshed at `b741098`;

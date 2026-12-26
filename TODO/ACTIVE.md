@@ -9,7 +9,7 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4g (no objection up to its entry 131, read on sha256 `f3dba9e4`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
+1. Conform to the cluster design, draft 4g (no objection up to its entry 134, read on sha256 `dac72932`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
    the order. It is on `feature/cluster-store` (worktree `build/cluster`, off `feature/binding-close`, which it
    contains). Written, and none of it compiled or run yet:
    - Contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs (`d265cbc`).
@@ -53,7 +53,7 @@ administrator the cluster's data shows as removed. We let nobody in from the set
 Ruled by the maintainer on 2026-12-26, relayed: removing an administrator is final, even against a later edit made on a
 cut-off side; every other edit of one is merged, the later winning.
 
-Entries up to 131 are answered: no objection, no condition. The hold does not cover our merged commits of several keys
+Entries up to 134 are answered: no objection, no condition. The hold does not cover our merged commits of several keys
 (Dannan, 2026-12-26, relayed); it stands for the engine's own decided changes over several keys or sets, and we make none.
 We read no seed, so 128 asks nothing of us, and we rename nothing that is claimed by name. A register's value kept aside is
 logged and never applied. Dagda refuses a put on a key this node

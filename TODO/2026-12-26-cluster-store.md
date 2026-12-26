@@ -136,7 +136,11 @@ still change; corrections go through the coordinating session):
   built: it goes with the adapter, as a line in the log naming the administrator.
 - Administrators carried over from another store, if a tool for that is ever written: the identity comes from the old
   record, not at random, and is put expecting the key absent, so that two nodes doing it make one. The design's entry 132
-  (announced 2026-12-26, not read yet) has it done once, by the node that ran the founding act.
+  has it done once, by the node that ran the founding act: a second node doing it later could put an old password back
+  under a new stamp.
+- A decided value handed over (entry 134) is logged and answered "leave it", whatever its place in the order: a trunk's
+  lease from another founding means nothing here, and a publication's phone publishes anew. The answer must be given, since
+  the hand-over is kept until it is.
 
 Tests: `tests/datastores/datastore_contract_test.cpp`, the same cases on `memory://` and on this driver over the fake;
 `tests/datastores/dagda_datastore_test.cpp`, what a split does. The tests of the other drivers stay as they are.

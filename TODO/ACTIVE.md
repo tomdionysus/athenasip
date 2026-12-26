@@ -9,12 +9,13 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4f, before other work: `TODO/2026-12-26-cluster-store.md` has the mapping and
-   the order of work. We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on
-   until its model passes; we do not need it.
-2. Beside it, because step 1 edits the same files: the suite on `feature/binding-close` (with node-b's mend), then its
-   merge. The wait for jupiter's cores was cancelled at the stop and jupiter has been down since 11:47Z on 2026-12-26, so
-   the tree is built again on whichever machine is free.
+1. Conform to the cluster design, draft 4f, before other work: `TODO/2026-12-26-cluster-store.md` has the mapping, the
+   shape of the contract's changes and the order of work, on `feature/cluster-store` (worktree `build/cluster`, off
+   `feature/binding-close`). Its step 1 is in hand; no code is written yet. We answered every draft "no objection". The
+   several-keys rule (its 4.7) is not to be built on until its model passes; we do not need it.
+2. Beside it, because step 1 edits the same files: `feature/binding-close` (with node-b's mend) is being built on
+   corvus-mars and its whole suite run once, since 14:47Z (`build/flows/green-mars.sh`, output in
+   `build/flows/green-close.out`; the script releases the claim). Then the Redis tests' red, the record, and its merge.
 3. Everything else below waits behind these.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
@@ -39,11 +40,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   and its state is below. It is released on the maintainer's yes.
 - In progress: a binding goes when its connection closes (A binding outlives the connection it was made on, below), on
   `feature/binding-close` (worktree `build/dtmf`), with node-b's mend merged into it. The new binding tests ran red against
-  stub bodies on jupiter (2026-12-25): 10 failed as they should, 6 that guard bindings which stay passed. Both together
-  are to be built, then the whole suite once. The first build ran on without its claim, so its container was paused at 73%
-  at 20:04Z; jupiter went down at 20:14Z and came back at 20:41Z (cause not known), which removed the container but not the
-  objects. The whole suite is still to run. Then the Redis tests' red, the record, the
-  merge into `develop`, and the four things for node-b taken to the coordinating session together.
+  stub bodies on jupiter (2026-12-25): 10 failed as they should, 6 that guard bindings which stay passed. Its suite is
+  item 2 above. After the merge into `develop`, the four things for node-b go to the coordinating session together.
 - In progress beside it: `--print-config` masks its secrets, on `feature/print-config-mask` (worktree `build/mask`, off
   `develop`). Tests, code and docs are written, uncommitted, and nothing is built or run yet: `build/flows/red-mask/`
   (`src`, `tests`, stub bodies) red, then the worktree green, whole suite, after the binding work has its result. The same

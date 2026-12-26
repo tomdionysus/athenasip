@@ -41,6 +41,20 @@ or several sets, so nothing here waits on 4.7's several-keys rule.
 
 `redis://` and `memory://` stay, and stay whole: they give the same answers where the case can arise in them.
 
+Found by reading, not yet proved by a test: `src/trunk_registrar.cpp:185` registers the trunk when the lease request
+fails, so a store that fails makes every node register at once. `src/notifier.cpp:540-629` answers a PUBLISH refresh with a
+get, a put under the new tag and a delete of the old, so two refreshes of one tag can both succeed (RFC 3903 6 lets one).
+
+The shape for step 1:
+
+- `Reason` on `Status` and `Result` in `src/plugins/plugin.h`, `failed` when none is given, `unsupported` in place of
+  searching the text for "does not support" (`src/trunk_registrar.cpp:165`).
+- The trunk registrar registers when the lease is held, or when the store names itself as having no leases. When the
+  answer is refused or not known, a node that held the lease carries on until that lease ends, counted from when its
+  request was sent, then drops the trunk without unregistering.
+- `presence_replace(old id, record, seconds)`, one step in each driver: false when the old publication is gone or
+  has lapsed, which is a 412.
+
 ## The seam
 
 `dagda://` is written over one port of ours, `ClusterStore`: merged commit, read and walk; decided change and strict

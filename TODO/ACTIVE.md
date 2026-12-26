@@ -9,7 +9,9 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4g (answered "no objection" up to its entry 114, on sha256 `bfea9e73`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
+1. Conform to the cluster design, draft 4g (no objection up to its entry 114, on sha256 `bfea9e73`; four sends of that answer
+   to the coordinating session on 2026-12-26 came back unconfirmed: send it again, with where our administrators are kept
+   and the mend `9501fb5`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
    the order. It is on `feature/cluster-store` (worktree `build/cluster`, off `feature/binding-close`, which it
    contains). Written, and none of it compiled or run yet:
    - Contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs (`d265cbc`).

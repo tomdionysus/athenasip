@@ -27,6 +27,12 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    the scheduler asked for its cores: only its red (`build/flows/red-cluster/`, the tests its script names) is still to
    run, after this one, since a session has one wait at a time.
 
+   Found by reading, not mended: creating a realm, subscriber, trunk or administrator over the API answers 409 "already
+   exists" for every failure (`_fail` in `provisioning_api.cpp`, `users_api.cpp`, `trunks_api.cpp`), so an unknown outcome
+   or a store out of reach is reported as a taken name. The mend is a `Reason` for "exists" from every driver, 503 or 500
+   for the rest; it belongs in contract version 26, before that is released. Failed reads are right: never a 404, and
+   health answers 503 while the store waits.
+
    Waiting: the adapters on the releases of Dagda and Dannan with contract version 2 (the headers can be read already),
    founding on Dannan's found act. The several-keys rule (4.7) is not to be built on until its model passes; we do not
    need it.

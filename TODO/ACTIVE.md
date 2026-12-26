@@ -20,11 +20,11 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    - The `ClusterBus` port, its fake and the `dannan://` event system over it.
    - `cli::found` over the port `cli::Founder`; the `--found` flag comes with the adapter, and no release before it.
 
-   In progress: `build/flows/cluster-step1.sh`, queued since 15:02Z for two cores on corvus-neptune or corvus-mars
-   (output `build/flows/cluster-step1.out`). It runs up to `25608a8` red (`build/flows/red-cluster/`), then green with
-   the whole suite (`build/flows/green-cluster/`), and that suite covers `feature/binding-close` too. Next, when it has
-   ended: `build/flows/cluster-driver.sh`, the build, the named tests and the suite once for all the rest, over
-   `build/flows/green-driver/` (refreshed at `b741098`; no source has changed since).
+   In progress since 17:45Z: `build/flows/cluster-step1.sh` on corvus-mars (output `build/flows/cluster-step1.out`). It
+   runs up to `25608a8` red (`build/flows/red-cluster/`), then green with the whole suite (`build/flows/green-cluster/`),
+   and that suite covers `feature/binding-close` too. Queued for corvus-neptune: `build/flows/cluster-driver.sh`, the
+   build, the named tests and the suite once for all the rest, over `build/flows/green-driver/` (refreshed at `b741098`;
+   no source has changed since).
 
    Waiting: the adapters on the releases of Dagda and Dannan with contract version 2 (the headers can be read already),
    founding on Dannan's found act. The several-keys rule (4.7) is not to be built on until its model passes; we do not

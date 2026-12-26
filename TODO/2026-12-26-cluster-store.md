@@ -143,6 +143,10 @@ prefix; be told when a member becomes silent, departed or present; the store's k
 - `connect` answers the port's state, except that a node not founded connects, with itself only: its events reach its
   own subscribers, and `is_connected` stays false until the founding. Not in the scheme registry until the adapter exists.
 
+The adapter, from `cluster.h` (read whole 2026-12-26): `state` from `Cluster::states()`; `watch` from the events
+`peer_in_reach` and `peer_out_of_reach`, subscribed first and then the members `reach()` gives, and after
+`some_may_be_missed` from `reach()` again; publish and subscribe from `dannan::Channels`.
+
 Tests first, over the fake: the shared cases of `local://`; a filter across nodes; a late subscriber's state; a joiner's
 states; the will on a cut, none on a clean close; one delivery to each subscriber; a rejoin replaces the `down`.
 

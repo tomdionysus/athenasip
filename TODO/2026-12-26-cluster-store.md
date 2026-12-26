@@ -69,6 +69,30 @@ read; lease; states and events. One adapter speaks to Dagda and Dannan, one fake
 cut apart and rejoin. The composition root makes the adapter. `dannan://`, the event system, has a port of its own over
 Dannan's channels.
 
+The driver, `src/datastores/dagda_datastore.{h,cpp}`, as settled on 2026-12-26 before it was written:
+
+- It is constructed with the logger, the `ClusterStore`, and the wall clock as a function. It is not in the scheme
+  registry until the adapter exists. `connect` answers the store's state, so a cluster not founded says so by its reason.
+- Parts of a key are escaped (`%` and `/`), since a SIP user part may hold a `/`.
+- An operation that reads and then writes waits its turn behind others on the same record in this node; nothing but a
+  decided call guards it against another node.
+- A record and its index keys are always written together, unchanged ones too, so after a split they carry the same
+  time and one is not kept without the other. A reader skips an index key whose record is gone.
+- Realms: an update writes only the items that changed. A realm is there while its `name` item is; creating one clears
+  items an earlier one left.
+- Two subscribers under one name: the lowest ID answers, the same on every node, until an operator removes one.
+- Calls: `h/<largest time less ended>/<id>`, so a walk gives the latest first, and `e/<id>` naming that key, because a
+  call is asked for by ID alone. Both are written with the retention as their lifetime.
+- Presence, both kinds: the contract finds and removes a record by ID alone, so `r/<id>` is the record, with
+  `a/<presentity>/<id>` and `n/<node>/<id>` as indexes. This replaces the two rows in the table above.
+- `presence_replace` decides the removal of `r/<old id>` against the value read, then commits the new record. A node
+  that dies between the two loses the publication; its client is answered 412 at its next refresh and publishes anew.
+- Counters: a node making its cell takes the end of a cell already there, so the cells of one window lapse together.
+  Two sides of a split that both start a window have one each until both lapse.
+
+Tests: `tests/datastores/datastore_contract_test.cpp`, the same cases on `memory://` and on this driver over the fake;
+`tests/datastores/dagda_datastore_test.cpp`, what a split does. The tests of the other drivers stay as they are.
+
 ## Order
 
 1. The contract's changes above, tests first, on `memory://` and `redis://`.

@@ -6,7 +6,19 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
+lifted at 14:41Z, for every project, both through the coordinating session. The order now:
+
+1. Conform to the cluster design, draft 4f, before other work: `TODO/2026-12-26-cluster-store.md` has the mapping and
+   the order of work. We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on
+   until its model passes; we do not need it.
+2. Beside it, because step 1 edits the same files: the suite on `feature/binding-close` (with node-b's mend), then its
+   merge. The wait for jupiter's cores was cancelled at the stop and jupiter has been down since 11:47Z on 2026-12-26, so
+   the tree is built again on whichever machine is free.
+3. Everything else below waits behind these.
+
+Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
+The dated state below was written on 2026-12-25. Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: hosted CI passed in full on `20eebc0`, which is `develop` (run 51774022800, 2026-12-25). Push again only when the last
@@ -30,9 +42,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   stub bodies on jupiter (2026-12-25): 10 failed as they should, 6 that guard bindings which stay passed. Both together
   are to be built, then the whole suite once. The first build ran on without its claim, so its container was paused at 73%
   at 20:04Z; jupiter went down at 20:14Z and came back at 20:41Z (cause not known), which removed the container but not the
-  objects. A wait for two of jupiter's cores is queued; when it is granted, `build/flows/green-now.sh <worktree>
-  close-green` finishes the build, runs the suite and releases the claim (log
-  `/root/athenasip-repin/build-close-green.log`). Then the Redis tests' red, the record, the
+  objects. The whole suite is still to run. Then the Redis tests' red, the record, the
   merge into `develop`, and the four things for node-b taken to the coordinating session together.
 - In progress beside it: `--print-config` masks its secrets, on `feature/print-config-mask` (worktree `build/mask`, off
   `develop`). Tests, code and docs are written, uncommitted, and nothing is built or run yet: `build/flows/red-mask/`
@@ -267,6 +277,14 @@ was silently skipped, a TURN username no browser could use.
    already allow for it.
 
 ## Decisions
+
+- **(2026-12-26, relayed by the coordinating session) The cluster design, draft 4f, is what every project conforms to first.**
+  "the focus is on building out and integrating with the new Dannan/Dagda structure. All Tir projects must conform to it
+  ASAP." The stable parts are built while the several-keys rule is modelled ("Build stable parts, model 4.7").
+- **(2026-12-26, relayed) A PUBLISH with SIP-If-Match is decided, so it needs a majority; a cut-off node takes first
+  publications only.** We answer 412 with the reason in a header, so that a phone publishes afresh. REGISTER's Call-ID and
+  CSeq are each node's own guard, since every REGISTER carries them.
+- **(2026-12-26, relayed) No exception for a set of one member:** what it decided while cut off counts as decided.
 
 Dated, and not reopened without asking.
 

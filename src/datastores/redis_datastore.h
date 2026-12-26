@@ -206,7 +206,6 @@ class RedisDatastore : public Datastore {
   static std::string _reoffer_index_key();
   static std::string _session_key(const std::string& token_hash);
   static std::string _call_key(const std::string& call_id);
-  static std::shared_ptr<types::Subscriber> _parse_subscriber(const std::string& value, std::shared_ptr<types::SIPIdentity> identity);
 
   static std::string _realm_index_key();
   static std::string _subscriber_index_key(const std::string& realm_name);
@@ -224,7 +223,6 @@ class RedisDatastore : public Datastore {
   static std::string _presence_key(types::PresenceRecord::Kind kind, const std::string& id);
   static std::string _presence_aor_index_prefix(types::PresenceRecord::Kind kind);
   static std::string _presence_node_index_prefix();
-  static std::string _serialise_presence(const types::PresenceRecord& record);
 
   // A binding to remove if it names this node and flow: the record as last read, empty for none, and how often it has
   // changed under the attempt.
@@ -261,7 +259,6 @@ class RedisDatastore : public Datastore {
     int tries = 0;
   };
   void _presence_replacement(PresenceReplacement change, plugins::Executor on, plugins::Handler<bool> handler);
-  static std::optional<types::PresenceRecord> _parse_presence(const std::string& value);
 
   void _call_write(const std::shared_ptr<Call>& call, bool create, plugins::Executor on, plugins::StatusHandler handler);
   void _calls_to_history(const std::vector<std::shared_ptr<Call>>& ended);
@@ -277,20 +274,9 @@ class RedisDatastore : public Datastore {
   // reaches its own expiry leaves its hash behind here; the listing side removes it.
   static std::string _session_index_key(const std::string& username);
 
-  static std::string _serialise_realm(const std::shared_ptr<types::Realm>& realm);
-  static std::string _serialise_user(const std::shared_ptr<types::User>& user);
-  static std::string _serialise_session(const types::Session& session);
-  static std::string _serialise_subscriber(const std::shared_ptr<types::Subscriber>& subscriber);
-  static std::string _serialise_call(const std::shared_ptr<Call>& call);
-
-  std::shared_ptr<types::Realm> _parse_realm(const std::string& value) const;
-  std::shared_ptr<types::User> _parse_user(const std::string& value) const;
-  std::shared_ptr<types::Session> _parse_session(const std::string& value) const;
-
   // Both deletes need this, and it must not go through the public operation: user_delete
   // has already answered whether there was a user to delete.
   void _session_delete_all_for(std::string key, std::function<void(RedisError)> done);
-  std::shared_ptr<Call> _parse_call(const std::string& value) const;
 
   std::string _duration_ms(std::chrono::high_resolution_clock::time_point start) const;
   RedisError _not_connected_error() const;

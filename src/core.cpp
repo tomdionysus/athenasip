@@ -868,6 +868,14 @@ void Core::process_message(std::shared_ptr<SIPMessage> message) {
     return;
   }
 
+  // Until the cluster is founded there are no realms or subscribers to answer from, and a 404 or a 500 would tell a phone
+  // to stop trying.
+  if (datastore && datastore->state().reason == plugins::Reason::not_founded) {
+    _logger->warn("The cluster is not founded - 503");
+    _send_status(message, 503, "Service Unavailable", 5);
+    return;
+  }
+
   _server_transaction_start(message);
 }
 

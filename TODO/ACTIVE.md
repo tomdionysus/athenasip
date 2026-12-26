@@ -25,8 +25,10 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    and is to be built and run with the driver. Written, never compiled: the `dagda://` driver over `ClusterStore`, its keys and
    rules in the mapping ("The seam"), with `src/datastores/turns.h` and its tests (`tests/datastores/datastore_contract_test.cpp`, `tests/datastores/dagda_datastore_test.cpp`,
    `tests/helpers/datastore_records_helper.h`). Next, once step 1's run has ended: its build, its named tests and the whole
-   suite once on a claimed machine. To ask Dagda, the coordinating session copied: how a value lapses, and the merge
-   rule of a merged space of small values. The adapter waits on Dagda's release with
+   suite once on a claimed machine. The script is `build/flows/cluster-driver.sh`
+   over a frozen copy `build/flows/green-driver/` (refresh it from HEAD first). Dagda has answered on expiry and the merge
+   (the mapping, "The seam"). The 503 of a node whose cluster is not
+   founded is written too, never compiled; its refusal of `--add-user` has no test yet. The adapter waits on Dagda's release with
    contract v2, founding on Dannan's; the headers of both can be read already (the mapping, "The seam").
    We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
    passes; we do not need it.

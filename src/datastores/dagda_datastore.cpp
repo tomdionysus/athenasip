@@ -229,11 +229,10 @@ bool DagdaDatastore::configure(const YAML::Node& own_root, const Config& system)
 bool DagdaDatastore::health() const { return is_connected(); }
 
 void DagdaDatastore::connect(plugins::Executor on, plugins::StatusHandler handler) {
+  // Open whatever the state: a node started before its cluster is founded serves once it is.
+  _opened = true;
   auto state = _store->state();
-  if (state.ok) {
-    _opened = true;
-    _logger->info("Connected");
-  }
+  if (state.ok) _logger->info("Connected");
   _complete(std::move(on), std::move(handler), std::move(state));
 }
 
@@ -242,6 +241,8 @@ void DagdaDatastore::close() {
 }
 
 bool DagdaDatastore::is_connected() const { return _opened && _store->state().ok; }
+
+plugins::Status DagdaDatastore::state() const { return _store->state(); }
 
 template <typename Answer>
 Answer DagdaDatastore::_failure(const std::exception_ptr& error, const char* operation) const {

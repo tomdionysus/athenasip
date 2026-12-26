@@ -38,7 +38,8 @@ or several sets, so nothing here waits on 4.7's several-keys rule.
 - A conditional publication: replace this one only if its entity tag is still this one.
 - Records found by a random identity, the name an attribute. Moving existing subscriber ids waits on the maintainer.
 - The store's state, readable and told: a node not founded answers phones 503 and refuses `--add-user`, naming the
-  command that founds.
+  command that founds. Written, not yet compiled: `Datastore::state()`, the gate in `Core::process_message`, and the
+  refusal in `main.cpp`, which has no test and names `athenasip --found`, a command that comes with founding.
 
 `redis://` and `memory://` stay, and stay whole: they give the same answers where the case can arise in them.
 
@@ -76,8 +77,9 @@ The driver, `src/datastores/dagda_datastore.{h,cpp}`, written on 2026-12-26 and 
 - Parts of a key are escaped (`%` and `/`), since a SIP user part may hold a `/`.
 - An operation that reads and then writes waits its turn behind others on the same record in this node; nothing but a
   decided call guards it against another node.
-- A record and its index keys are always written together, unchanged ones too, so after a split they carry the same
-  time and one is not kept without the other. A reader skips an index key whose record is gone.
+- A record and its index keys are always written together, unchanged ones too. An index key only one side of a split
+  knew can still outlive the merge, so a reader skips one whose record is gone or no longer says what the key says. Such
+  a key of an open call (`s/`) has no lifetime and stays as litter.
 - Realms: an update writes only the items that changed. A realm is there while its `name` item is; creating one clears
   items an earlier one left.
 - Two subscribers under one name: the lowest ID answers, the same on every node, until the operator deletes
@@ -86,6 +88,12 @@ The driver, `src/datastores/dagda_datastore.{h,cpp}`, written on 2026-12-26 and 
   key each. Two made apart under one name both stay and both are listed; the lowest
   identity answers by name. Deleting a name deletes all that is under it, for subscribers too, so that no second
   administrator of that name is left able to sign in. A trunk's status is keyed by the trunk's name.
+- What Dagda answered (2026-12-26, `docs/guide/registers.md` there): the merge is for each key alone, the later HLC stamp
+  kept, then the node id; a commit of several keys can be split by it, since a key only the earlier side wrote stays. A
+  delete is a write, remembered 30 days. So every index is checked against its record on read, and a call's `o` and `e`
+  are written by every write of it. A lifetime is an absolute time on the writer's clock, ended by each reader's own
+  clock; a rewrite replaces it. Known there and to be mended: a lapsed value with the later stamp can beat an older live
+  one at a merge. A node away longer than 30 days has its unseen writes handed to the host (`LateDataPort`, not built).
 - A record handed over is serialised at the call, before anything is awaited: the caller goes on changing its own.
 - Every operation is one coroutine on the caller's executor (`boost::asio::awaitable`, nothing new to depend on): a
   walk, a read and a commit in sequence read as they run. A record that cannot be parsed is a failure, not a crash.
@@ -110,7 +118,6 @@ still change; corrections go through the coordinating session):
   adapter keeps each one it holds. `cluster/cluster.h` has the founding act and the states.
 - Dagda's `context_v10.h` has no merged space of small values yet: opened by name with its merge rule (Dagda's step 6),
   a decided change in one and a lease in a decided space (its step 10). `commit`, `read` and `walk` wait on step 6.
-- To ask Dagda, with the coordinating session copied: how a value lapses, and the merge rule of such a space.
 
 Tests: `tests/datastores/datastore_contract_test.cpp`, the same cases on `memory://` and on this driver over the fake;
 `tests/datastores/dagda_datastore_test.cpp`, what a split does. The tests of the other drivers stay as they are.

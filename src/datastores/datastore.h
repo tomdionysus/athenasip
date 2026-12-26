@@ -49,6 +49,9 @@ class Datastore : public plugins::Plugin {
   virtual void close() = 0;
   virtual bool is_connected() const = 0;
 
+  // Whether the store can serve, and why not. A cluster not founded says so here, and phones are answered 503.
+  virtual plugins::Status state() const { return is_connected() ? plugins::Status::success() : plugins::Status::failure("not connected"); }
+
  protected:
   // Why presence_replace refuses this record, or nothing: the same in every driver.
   static std::string _replacement_refusal(types::PresenceRecord::Kind kind, const std::string& old_id, const std::optional<types::PresenceRecord>& record,

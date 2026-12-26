@@ -47,6 +47,7 @@ class DagdaDatastore : public Datastore, public std::enable_shared_from_this<Dag
   void connect(plugins::Executor on, plugins::StatusHandler handler) override;
   void close() override;
   bool is_connected() const override;
+  plugins::Status state() const override;
 
   void realm_get_by_name(plugins::Executor on, std::string realm_name, plugins::Handler<std::shared_ptr<types::Realm>> handler) override;
   void realm_create(plugins::Executor on, std::shared_ptr<types::Realm> realm, plugins::StatusHandler handler) override;

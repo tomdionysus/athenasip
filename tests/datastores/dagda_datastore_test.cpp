@@ -87,8 +87,8 @@ TEST_F(UnfoundedDagdaDatastoreTest, NothingIsServedUntilTheClusterIsFounded) {
   EXPECT_FALSE(node(0).user_create(stored::user("ada")));
 
   _cluster.found();
-  EXPECT_TRUE(node(0).connect());
-  EXPECT_TRUE(node(0).is_connected());
+  EXPECT_TRUE(node(0).is_connected()) << "a node already running serves once the cluster is founded";
+  EXPECT_TRUE(node(0).driver()->state().ok);
   EXPECT_TRUE(node(0).user_create(stored::user("ada")));
   node(0).close();
   EXPECT_FALSE(node(0).is_connected());

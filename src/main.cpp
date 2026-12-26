@@ -375,7 +375,16 @@ int main(int argc, char* argv[]) {
   const auto datastore_connected =
       connect_and_wait([&datastore](plugins::Executor on, plugins::StatusHandler handler) { datastore->connect(std::move(on), std::move(handler)); });
 
-  if (!datastore_connected.ok) {
+  // Not founded: the node starts and answers phones 503 until it is, but nothing can be read or written for a command.
+  if (datastore_connected.reason == plugins::Reason::not_founded) {
+    const std::string refusal = "the cluster is not founded: run athenasip --found on one of its nodes first";
+    if (!options.explain.empty() || !options.reset_password.empty() || !options.add_user.empty()) {
+      std::cerr << "athenasip: " << refusal << "\n";
+      datastore->close();
+      return 1;
+    }
+    logger->warn("Phones are answered 503, as " + refusal);
+  } else if (!datastore_connected.ok) {
     logger->error("Datastore Connection Failed: " + cli::redacted(config->db_url) + " - " + datastore_connected.error);
     return -3;
   }

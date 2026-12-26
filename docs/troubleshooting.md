@@ -56,7 +56,8 @@ client uses the transport and port the node listens on.
 | 482 | `Request has been here before with nothing changed - 482` | A routing loop: the request came back to this node unchanged. |
 | 483 | `Max-Forwards exhausted - 483` | The request passed through too many servers, usually a loop between two of them. Check what routes to what. |
 | 488 | `<uri> refused the offer it was made - offering the other profile` | The callee refused the kind of media offered; the node tries the other kind once. A 488 that reaches the caller means the second offer was refused too, or there was no other kind to offer: the builtin relay offers plain RTP only. See [Media](media.md). |
-| 500 | (from the callee's side) | The node never sends 503 for a call. A 503 from the next server is tried against the next DNS target, and if none is left it reaches the caller as 500. |
+| 500 | (from the callee's side) | The node never passes on a 503 for a call. A 503 from the next server is tried against the next DNS target, and if none is left it reaches the caller as 500. |
+| 503 | Service Unavailable, with `Retry-After` | The node holds `sip.max_transactions` transactions, or its cluster is not founded: the log says which. |
 
 A callee with several devices: they are tried one at a time, newest registration first.
 A device that keeps ringing holds the others back until the caller gives up or the node's

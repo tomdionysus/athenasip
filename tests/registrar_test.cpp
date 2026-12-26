@@ -16,12 +16,14 @@
 #include <ctime>
 
 #include "digest.h"
+#include "datastores/memory_datastore.h"
 #include "events/topics.h"
 #include "headers/authorization_header.h"
 #include "headers/sip_identity_header.h"
 #include "headers/uint_header.h"
 #include "helpers/bus_heard_helper.h"
 #include "helpers/core_fixture_helper.h"
+#include "types/url.h"
 #include "util.h"
 
 using namespace athenasip;
@@ -44,6 +46,16 @@ std::string digest_response(const std::string& ha1, const std::string& nonce, co
 std::string digest_response_sha256(const std::string& ha1, const std::string& nonce, const std::string& method, const std::string& uri) {
   return Util::sha256(ha1 + ":" + nonce + ":" + Util::sha256(method + ":" + uri));
 }
+
+// A node of a cluster nobody has founded yet, until `founded`.
+class UnfoundedDatastore : public datastores::MemoryDatastore {
+ public:
+  using MemoryDatastore::MemoryDatastore;
+  plugins::Status state() const override {
+    return founded ? plugins::Status::success() : plugins::Status::failure("not founded", plugins::Reason::not_founded);
+  }
+  bool founded = false;
+};
 
 struct Fixture : CoreFixture {
   std::shared_ptr<MockConnection> connection;
@@ -828,6 +840,22 @@ TEST(RegistrarTest, AnAddressThatKeepsGuessingIsBannedAndThenNotAnswered) {
   f.receive(f.channel, f.register_request(f.credentials(f.fresh_nonce()), "", "", "z9hG4bK-after-ban"));
   EXPECT_EQ(Fixture::written(f.connection).size(), before);
   EXPECT_TRUE(f.store->location_list(7).empty());
+}
+
+// RFC 3261 21.5.4: a node that cannot serve yet says so, and when to try again.
+TEST(RegistrarTest, APhoneIsAnswered503UntilTheClusterIsFounded) {
+  Fixture f;
+  auto store = std::make_shared<UnfoundedDatastore>(std::make_shared<MockLogger>(), std::make_shared<types::URL>("memory://"));
+  f.core->datastore = store;
+
+  f.receive(f.channel, f.register_request());
+  auto refused = f.response_with(f.connection, 503);
+  ASSERT_NE(refused, nullptr);
+  EXPECT_TRUE(refused->header->contains("Retry-After"));
+
+  store->founded = true;
+  f.receive(f.channel, f.register_request("", "", "", "z9hG4bK-founded"));
+  EXPECT_EQ(f.responses_with(f.connection, 503).size(), 1u);
 }
 
 // A guess spread over many addresses closes the address of record to strangers, answered 403 with Retry-After,

@@ -31,6 +31,7 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    founded is written too, with tests, never compiled. So is the `dannan://` event system over
    its port `ClusterBus` (the mapping, "The event system"). The adapter waits on Dagda's release with
    contract v2, founding on Dannan's; the headers of both can be read already (the mapping, "The seam").
+   `athenasip --found` is written over a port, without its flag; how it reaches a running node was put to Dannan.
    We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
    passes; we do not need it.
 2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is
@@ -39,6 +40,11 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    `TODO/COMPLETED.md`, and ask the maintainer, through the coordinating session, for the merge into `develop` of only
    what that suite covered.
 3. Everything else below waits behind these.
+
+The releases of Dannan and Dagda on the 4f design replace the planned Dannan 0.16.0 and Dagda 0.9.0 (the maintainer,
+2026-12-26 16:00Z, relayed), so AthenaSIP moves its pins once, to contract version 2. Where this file says Dannan
+0.16.0 or 0.17.0, read that release, and check there what it carries. Asked of the coordinating session: whether
+node-b's mend, which needs neither, may still be released before it on the present pins.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
 The dated state below was written on 2026-12-25. Start a fresh session, and before its context passes about 200k

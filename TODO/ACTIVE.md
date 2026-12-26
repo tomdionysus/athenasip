@@ -9,31 +9,26 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4f (4g is out for answers; ours is "no objection"), before other work: `TODO/2026-12-26-cluster-store.md` has the mapping, the
-   shape of the contract's changes and the order of work. It is on `feature/cluster-store` (worktree `build/cluster`,
-   off `feature/binding-close`, which it contains), none of it compiled yet:
-   - Step 1, `d265cbc`: contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs.
-   - Step 2 begun, `25608a8`: the `ClusterStore` port (`src/datastores/cluster_store.h`), its fake
-     (`tests/helpers/fake_cluster_helper.h`) and the fake's tests (`tests/datastores/cluster_store_test.cpp`).
-   - The records' JSON form moved out of `redis_datastore.cpp` into `src/datastores/records.{h,cpp}`, with
-     `tests/datastores/records_test.cpp`, a commit of its own after those two.
+1. Conform to the cluster design, draft 4f (4g is out for answers; ours is "no objection", with two sentences asked for
+   on the operator's route), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
+   the order. It is on `feature/cluster-store` (worktree `build/cluster`, off `feature/binding-close`, which it
+   contains). Written, and none of it compiled or run yet:
+   - Contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs (`d265cbc`).
+   - The `ClusterStore` port, its fake and the `dagda://` driver over it; the records' JSON form in
+     `src/datastores/records.{h,cpp}`; the datastore contract tests.
+   - Phones answered 503 and store commands refused while the cluster is not founded.
+   - The `ClusterBus` port, its fake and the `dannan://` event system over it.
+   - `cli::found` over the port `cli::Founder`; the `--found` flag comes with the adapter, and no release before it.
 
    In progress: `build/flows/cluster-step1.sh`, queued since 15:02Z for two cores on corvus-neptune or corvus-mars
-   (`step1`; output in `build/flows/cluster-step1.out`). It runs the first two commits red
-   (`build/flows/red-cluster/`) and then green with the whole suite, from the frozen copy
-   `build/flows/green-cluster/`; that suite covers `feature/binding-close` too. The records' move is not in the copy
-   and is to be built and run with the driver. Written, never compiled: the `dagda://` driver over `ClusterStore`, its keys and
-   rules in the mapping ("The seam"), with `src/datastores/turns.h` and its tests (`tests/datastores/datastore_contract_test.cpp`, `tests/datastores/dagda_datastore_test.cpp`,
-   `tests/helpers/datastore_records_helper.h`). Next, once step 1's run has ended: its build, its named tests and the whole
-   suite once on a claimed machine. The script is `build/flows/cluster-driver.sh`
-   over a frozen copy `build/flows/green-driver/` (refresh it from HEAD first). Dagda has answered on expiry and the merge
-   (the mapping, "The seam"). The 503 of a node whose cluster is not
-   founded is written too, with tests, never compiled. So is the `dannan://` event system over
-   its port `ClusterBus` (the mapping, "The event system"). The adapter waits on Dagda's release with
-   contract v2, founding on Dannan's; the headers of both can be read already (the mapping, "The seam").
-   `athenasip --found` is written over a port, without its flag; how it reaches a running node was put to Dannan.
-   We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
-   passes; we do not need it.
+   (output `build/flows/cluster-step1.out`). It runs up to `25608a8` red (`build/flows/red-cluster/`), then green with
+   the whole suite (`build/flows/green-cluster/`), and that suite covers `feature/binding-close` too. Next, when it has
+   ended: `build/flows/cluster-driver.sh`, the build, the named tests and the suite once for all the rest, over
+   `build/flows/green-driver/` (refreshed at `b741098`; no source has changed since).
+
+   Waiting: the adapters on the releases of Dagda and Dannan with contract version 2 (the headers can be read already),
+   founding on Dannan's found act. The several-keys rule (4.7) is not to be built on until its model passes; we do not
+   need it.
 2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is
    not repeated; item 1's green suite is its gate. When that passes: judge any test that closes a stream channel against
    the binding decision, run the Redis tests' red still owed (`build/flows/spin-again.sh`), put the counts in
@@ -304,6 +299,9 @@ was silently skipped, a TURN username no browser could use.
    already allow for it.
 
 ## Decisions
+
+- (2026-12-26, relayed) AthenaSIP's next release is the one on contract version 2, and node-b's mend goes out in it:
+  "Wait for the 4f line". No patch release on the present pins; AthenaSIP on node-b stays down until then.
 
 - **(2026-12-26, relayed by the coordinating session) The cluster design, draft 4f, is what every project conforms to first.**
   "the focus is on building out and integrating with the new Dannan/Dagda structure. All Tir projects must conform to it

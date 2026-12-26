@@ -167,6 +167,11 @@ written, which is all `decide` asks; `cancelled` means nothing was sent, a plain
 write wins, as ours are. We do not need Dagda's adapter for the kit's `UserStore`: our administrators are in our own
 datastore contract, which must hold on `redis://` too, so ours would be written over that.
 
+Entries 115 to 119 (sha256 `cbe832b1`) change nothing here either: we claim no name by a decided call, and what an adopter
+held decided for us is a lease of 90 s at most or a conditional PUBLISH, which the phone sends again. Whether removing an
+administrator is final against a later edit made on a cut-off side is with the maintainer; ours are one record each under
+a random identity, as asked meanwhile.
+
 ## Order
 
 1. The contract's changes above, tests first, on `memory://` and `redis://`.

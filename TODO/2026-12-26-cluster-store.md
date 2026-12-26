@@ -170,7 +170,9 @@ Read 2026-12-26 (its changes from 4f, sha256 `6cbc000e`). Nothing written here c
    Written, not compiled: `cli::found` over the port `cli::Founder` (`src/cli_found.h`): exit 0 founded, 3 founded
    already, 1 otherwise. The adapter is `Operator::found_here`. The flag is added with it, not before. The
    command reaches a node that is running and waiting over that node's own loopback listener, proving itself by the
-   node's key (draft 4g, section 5), so it must run as a user who can read that key. Asked: that the library carries the
-   asking half, for our own command to use, and how the command finds the listener.
+   node's key (draft 4g, section 5), so it must run as a user who can read that key. Put to Dannan: that the library
+   carries the asking half, for our own command to use, and that the route is always on loopback, its port read from the
+   state directory. Hosts may register acts of their own on it (the maintainer, 2026-12-26, relayed). `--add-user` and
+   `--reset-password` will need that: a second process cannot open the store of a node that is running.
 5. node-b and node-c, each on the maintainer's yes. A new store beside Redis; Redis is not touched, so going back is
    the old configuration. No tool copies records from Redis yet.

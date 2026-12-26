@@ -48,6 +48,10 @@ class ClusterStore {
 
   virtual ~ClusterStore() = default;
 
+  // Whether a removal in this space beats every other write of its key, whichever is later, and is remembered for good. An
+  // administrator removed on one side of a split stays removed. A key of such a space is never used again.
+  static bool removal_is_final(const std::string& space) { return space == "administrators"; }
+
   // Merged: all of the writes are seen on this node, or none.
   virtual void commit(plugins::Executor on, std::vector<Write> writes, plugins::StatusHandler handler) = 0;
 

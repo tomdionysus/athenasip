@@ -15,7 +15,7 @@ or several sets, so nothing here waits on 4.7's several-keys rule.
 |---|---|---|---|
 | `realms` | merged, later write wins | `<realm>/<item>` | One realm made on both sides of a split merges as one, item by item (3.3 to 3.7) |
 | `subscribers` | merged | `<lower-case host>/<user>/<id, 20 digits>` | One key each: nothing in the contract reads a subscriber by ID. Two made apart under one name are both kept; the API reports the clash |
-| `administrators` | merged | `<name>/<random identity>` | Must be creatable on a cut-off node |
+| `administrators` | merged | `<name>/<random identity>` | Must be creatable on a cut-off node. Declared so that a removal wins and is remembered for good (3.8); nothing else is kept here |
 | `sessions` | merged, expiring | `t/<token hash>`, `u/<administrator name>/<token hash>` | |
 | `trunks` | merged | `<name>/<random identity>` | |
 | `trunk_status` | merged | `<trunk name>` | Written by the lease's holder |
@@ -168,9 +168,14 @@ write wins, as ours are. We do not need Dagda's adapter for the kit's `UserStore
 datastore contract, which must hold on `redis://` too, so ours would be written over that.
 
 Entries 115 to 119 (sha256 `cbe832b1`) change nothing here either: we claim no name by a decided call, and what an adopter
-held decided for us is a lease of 90 s at most or a conditional PUBLISH, which the phone sends again. Whether removing an
-administrator is final against a later edit made on a cut-off side is with the maintainer; ours are one record each under
-a random identity, as asked meanwhile.
+held decided for us is a lease of 90 s at most or a conditional PUBLISH, which the phone sends again.
+
+Entries 120 to 125 (sha256 `19a0ca64`): removing an administrator is final (the maintainer, 2026-12-26). The driver's keys
+fit already, the port says it (`ClusterStore::removal_is_final`), and the adapter declares the space so. We seed no
+administrator from a node's settings: the first is made by `--add-user` after the founding, once. The hold on changes over
+several keys or sets (4.7) does not touch us: our commits are merged, key by key, and are read as if they can split. One
+edge: a session made on the cut-off side for a removed administrator outlives the join until it expires, and is of no use
+unless that name is made again meanwhile.
 
 ## Order
 

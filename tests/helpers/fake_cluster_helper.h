@@ -122,6 +122,10 @@ class FakeCluster {
 
   static void _later(Copy& copy, const At& at, const Held& held) {
     auto& now = copy[at];
+    if (now.written > 0 && ClusterStore::removal_is_final(at.first) && now.value.has_value() != held.value.has_value()) {
+      if (!held.value) now = held;
+      return;
+    }
     if (held.written > now.written) now = held;
   }
 
@@ -155,7 +159,7 @@ class FakeCluster {
     held.value = std::move(value);
     if (seconds > 0) held.ends = _now() + std::chrono::seconds(seconds);
     held.written = ++_writes;
-    for (const auto i : _reach(index)) _copies[i][at] = held;
+    for (const auto i : _reach(index)) _later(_copies[i], at, held);
   }
 
   std::optional<std::string> _value(const Held& held) const { return held.ends && *held.ends <= _now() ? std::nullopt : held.value; }

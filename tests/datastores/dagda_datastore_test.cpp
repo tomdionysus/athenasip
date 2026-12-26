@@ -179,6 +179,23 @@ TEST_F(DagdaDatastoreTest, TwoSubscribersMadeApartUnderOneNameAreBothKept) {
   EXPECT_FALSE(node(0).subscriber_get(std::make_shared<types::SIPIdentity>(kAlice)));
 }
 
+// Removing an administrator is final, however late the edit made elsewhere; adding the name again makes another.
+TEST_F(DagdaDatastoreTest, AnAdministratorRemovedOnOneSideStaysRemoved) {
+  ASSERT_TRUE(node(0).user_create(stored::user("ada", "one")));
+  cut();
+  ASSERT_TRUE(node(0).user_delete("ada"));
+  ASSERT_TRUE(node(1).user_update(stored::user("ada", "two")));
+  _cluster.join();
+
+  for (std::size_t i = 0; i < 3; ++i) {
+    EXPECT_FALSE(node(i).user_get("ada"));
+    EXPECT_TRUE(node(i).user_list().empty());
+  }
+  EXPECT_FALSE(node(1).user_update(stored::user("ada", "three")));
+  EXPECT_TRUE(node(1).user_create(stored::user("ada", "four")));
+  EXPECT_TRUE(node(0).user_get("ada"));
+}
+
 TEST_F(DagdaDatastoreTest, DeletingAnAdministratorLeavesNoSecondOneOfThatName) {
   cut();
   ASSERT_TRUE(node(0).user_create(stored::user("ada", "one")));

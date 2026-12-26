@@ -9,7 +9,7 @@ update them as files move.
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
-1. Conform to the cluster design, draft 4g (no objection up to its entry 119, on sha256 `cbe832b1`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
+1. Conform to the cluster design, draft 4g (no objection up to its entry 125, on sha256 `19a0ca64`), before other work. `TODO/2026-12-26-cluster-store.md` has the mapping, the ports' shape and
    the order. It is on `feature/cluster-store` (worktree `build/cluster`, off `feature/binding-close`, which it
    contains). Written, and none of it compiled or run yet:
    - Contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs (`d265cbc`).
@@ -22,7 +22,7 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
 
    Queued for corvus-neptune: `build/flows/cluster-driver.sh` (output `build/flows/cluster-driver.out`): the 503 test red
    over `build/flows/red-driver/`, then the new code's named tests and the whole suite once over
-   `build/flows/green-driver/` (equal to `9501fb5`). It holds step 1's changes and `feature/binding-close`, so its suite
+   `build/flows/green-driver/` (equal to the branch's head). It holds step 1's changes and `feature/binding-close`, so its suite
    is the green of all three. Step 1's own run (`build/flows/cluster-step1.sh`) was stopped at 17:53Z, about 16% built, when
    the scheduler asked for its cores: only its red (`build/flows/red-cluster/`, the tests its script names) is still to
    run, after this one, since a session has one wait at a time.
@@ -34,8 +34,7 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    health answers 503 while the store waits.
 
    Waiting: the adapters on the releases of Dagda and Dannan with contract version 2 (the headers can be read already),
-   founding on Dannan's found act. The several-keys rule (4.7) is not to be built on until its model passes; we do not
-   need it.
+   founding on Dannan's found act. The several-keys rule (4.7) is on hold until its model passes; we do not need it.
 2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is
    not repeated; item 1's green suite is its gate. When that passes: judge any test that closes a stream channel against
    the binding decision, run the Redis tests' red still owed (`build/flows/spin-again.sh`), put the counts in
@@ -48,6 +47,9 @@ The releases of Dannan and Dagda on the 4f design replace the planned Dannan 0.1
 0.16.0 or 0.17.0, read that release, and check there what it carries. node-b's mend waits for it too: "Wait
 for the 4f line" (the maintainer, 2026-12-26, relayed). There is no patch release on the present pins, and AthenaSIP on
 node-b stays down until the contract 2 release, which carries the mend.
+
+Ruled by the maintainer on 2026-12-26, relayed: removing an administrator is final, even against a later edit made on a
+cut-off side; every other edit of one is merged, the later winning.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
 The dated state below was written on 2026-12-25. Start a fresh session, and before its context passes about 200k

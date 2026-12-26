@@ -6,6 +6,18 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
+**Stood down (2026-12-26, about 19:40Z), on the maintainer's order**, relayed by the coordinating session, for every project
+but four. Start nothing until that session says work starts again. Nothing of ours runs, waits or holds cores.
+On resuming, in this order:
+
+- Queue the driver run again: `sh build/flows/cluster-driver.sh > build/flows/cluster-driver.out 2>&1` in the background. Its
+  frozen trees are ready; the green one's `src` and `tests` equal `84e2ada`, and only documents changed after it.
+- Then item 1 below as written: judge the counts, send them and the release diff to the coordinating session, and run
+  step 1's red and the Redis red still owed.
+- Push to GitHub only; the forge refuses pushes until the coordinating session says it is mended.
+- Left as they were, uncommitted and never compiled: `build/mask` (`feature/print-config-mask`) and `build/sdk`
+  (`feature/sdk-headers`). Both wait behind item 1.
+
 **Resume here (2026-12-26).** All development was stopped on the maintainer's order early on 2026-12-26 and the stop was
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
@@ -20,9 +32,9 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    - The `ClusterBus` port, its fake and the `dannan://` event system over it.
    - `cli::found` over the port `cli::Founder`; the `--found` flag comes with the adapter, and no release before it.
 
-   Queued for corvus-neptune: `build/flows/cluster-driver.sh` (output `build/flows/cluster-driver.out`): the 503 test
+   To run on corvus-neptune, its wait cancelled at the stand-down: `build/flows/cluster-driver.sh` (output `build/flows/cluster-driver.out`): the 503 test
    and the taken-name tests red over `build/flows/red-driver/`, then the new code's named tests and the whole suite once over
-   `build/flows/green-driver/` (equal to the branch's head). It holds step 1's changes and `feature/binding-close`, so its suite
+   `build/flows/green-driver/` (its code equal to the branch's). It holds step 1's changes and `feature/binding-close`, so its suite
    is the green of all three. Step 1's own run (`build/flows/cluster-step1.sh`) was stopped at 17:53Z, about 16% built, when
    the scheduler asked for its cores: only its red (`build/flows/red-cluster/`, the tests its script names) is still to
    run, after this one, since a session has one wait at a time.

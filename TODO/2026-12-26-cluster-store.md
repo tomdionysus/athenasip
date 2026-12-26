@@ -1,7 +1,8 @@
 # AthenaSIP on the cluster design (draft 4f)
 
 2026-12-26. How our records, leases and events go onto Dannan and Dagda as the cluster design has them
-(`../dannan/build/cluster-design-draft4f-2026-12-26.md`; section numbers below are its own). Nothing here is built.
+(`../dannan/build/cluster-design-draft4f-2026-12-26.md`; section numbers below are its own). What is written so far
+is in `ACTIVE.md`, "Resume here"; nothing has run on a real cluster.
 Shapes and rates are in `2026-11-23-dagda-requirements.md`. Where that file differs (a log for calls, a lease both
 sides of a split can take), this one stands.
 

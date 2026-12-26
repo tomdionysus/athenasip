@@ -10,28 +10,26 @@ update them as files move.
 lifted at 14:41Z, for every project, both through the coordinating session. The order now:
 
 1. Conform to the cluster design, draft 4f, before other work: `TODO/2026-12-26-cluster-store.md` has the mapping, the
-   shape of the contract's changes and the order of work, on `feature/cluster-store` (worktree `build/cluster`, off
-   `feature/binding-close`). Its step 1 is written and
-   uncommitted there, not yet compiled or run: contract version 26, the registrar, both drivers, PUBLISH, their tests and
-   the docs. `build/flows/cluster-step1.sh` is queued since 15:02Z for two cores on corvus-neptune or corvus-mars
-   (`step1`; output in `build/flows/cluster-step1.out`) and runs it red (`build/flows/red-cluster/`, the tree before
-   the code) and then green with the whole suite, from
-   the frozen copy `build/flows/green-cluster/`: what is written in the worktree after 15:02Z is not in it, so commit
-   step 1 from that copy's files. That suite covers
-   `feature/binding-close` too, which this branch contains. Commit it when green, then
-   the plan's step 2: the `ClusterStore` port (`src/datastores/cluster_store.h`) and its fake
-   (`tests/helpers/fake_cluster_helper.h`) with the fake's own tests
-   (`tests/datastores/cluster_store_test.cpp`) are written there, in the frozen copy too, not
-   compiled. They go in a commit of their own. In hand after them, nothing written yet: the JSON form of the records
-   moves out of `redis_datastore.cpp` (its `_serialise_*`, `_parse_*`, `json_*`, `parse_location`) into
-   `src/datastores/records.{h,cpp}` as a pure move, a commit by itself; then the `dagda://` driver over `ClusterStore`,
-   tests first: the shared datastore cases, then the split cases.
-   We answered every draft "no objection". The
-   several-keys rule (its 4.7) is not to be built on until its model passes; we do not need it.
+   shape of the contract's changes and the order of work. It is on `feature/cluster-store` (worktree `build/cluster`,
+   off `feature/binding-close`, which it contains), in local commits, not pushed and none of it compiled yet:
+   - Step 1, `d265cbc`: contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs.
+   - Step 2 begun, `25608a8`: the `ClusterStore` port (`src/datastores/cluster_store.h`), its fake
+     (`tests/helpers/fake_cluster_helper.h`) and the fake's tests (`tests/datastores/cluster_store_test.cpp`).
+   - The records' JSON form moved out of `redis_datastore.cpp` into `src/datastores/records.{h,cpp}`, with
+     `tests/datastores/records_test.cpp`, a commit of its own after those two.
+
+   In progress: `build/flows/cluster-step1.sh`, queued since 15:02Z for two cores on corvus-neptune or corvus-mars
+   (`step1`; output in `build/flows/cluster-step1.out`). It runs the first two commits red
+   (`build/flows/red-cluster/`) and then green with the whole suite, from the frozen copy
+   `build/flows/green-cluster/`; that suite covers `feature/binding-close` too. The records' move is not in the copy
+   and is to be built and run with the driver. Next: the `dagda://` driver over `ClusterStore`, tests first: the shared
+   datastore cases, then the split cases. The adapter waits on Dagda's release with contract v2, founding on Dannan's.
+   We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
+   passes; we do not need it.
 2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is
    not repeated; item 1's green suite is its gate. When that passes: judge any test that closes a stream channel against
    the binding decision, run the Redis tests' red still owed (`build/flows/spin-again.sh`), put the counts in
-   `TODO/COMPLETED.md`, merge both branches into `develop` and push.
+   `TODO/COMPLETED.md`, merge into `develop` only what that suite covered, and push.
 3. Everything else below waits behind these.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.

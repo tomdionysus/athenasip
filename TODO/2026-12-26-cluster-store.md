@@ -32,8 +32,8 @@ or several sets, so nothing here waits on 4.7's several-keys rule.
 
 - A failure carries a named reason, not only text: at least `not_founded`, `no_majority`, `arriving`, `lease_wait`
   (with the time left), `directory_recovering`, and "outcome not known", which is neither yes nor no.
-- `lease` answers more than a bool: held (with its number and when it ends, counted from when the request was
-  sent), held elsewhere, refused by name, or not known. Only "held" lets a node register a trunk.
+- `lease` answers held, held elsewhere, or a failure with its reason. Only "held" lets a node register a trunk. It gives
+  no number, because nothing of ours uses one yet; the caller counts the lease's end from when it sent the request.
 - A conditional publication: replace this one only if its entity tag is still this one.
 - Records found by a random identity, the name an attribute. Moving existing subscriber ids waits on the maintainer.
 - The store's state, readable and told: a node not founded answers phones 503 and refuses `--add-user`, naming the
@@ -49,11 +49,17 @@ The shape for step 1:
 
 - `Reason` on `Status` and `Result` in `src/plugins/plugin.h`, `failed` when none is given, `unsupported` in place of
   searching the text for "does not support" (`src/trunk_registrar.cpp:165`).
-- The trunk registrar registers when the lease is held, or when the store names itself as having no leases. When the
-  answer is refused or not known, a node that held the lease carries on until that lease ends, counted from when its
-  request was sent, then drops the trunk without unregistering.
+- `API_VERSION` goes from 25 to 26, so plugin modules are rebuilt.
+- The trunk registrar registers when the lease is held, or when the store answers `unsupported`. It starts a timer of
+  `kLeaseSeconds` before each request; on "held" that timer replaces the registration's last one. When the answer is
+  refused or not known, or the trunks cannot be listed, a registration in place carries on until its timer ends, then is
+  dropped without unregistering, and none is started.
 - `presence_replace(old id, record, seconds)`, one step in each driver: false when the old publication is gone or
-  has lapsed, which is a 412.
+  has lapsed, which is a 412. A removal with If-Match is conditional too, so of two requests naming one tag only one
+  succeeds. In Redis it is one script that declares the old key, the new key and their indexes.
+- Tests: the registrar (`tests/trunk_registrar_test.cpp`), both drivers, `tests/datastores/redis_presence_scripts_test.cpp`
+  for the declared keys, and PUBLISH (`tests/notifier_publish_test.cpp`). `docs/redis-scripts.md`, `docs/plugins.md` and
+  `docs/design/presence.md` change with the code.
 
 ## The seam
 

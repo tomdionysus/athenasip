@@ -11,7 +11,7 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
 
 1. Conform to the cluster design, draft 4f, before other work: `TODO/2026-12-26-cluster-store.md` has the mapping, the
    shape of the contract's changes and the order of work. It is on `feature/cluster-store` (worktree `build/cluster`,
-   off `feature/binding-close`, which it contains), in local commits, not pushed and none of it compiled yet:
+   off `feature/binding-close`, which it contains), none of it compiled yet:
    - Step 1, `d265cbc`: contract version 26, the registrar, both drivers, PUBLISH, their tests and the docs.
    - Step 2 begun, `25608a8`: the `ClusterStore` port (`src/datastores/cluster_store.h`), its fake
      (`tests/helpers/fake_cluster_helper.h`) and the fake's tests (`tests/datastores/cluster_store_test.cpp`).
@@ -23,14 +23,17 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    (`build/flows/red-cluster/`) and then green with the whole suite, from the frozen copy
    `build/flows/green-cluster/`; that suite covers `feature/binding-close` too. The records' move is not in the copy
    and is to be built and run with the driver. Next: the `dagda://` driver over `ClusterStore`, its keys and
-   rules settled in the mapping ("The seam"), nothing of it written yet; tests first: the shared datastore cases, then
-   the split cases. The adapter waits on Dagda's release with contract v2, founding on Dannan's.
+   rules settled in the mapping ("The seam"), tests first: the shared datastore cases, then the split cases. The tests
+   are written (`tests/datastores/datastore_contract_test.cpp`, `tests/datastores/dagda_datastore_test.cpp`,
+   `tests/helpers/datastore_records_helper.h`); the driver is being written. The adapter waits on Dagda's release with
+   contract v2, founding on Dannan's; the headers of both can be read already (the mapping, "The seam").
    We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
    passes; we do not need it.
 2. `feature/binding-close` (with node-b's mend): its own run on corvus-mars gave way to Lugh at 15:01Z, 9% built, and is
    not repeated; item 1's green suite is its gate. When that passes: judge any test that closes a stream channel against
    the binding decision, run the Redis tests' red still owed (`build/flows/spin-again.sh`), put the counts in
-   `TODO/COMPLETED.md`, merge into `develop` only what that suite covered, and push.
+   `TODO/COMPLETED.md`, and ask the maintainer, through the coordinating session, for the merge into `develop` of only
+   what that suite covered.
 3. Everything else below waits behind these.
 
 Questions for the maintainer go to the coordinating session. `athenasip.com` is left alone, on the maintainer's direct word.
@@ -358,7 +361,8 @@ Dated, and not reopened without asking.
 - (2026-12-23) **Commits and pushes are made as the work needs them** (the maintainer: "commit and
   push when you need to"), without asking each time: finished, gated work on a feature branch, its
   merge into `develop`, and `develop`'s push. Tags, releases, `main` and deploys still wait for his
-  word each time.
+  word each time. Narrowed on 2026-12-26 ("Feature branches free", relayed by the coordinating session): `feature/*`
+  branches are committed and pushed freely; a merge into `develop` waits for his yes like the rest.
 - (2026-12-24) **The cluster CA and node certificates are ML-DSA-65 only** (the maintainer, choosing among
   three), from the release that moves to Dannan 0.15.0: `--ca-init` and `--ca-node` make nothing else, and
   `peers:` refuses P-256, with no `crypto::Relaxation`. The stack is post-quantum, and an exception would

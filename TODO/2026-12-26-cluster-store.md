@@ -97,6 +97,17 @@ The driver, `src/datastores/dagda_datastore.{h,cpp}`, as settled on 2026-12-26 b
 - Counters: a node making its cell takes the end of a cell already there, so the cells of one window lapse together.
   Two sides of a split that both start a window have one each until both lapse.
 
+The adapter's side, as the two projects' headers declare it on 2026-12-26 (nothing behind them runs yet, and names may
+still change; corrections go through the coordinating session):
+
+- Dannan's `cluster/registers.h`: `Registers::change` with `Expect::value_is` or `absent` is our `decide`; `declined`
+  is our false, `not_known` our `outcome_unknown`. `lease` counts its term from the sending, as ours does; its
+  `refused` carries the reason, with the time left for `lease_wait`. A `renew` takes the lease granted before, so the
+  adapter keeps each one it holds. `cluster/cluster.h` has the founding act and the states.
+- Dagda's `context_v10.h` has no merged space of small values yet: opened by name with its merge rule (Dagda's step 6),
+  a decided change in one and a lease in a decided space (its step 10). `commit`, `read` and `walk` wait on step 6.
+- To ask Dagda, with the coordinating session copied: how a value lapses, and the merge rule of such a space.
+
 Tests: `tests/datastores/datastore_contract_test.cpp`, the same cases on `memory://` and on this driver over the fake;
 `tests/datastores/dagda_datastore_test.cpp`, what a split does. The tests of the other drivers stay as they are.
 

@@ -14,18 +14,18 @@ or several sets, so nothing here waits on 4.7's several-keys rule.
 | Space | Kind | Keys | Notes |
 |---|---|---|---|
 | `realms` | merged, later write wins | `<realm>/<item>` | One realm made on both sides of a split merges as one, item by item (3.3 to 3.7) |
-| `subscribers` | merged | `s/<id>`, and `n/<address of record>/<id>` for the name | Random identity. Two subscribers made apart under one name keep both name keys, so neither is lost; the API reports the clash |
-| `administrators` | merged | as subscribers | Must be creatable on a cut-off node |
-| `sessions` | merged, expiring | `t/<token hash>`, `u/<administrator id>/<token hash>` | |
-| `trunks` | merged | as subscribers | |
-| `trunk_status` | merged | `<trunk id>` | Written by the lease's holder |
+| `subscribers` | merged | `<lower-case host>/<user>/<id, 20 digits>` | One key each: nothing in the contract reads a subscriber by ID. Two made apart under one name are both kept; the API reports the clash |
+| `administrators` | merged | `<name>/<random identity>` | Must be creatable on a cut-off node |
+| `sessions` | merged, expiring | `t/<token hash>`, `u/<administrator name>/<token hash>` | |
+| `trunks` | merged | `<name>/<random identity>` | |
+| `trunk_status` | merged | `<trunk name>` | Written by the lease's holder |
 | `bindings` | merged, expiring | `<subscriber id>/<binding>` | Call-ID and CSeq are the node's own guard on REGISTER; so is node and flow when a connection closes |
-| `calls` | merged | `o/<id>` open, `h/<ended>/<id>` ended, `s/<address of record>/<id>` | Record and index keys in one commit |
-| `subscriptions` | merged, expiring | `<presentity>/<id>`, `n/<node>/<id>` | |
-| `publications` | merged, with decided calls | `<presentity>/<entity>` | A first PUBLISH is merged; one with SIP-If-Match is decided, and is answered 412 with `Warning: 399 <node> "no_majority"` when no majority is there (RFC 3326 lets `Reason` into a response only where its code says so, and 412 does not; `Warning` is RFC 3261 20.43) |
+| `calls` | merged | `o/<id>` open, `h/<ended>/<id>` ended, `e/<id>` naming the `h` key, `s/<address of record>/<id>` | Record and index keys in one commit |
+| `subscriptions` | merged, expiring | `r/<id>`, `a/<presentity>/<id>`, `n/<node>/<id>` | |
+| `publications` | merged, with decided calls | as subscriptions | A first PUBLISH is merged; one with SIP-If-Match is decided, and is answered 412 with `Warning: 399 <node> "no_majority"` when no majority is there (RFC 3326 lets `Reason` into a response only where its code says so, and 412 does not; `Warning` is RFC 3261 20.43) |
 | `counters` | merged | `<name>/<node>` | Each node writes its own cell, a read sums them. How a window starts across nodes is open |
 | `reoffers` | merged, expiring | `<subscriber id>/<profile>/<node>` | Own cell for each node |
-| `leases` | decided | `trunk/<trunk id>` 90 s, `takeover/<node>` 60 s | Longest term 90 s |
+| `leases` | decided | `trunk/<trunk name>` 90 s, `takeover/<node>` 60 s | Longest term 90 s; the driver refuses a longer one |
 
 ## What our own contract must gain
 
@@ -83,15 +83,18 @@ The driver, `src/datastores/dagda_datastore.{h,cpp}`, as settled on 2026-12-26 b
 - Two subscribers under one name: the lowest ID answers, the same on every node, until the operator deletes
   the name and makes it again.
 - Users and trunks have no identity in our types, so the driver makes a random one at creation: `<name>/<identity>`, one
-  key each, in place of the subscribers' two. Two made apart under one name both stay and both are listed; the lowest
+  key each. Two made apart under one name both stay and both are listed; the lowest
   identity answers by name. Deleting a name deletes all that is under it, for subscribers too, so that no second
   administrator of that name is left able to sign in. A trunk's status is keyed by the trunk's name.
 - Every operation is one coroutine on the caller's executor (`boost::asio::awaitable`, nothing new to depend on): a
   walk, a read and a commit in sequence read as they run. A record that cannot be parsed is a failure, not a crash.
 - Calls: `h/<largest time less ended>/<id>`, so a walk gives the latest first, and `e/<id>` naming that key, because a
-  call is asked for by ID alone. Both are written with the retention as their lifetime.
+  call is asked for by ID alone. Both are written with the retention as their lifetime. Every write of a call puts or
+  drops all of its keys, and the history believes an `h` key only while `e/<id>` names it, so after a split a call is
+  in one list only.
 - Presence, both kinds: the contract finds and removes a record by ID alone, so `r/<id>` is the record, with
-  `a/<presentity>/<id>` and `n/<node>/<id>` as indexes. This replaces the two rows in the table above.
+  `a/<presentity>/<id>` and `n/<node>/<id>` as indexes, one space for each kind. A reader checks the record's own
+  presentity or node, so an index key left behind does no harm.
 - `presence_replace` decides the removal of `r/<old id>` against the value read, then commits the new record. A node
   that dies between the two loses the publication; its client is answered 412 at its next refresh and publishes anew.
 - Counters: a node making its cell takes the end of a cell already there, so the cells of one window lapse together.

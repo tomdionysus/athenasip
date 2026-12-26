@@ -126,19 +126,22 @@ Tests: `tests/datastores/datastore_contract_test.cpp`, the same cases on `memory
 ## The event system
 
 `dannan://` over a port of ours, `ClusterBus`, designed 2026-12-26 from Dannan's `docs/guide/delivery.md` and
-`membership.md`; nothing is written. The contract's drafts say nothing of messaging, so it stands on the channels Dannan
-has today. The port: publish a topic to whoever subscribes, this node included, with who missed it; subscribe to a
+`membership.md`, and written the same day: `src/events/cluster_bus.h`, `src/events/dannan_event_system.{h,cpp}`, the fake
+`tests/helpers/fake_bus_helper.h` and `tests/events/dannan_event_system_test.cpp`, none compiled yet. The contract's
+drafts say nothing of messaging, so it stands on the channels Dannan has today. The port: publish a topic to whoever subscribes, this node included, with who missed it; subscribe to a
 prefix; be told when a member becomes silent, departed or present; the store's kind of state. One adapter over
 `dannan::Channels` and `Nodes`; one fake of several nodes, cut apart and rejoined as `fake_cluster_helper.h` does.
 
 - A filter subscribes to its part before the first `+` or `#`, and `TopicFilter::matches` decides at the receiver.
 - Events go by `ordered`: one lost is lost, as our contract allows (the bus is never storage).
 - Retained state (`publish_state`: node status, trunk status) goes by `stream`. Each node keeps in memory the last
-  message of each such topic it heard and gives it to a later subscriber. A node sends its own again to a member that
-  becomes present, so a node that joins or returns has them. Nothing is stored.
+  message of each such topic it heard and gives it to a later subscriber. A node asks each member that comes
+  into reach for the states it sent and its will, once it is listening itself, so a node that joins or returns has them.
+  Nothing is stored. A state whose sender is away is not told to a node that joins meanwhile, which a broker would do.
 - The will: a node's peers hold it, sent with its states. When a member becomes silent or departed, each node gives its
   will to its own subscribers and keeps it as that topic's state. A clean `close` withdraws it first.
-- `connect` answers the port's state. A node not founded has itself only: its events reach its own subscribers.
+- `connect` answers the port's state, except that a node not founded connects, with itself only: its events reach its
+  own subscribers, and `is_connected` stays false until the founding. Not in the scheme registry until the adapter exists.
 
 Tests first, over the fake: the shared cases of `local://`; a filter across nodes; a late subscriber's state; a joiner's
 states; the will on a cut, none on a clean close; one delivery to each subscriber; a rejoin replaces the `down`.

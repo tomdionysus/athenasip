@@ -28,8 +28,8 @@ lifted at 14:41Z, for every project, both through the coordinating session. The 
    suite once on a claimed machine. The script is `build/flows/cluster-driver.sh`
    over a frozen copy `build/flows/green-driver/` (refresh it from HEAD first). Dagda has answered on expiry and the merge
    (the mapping, "The seam"). The 503 of a node whose cluster is not
-   founded is written too, with tests, never compiled. **Next to write: `ClusterBus`, its fake and
-   the `dannan://` event system** (the mapping, "The event system"). The adapter waits on Dagda's release with
+   founded is written too, with tests, never compiled. So is the `dannan://` event system over
+   its port `ClusterBus` (the mapping, "The event system"). The adapter waits on Dagda's release with
    contract v2, founding on Dannan's; the headers of both can be read already (the mapping, "The seam").
    We answered every draft "no objection". The several-keys rule (its 4.7) is not to be built on until its model
    passes; we do not need it.

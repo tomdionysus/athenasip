@@ -39,4 +39,9 @@ std::vector<std::string> unknown_config_keys(const YAML::Node& root, const plugi
 // first checked.
 std::vector<std::string> unknown_config_keys_in(const YAML::Node& root, const std::string& section, const plugins::Settings& settings);
 
+// A configuration as YAML with every setting marked secret masked: the password of a URL, which keeps the rest to say
+// where it goes, or the whole of any other value. An empty value is left, so what is unset still shows. What
+// `athenasip --print-config` prints unless --show-secrets is given.
+std::string masked_config_yaml(const std::string& yaml, const plugins::Settings& settings);
+
 }  // namespace athenasip

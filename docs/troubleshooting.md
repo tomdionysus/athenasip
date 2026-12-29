@@ -13,7 +13,7 @@ as the node writes them; `<...>` stands for the part that varies.
 | `athenasip --check` | Tries the datastore, event bus, media engine, routing scripts, every certificate and, in a cluster, each peer, and locates each trunk. Safe beside a running node. |
 | `athenasip --check-trunks` | Whether each trunk's carrier answers an OPTIONS, and how fast. Sends to the carriers, so it is not part of `--check`. |
 | `athenasip --explain FILE` | What the routing policy decides for a request, step by step, against the live data ([Scripting](scripting.md#trying-a-request)) |
-| `athenasip --print-config` | The configuration the node actually reads, with defaults filled in, and which file it came from. |
+| `athenasip --print-config` | The configuration the node actually reads, with defaults filled in, and which file it came from. Credentials are masked. |
 | `GET /api/v1/registrations` | Who is registered, from where, until when |
 | `GET /api/v1/calls` | Calls in progress on this node, with media packet counts |
 | `GET /api/v1/nodes` | The nodes this node knows of, and their status |

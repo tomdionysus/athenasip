@@ -12,6 +12,7 @@
 #include <sstream>
 
 #include "plugins/plugin_registry.h"
+#include "types/url.h"
 
 namespace athenasip {
 
@@ -609,6 +610,66 @@ std::vector<std::string> unknown_config_keys_in(const YAML::Node& root, const st
 
   unknown_in(node, section, by_key, settings, found);
   return found;
+}
+
+namespace {
+
+constexpr const char* kMask = "***";
+
+std::string masked(const std::string& value) {
+  if (value.empty()) return value;
+  if (value.find("://") == std::string::npos) return kMask;
+
+  types::URL url(value);
+  if (!url.password) return value;
+
+  url.password = kMask;
+  return url.to_string();
+}
+
+// Assigning through a node bound to the document writes the masked value into it.
+void mask(YAML::Node node, const std::string& entry_key) {
+  if (node.IsScalar()) {
+    node = masked(node.Scalar());
+    return;
+  }
+
+  if (!node.IsSequence()) return;
+  for (auto entry : node) {
+    if (entry.IsScalar()) {
+      entry = masked(entry.Scalar());
+    } else if (entry.IsMap() && !entry_key.empty() && entry[entry_key] && entry[entry_key].IsScalar()) {
+      entry[entry_key] = masked(entry[entry_key].Scalar());
+    }
+  }
+}
+
+}  // namespace
+
+std::string masked_config_yaml(const std::string& yaml, const Settings& settings) {
+  YAML::Node root = YAML::Load(yaml);
+
+  for (const auto& setting : settings) {
+    if (!setting.secret) continue;
+
+    // Rebound with reset(), since assigning would write into the document.
+    YAML::Node node;
+    node.reset(root);
+    std::size_t start = 0;
+    while (node && node.IsMap() && start <= setting.key.size()) {
+      const auto end = std::min(setting.key.find('.', start), setting.key.size());
+      const YAML::Node& here = node;
+      node.reset(here[setting.key.substr(start, end - start)]);
+      start = end + 1;
+    }
+
+    // Only where the whole key was found.
+    if (node && start > setting.key.size()) mask(node, setting.entry_key);
+  }
+
+  YAML::Emitter out;
+  out << root;
+  return std::string(out.c_str());
 }
 
 }  // namespace athenasip

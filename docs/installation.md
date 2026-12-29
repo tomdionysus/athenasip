@@ -93,7 +93,7 @@ sudo systemctl reload athenasip     # read the routing scripts again, with lua:/
 |---|---|
 | `athenasip --version` | print the version |
 | `athenasip --config PATH` | read a particular configuration |
-| `athenasip --print-config` | print the effective configuration, defaults resolved, and exit |
+| `athenasip --print-config` | print the effective configuration, defaults resolved and credentials masked, and exit; `--show-secrets` prints the credentials too |
 | `athenasip --print-schema` | print every setting as a JSON Schema for an editor, or with `=markdown` as the reference, and exit |
 | `athenasip --check` | try the datastore, event bus, media engine, routing scripts, trunks, certificates and cluster peers, report, and exit |
 | `athenasip --check-trunks` | send each trunk an OPTIONS from a socket of its own, say which answered and how fast, and exit |

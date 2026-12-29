@@ -269,19 +269,6 @@ int main(int argc, char* argv[]) {
   logger->set_format(config->log_format);
   if (!administering) logger->set_level(config->log_level);
 
-  // --print-config needs only the loaded file: no driver is constructed, so it works when
-  // the datastore is unreachable.
-  if (options.print_config) {
-    std::cout << "# AthenaSIP " << version->to_string() << " effective configuration\n";
-    std::cout << "# from " << config_source << ", with defaults resolved\n";
-    if (!layers.secrets_path.empty()) std::cout << "# and " << layers.secrets_path << "\n";
-    for (const auto& override_given : layers.overrides) std::cout << "# " << override_given << "\n";
-    std::cout << "#\n";
-    std::cout << "# What this node would run on.\n";
-    std::cout << config->effective_yaml() << "\n";
-    return 0;
-  }
-
   // Plugin modules register beside the drivers built in, before anything is constructed.
   const auto described = all_config_settings();
   const auto modules = plugins::load_modules(logger, config->plugins_path);
@@ -292,6 +279,24 @@ int main(int argc, char* argv[]) {
     if (setting.type != plugins::Setting::Type::Section) continue;
     if (std::any_of(described.begin(), described.end(), [&setting](const plugins::Setting& known) { return known.key == setting.key; })) continue;
     for (const auto& unknown : unknown_config_keys_in(config->root(), setting.key, settings)) logger->warn(unknown);
+  }
+
+  // --print-config needs only the loaded file and the modules' descriptions of their settings, so a module's secrets
+  // are masked too: no driver is constructed, so it works when the datastore is unreachable.
+  if (options.print_config) {
+    std::cout << "# AthenaSIP " << version->to_string() << " effective configuration\n";
+    std::cout << "# from " << config_source << ", with defaults resolved\n";
+    if (!layers.secrets_path.empty()) std::cout << "# and " << layers.secrets_path << "\n";
+    for (const auto& override_given : layers.overrides) std::cout << "# " << override_given << "\n";
+    std::cout << "#\n";
+    std::cout << "# What this node would run on.\n";
+    if (options.show_secrets) {
+      std::cout << config->effective_yaml() << "\n";
+    } else {
+      std::cout << "# Credentials are masked as ***, so this does not load as it stands: --show-secrets prints them.\n";
+      std::cout << masked_config_yaml(config->effective_yaml(), settings) << "\n";
+    }
+    return 0;
   }
 
   if (options.list_plugins) {

@@ -113,7 +113,7 @@ TEST(CliTest, TheEffectiveConfigurationCanBeAskedFor) {
   const auto shown = parse_of({"--print-config", "--show-secrets"});
   ASSERT_TRUE(shown.ok) << shown.error;
   EXPECT_TRUE(shown.show_secrets);
-  EXPECT_NE(cli::usage().find("--show-secrets"), std::string::npos);
+  EXPECT_NE(athenasip::cli::usage().find("--show-secrets"), std::string::npos);
 
   // Alone it would print nothing, so it is a usage error rather than ignored.
   const auto alone = parse_of({"--show-secrets"});

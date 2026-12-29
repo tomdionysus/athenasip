@@ -17,6 +17,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   green on the branch, then ask the maintainer to merge to `develop`.
 - Then the dead-flow bindings (A binding outlives the connection it was made on, below; decided 2026-12-29): tell
   AthenaPhone's session first, then tests from RFC 5626 section 7 and RFC 7118, then the code.
+  No AthenaPhone session was running on 2026-12-29 (ListAgents): tell it when one is, before the change merges; the
+  tests and the code may be written meanwhile on `feature/dead-flow-bindings`.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).

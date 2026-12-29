@@ -635,7 +635,8 @@ void mask(YAML::Node node, const std::string& entry_key) {
   }
 
   if (!node.IsSequence()) return;
-  for (auto entry : node) {
+  for (std::size_t i = 0; i < node.size(); ++i) {
+    YAML::Node entry = node[i];
     if (entry.IsScalar()) {
       entry = masked(entry.Scalar());
     } else if (entry.IsMap() && !entry_key.empty() && entry[entry_key] && entry[entry_key].IsScalar()) {

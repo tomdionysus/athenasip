@@ -4829,3 +4829,18 @@ looked at in a browser, nor tried against a real node.
 - Gate: `release` on corvus-neptune, trixie container, Dannan 0.15.0, Boost 1.92.0, 2 cores: 1780 passed, 5 skipped (the
   system resolver, the two MQTT TLS cases, the two conference cases). Merged to `develop` at `bbe05b6` and pushed
   (the maintainer, 2026-12-30); hosted CI on that is to be read when it ends.
+
+## A binding goes with the flow it was made on (2026-12-30)
+
+- [x] When a flow closes, the node removes the bindings made on it over a WebSocket (RFC 7118 section 5) or with
+      outbound over TCP or TLS (RFC 5626 section 7), unless they asked for push; a plain TCP or TLS binding, a push
+      binding and a UDP one live out their lifetime (Decisions, 2026-12-29). `Core` keeps, per flow, the bindings
+      written on it (`_flow_bindings`, `src/core.h`) and on `channel_unregister` asks the store to remove each with the
+      optional `Datastore::location_remove_on_flow`, which removes one only while it still names this node and flow:
+      under the mutex in memory, one EVAL in Redis (`docs/redis-scripts.md`). A removal tells presence and the
+      qualifier. `API_VERSION` 25. Docs: `plugins.md`, `architecture.md`, `events.md`.
+- Tests first, from the RFCs: seven in `core_test.cpp`, two in each driver's suite.
+- Gate: `release` on corvus-neptune, trixie container, Dannan 0.15.0, Boost 1.92.0, 1 core: 1790 passed, 1 failed, 5
+  skipped (as before). The failure was the scripts document lacking the new script; with it, that test passes on the
+  same build. 1791 passed in all, 11 more than the last run. Not tried against a node. AthenaPhone's session was not
+  running to be told (ListAgents, 2026-12-30).

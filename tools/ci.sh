@@ -156,12 +156,14 @@ sdk() {
   cmake --build "$stage/build" -j"$JOBS"
   mkdir -p "$stage/modules"
   cp "$stage/build/sample_module.so" "$stage/modules/"
-  listed=$(ATHENASIP_PLUGINS_PATH="$stage/modules" "$build/athenasip" -c config/config.example.yaml --list-plugins 2>&1) || {
+  # plugins.path may be one value or a list, so it is read only from a file.
+  printf 'plugins:\n  path: %s\n' "$stage/modules" >"$stage/config.yaml"
+  listed=$("$build/athenasip" -c "$stage/config.yaml" --list-plugins 2>&1) || {
     echo "$listed" >&2
     return 1
   }
   echo "$listed"
-  echo "$listed" | grep -q 'sample' || { echo "ci.sh: the module built against the SDK did not load" >&2; return 1; }
+  echo "$listed" | grep -q '^loaded .*(sample)' && echo "$listed" | grep -q 'push sample://' || { echo "ci.sh: the module built against the SDK did not load" >&2; return 1; }
 }
 
 case "${1:-}" in

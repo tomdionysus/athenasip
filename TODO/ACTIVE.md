@@ -18,6 +18,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
 - `feature/arm64-image-and-sdk` merged into develop at `f5acae6` (2026-12-30, the maintainer's yes). Read hosted CI
   for it once when it ends: the `image` job's first run, amd64 and arm64. Then Milestone 7.
+  That first run failed on both: the Dockerfile's build stage deleted apt's lists, so Dannan 0.15.0's Boost step could
+  not install debhelper (reproduced on saturn with a control; broken since the 0.15.0 repin). Fixed at `e9a0f1c`
+  (`feature/image-apt-lists`), merged on the maintainer's yes so develop's CI checks it: read that run once.
 - Basemind is dropped on every project (the maintainer, 2026-12-30, through the Lir Development Cluster session): its
   tools are gone, so code is looked up with grep and Read. `feature/drop-basemind` (`8d1f53f`, `git rm basemind.toml`,
   nothing else tracked mentions it) is merged into develop on the maintainer's yes. The harness items left need no work now (The harnesses, below).

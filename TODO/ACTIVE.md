@@ -253,8 +253,8 @@ Dated, and not reopened without asking.
   marked `secret` in the schema, a module's included, prints as `***` (a URL keeps all but its password; an empty value
   stays empty). `--show-secrets`, only with `--print-config`, prints them in clear, and only that output loads back as it
   stands. Why: the output is pasted into tickets and chats, and the secret-flag already says what holds a credential.
-- (2026-12-29) **A binding goes with the flow it was made on** (the maintainer, answering a question, the recommendation
-  in A binding outlives the connection it was made on): when a connection closes, the node removes the bindings made
+- (2026-12-29) **A binding goes with the flow it was made on** (the maintainer, answering a question, the recommendation;
+  built and merged 2026-12-30, in `TODO/COMPLETED.md`): when a connection closes, the node removes the bindings made
   on it with outbound (`reg-id` and an instance) or over a WebSocket; it keeps TCP and TLS bindings made without outbound,
   bindings with push parameters, and UDP. The store removes one only while it still names that flow and node, in one
   step (an optional call in the plugin contract). Why: RFC 5626 section 7's MUST, and a closed page or a crashed client

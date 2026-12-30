@@ -6,11 +6,18 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-25).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-29).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `d96dc73` (run 51719083436). `develop` was pushed after it at `4a5e2b8` (2026-12-25,
-  run 51725249856). Read that run once when it ends, and only then push again, since a push cancels the run in progress.
+- State: hosted CI passed in full on `develop` at `20eebc0` (run 51774022800, 2026-12-29), which is pushed.
+- Done, waits on the maintainer to merge to `develop`: `feature/print-config-secrets` (Decisions, 2026-12-29), pushed.
+  `release` green on corvus-neptune (2026-12-30, trixie container, Dannan 0.15.0, Boost 1.92.0): 1780 passed, 5
+  skipped (the resolver, the two MQTT TLS cases and the two conference cases, as before). The first runs found two
+  compile faults and that `types::URL::to_string()` drops a default port, so a URL is now masked where it stands.
+- Then the dead-flow bindings (A binding outlives the connection it was made on, below; decided 2026-12-29): tell
+  AthenaPhone's session first, then tests from RFC 5626 section 7 and RFC 7118, then the code.
+  No AthenaPhone session was running on 2026-12-29 (ListAgents): tell it when one is, before the change merges; the
+  tests and the code may be written meanwhile on `feature/dead-flow-bindings`.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -19,9 +26,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
 - The Phone keeps the realm's `outbound.flows` registrations, each to a different node (2026-12-25, in
   `TODO/COMPLETED.md`), merged and to be pushed once the run above has ended.
-- Next, in order: one round of questions to the maintainer (bindings that outlive their connection, in A binding outlives
-  the connection it was made on, below; whether `--print-config` masks secrets, further down this list); then Smaller;
-  then Milestone 7. The harness items left need no work now (The harnesses, below).
+- Next, in order: the two above; then Smaller; then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
   2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -67,8 +72,6 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
   maintainer as a 0.17.0 candidate); a plugin module must be rebuilt, since `plugins::Setting` grew a member; and an
   environment or command-line `peers.*` setting makes a `peers` section, so a file still using `cluster:` stops being read.
-- A question for the maintainer: `--print-config` prints `turn_shared_secret` and the passwords in URLs in clear, and its
-  output can be loaded again. With `secrets.yaml` read, they could be masked instead.
 - Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
   datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside
@@ -245,6 +248,17 @@ was silently skipped, a TURN username no browser could use.
 ## Decisions
 
 Dated, and not reopened without asking.
+
+- (2026-12-29) **`--print-config` masks credentials by default** (the maintainer, answering a question): every setting
+  marked `secret` in the schema, a module's included, prints as `***` (a URL keeps all but its password; an empty value
+  stays empty). `--show-secrets`, only with `--print-config`, prints them in clear, and only that output loads back as it
+  stands. Why: the output is pasted into tickets and chats, and the secret-flag already says what holds a credential.
+- (2026-12-29) **A binding goes with the flow it was made on** (the maintainer, answering a question, the recommendation
+  in A binding outlives the connection it was made on): when a connection closes, the node removes the bindings made
+  on it with outbound (`reg-id` and an instance) or over a WebSocket; it keeps TCP and TLS bindings made without outbound,
+  bindings with push parameters, and UDP. The store removes one only while it still names that flow and node, in one
+  step (an optional call in the plugin contract). Why: RFC 5626 section 7's MUST, and a closed page or a crashed client
+  otherwise stays reachable-looking, present and counted against `registration_max_bindings` until it expires.
 
 - (2026-12-24) **Any number of nodes, none special** (the maintainer, relayed by the coordinating session): "All
   projects that store data need to be: any number of nodes. nodes can come and go. nodes add redundancy and
@@ -829,7 +843,8 @@ Found by reading, for the console's "the Phone unregisters on tab close" (the ma
   without outbound, which its Contact still reaches; one with push parameters, which a push wakes; and UDP, whose
   flows are reopened. The store removes it only while it still names that flow and node, in one step, so a client that has
   already come back keeps its new one: an optional call in the plugin contract. AthenaPhone's session is told first.
-- [ ] The maintainer's word on that, then tests first.
+- [x] The maintainer's word on that: yes, as recommended (Decisions, 2026-12-29).
+- [ ] AthenaPhone's session told, then tests first, then the code.
 
 ### Smaller, unblocked
 

@@ -25,6 +25,9 @@ struct Options {
   // Print the effective configuration, defaults included, and exit.
   bool print_config = false;
 
+  // With print_config: print the settings that hold a credential as they are, not masked.
+  bool show_secrets = false;
+
   // Print every setting, as a JSON Schema ("json") or the reference ("markdown"), and exit.
   std::string print_schema;
 
@@ -118,6 +121,8 @@ inline Options parse(int argc, char* argv[], const std::vector<dannan::config::S
       options.help = true;
     } else if (argument == "--print-config") {
       options.print_config = true;
+    } else if (argument == "--show-secrets") {
+      options.show_secrets = true;
     } else if (argument == "--print-schema" || argument.rfind("--print-schema=", 0) == 0) {
       options.print_schema = argument == "--print-schema" ? "json" : argument.substr(15);
       if (options.print_schema != "json" && options.print_schema != "markdown") {
@@ -163,6 +168,11 @@ inline Options parse(int argc, char* argv[], const std::vector<dannan::config::S
     }
   }
 
+  if (options.ok && options.show_secrets && !options.print_config) {
+    options.ok = false;
+    options.error = "--show-secrets is only for --print-config";
+  }
+
   return options;
 }
 
@@ -173,7 +183,10 @@ inline std::string usage() {
          "  -v, --version         print the version and exit\n"
          "  -h, --help            print this and exit\n"
          "  --print-config        print the effective configuration and exit, with the\n"
-         "                        file, the search path and the defaults all resolved\n"
+         "                        file, the search path and the defaults all resolved,\n"
+         "                        and every credential masked\n"
+         "  --show-secrets        with --print-config, print the credentials as they are,\n"
+         "                        so the output can be loaded as it stands\n"
          "  --print-schema[=FORMAT] print every setting, with its default and limits, as\n"
          "                        a JSON Schema for an editor (json, the default) or as\n"
          "                        the reference (markdown), and exit\n"

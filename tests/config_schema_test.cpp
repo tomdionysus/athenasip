@@ -342,3 +342,52 @@ TEST(ConfigSchemaTest, EachDriversSectionIsNamedAfterIt) {
   // redis, mqtt, builtin, rtpengine, apns, fcm, webpush and lua.
   EXPECT_EQ(sections, 8u);
 }
+
+// What --print-config prints by default: no credential a setting is marked as holding, the server's own or a driver's,
+// is shown, while every other value and an unset secret are, and the output is still YAML an operator can read.
+TEST(ConfigSchemaTest, ThePrintedConfigurationMasksEverySecret) {
+  register_builtin_drivers();
+  Loaded loaded(
+      "sip:\n  node_id: test-node\n"
+      "datastore:\n  url: redis://:hunter2@127.0.0.1:6379/3\n"
+      "events:\n  url: mqtt://broker:swordfish@10.0.0.5:1883\n  mqtt:\n    username: broker\n    password: tiger\n"
+      "push:\n  urls: [\"webpush://user:opensesame@push.example.org\"]\n"
+      "  webpush:\n    vapid_private_key: /etc/athenasip/vapid.pem\n    subject: mailto:ops@example.org\n"
+      "http:\n  port: 8080\n  api:\n    turn_shared_secret: s3cret\n    turn_credential_ttl: 600\n");
+  ASSERT_TRUE(loaded.ok) << loaded.warnings();
+
+  const auto masked = masked_config_yaml(loaded.config->effective_yaml(), all_config_settings());
+
+  for (const auto* secret : {"hunter2", "swordfish", "tiger", "opensesame", "vapid.pem", "s3cret"}) {
+    EXPECT_EQ(masked.find(secret), std::string::npos) << secret << " is printed:\n" << masked;
+  }
+
+  const auto root = YAML::Load(masked);
+  EXPECT_EQ(at(root, "http.api.turn_shared_secret").as<std::string>(), "***");
+  EXPECT_EQ(at(root, "events.mqtt.password").as<std::string>(), "***");
+  EXPECT_EQ(at(root, "push.webpush.vapid_private_key").as<std::string>(), "***");
+
+  // A URL keeps everything but its password, so it still says where the node goes.
+  EXPECT_EQ(at(root, "datastore.url").as<std::string>(), "redis://:***@127.0.0.1:6379/3");
+  EXPECT_NE(at(root, "events.url").as<std::string>().find("broker:***@10.0.0.5"), std::string::npos) << masked;
+  ASSERT_TRUE(at(root, "push.urls").IsSequence());
+  EXPECT_NE(at(root, "push.urls")[0].as<std::string>().find("push.example.org"), std::string::npos) << masked;
+
+  // What is not a secret is as it was.
+  EXPECT_EQ(at(root, "events.mqtt.username").as<std::string>(), "broker");
+  EXPECT_EQ(at(root, "push.webpush.subject").as<std::string>(), "mailto:ops@example.org");
+  EXPECT_EQ(at(root, "http.api.turn_credential_ttl").as<int>(), 600);
+  EXPECT_EQ(at(root, "sip.node_id").as<std::string>(), "test-node");
+}
+
+// An unset secret, and a URL with no password in it, are printed as they are: masking them would hide that nothing is
+// there.
+TEST(ConfigSchemaTest, ThePrintedConfigurationShowsWhatHoldsNoSecret) {
+  Loaded loaded("sip:\n  node_id: test-node\nhttp:\n  port: 8080\n  api:\n    turn_credential_ttl: 600\n");
+  ASSERT_TRUE(loaded.ok) << loaded.warnings();
+
+  const auto root = YAML::Load(masked_config_yaml(loaded.config->effective_yaml(), config_settings()));
+  EXPECT_EQ(at(root, "http.api.turn_shared_secret").as<std::string>(), "");
+  EXPECT_EQ(at(root, "datastore.url").as<std::string>(), "memory://");
+  EXPECT_EQ(at(root, "events.url").as<std::string>(), "local://");
+}

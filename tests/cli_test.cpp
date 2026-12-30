@@ -107,6 +107,18 @@ TEST(CliTest, TheEffectiveConfigurationCanBeAskedFor) {
   ASSERT_TRUE(options.ok);
   EXPECT_TRUE(options.print_config);
   EXPECT_EQ(options.config, "/etc/athenasip/config.yaml");
+
+  // Secrets are masked unless asked for.
+  EXPECT_FALSE(parse_of({"--print-config"}).show_secrets);
+  const auto shown = parse_of({"--print-config", "--show-secrets"});
+  ASSERT_TRUE(shown.ok) << shown.error;
+  EXPECT_TRUE(shown.show_secrets);
+  EXPECT_NE(athenasip::cli::usage().find("--show-secrets"), std::string::npos);
+
+  // Alone it would print nothing, so it is a usage error rather than ignored.
+  const auto alone = parse_of({"--show-secrets"});
+  EXPECT_FALSE(alone.ok);
+  EXPECT_NE(alone.error.find("--print-config"), std::string::npos) << alone.error;
 }
 
 // --print-schema prints JSON by default; =markdown prints the reference. Anything else is a usage error.

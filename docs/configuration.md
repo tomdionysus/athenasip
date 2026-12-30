@@ -78,7 +78,7 @@ Each of these overrides the ones above it, one setting at a time:
 
 | Command | What it does |
 |---|---|
-| `athenasip --print-config` | Prints the effective configuration (files, environment, command line and defaults resolved) as YAML, names where it came from, and exits. Plugin sections are copied through as written. The output is itself a configuration: saved and loaded, it runs the same node. |
+| `athenasip --print-config` | Prints the effective configuration (files, environment, command line and defaults resolved) as YAML, names where it came from, and exits. Plugin sections are copied through as written. Every setting that holds a credential is masked as `***`: the password of a URL, the whole of any other value, an empty one left empty; the [reference](configuration-reference.md) names them, and a plugin module's are its own. With `--show-secrets` nothing is masked and the output is itself a configuration: saved and loaded, it runs the same node. |
 | `athenasip --print-schema` | Prints every setting with its type, default and limits as a JSON Schema; `--print-schema=markdown` prints the [reference](configuration-reference.md). Reads no file. |
 | `athenasip --check` | Tries the datastore, event bus, media engine, each certificate a listener needs and, in a cluster, a mutual-TLS handshake with each node that reports itself up. Prints `ok` or `FAIL` per item; exits 0 if all passed, 1 otherwise. With a `stun:` server in `http.api.ice_servers`, also asks it what address the node is seen from and compares that with `sip.public_address`. Push services are not tried. Starts and changes nothing, so it is safe beside a running node. Passwords in URLs are masked. |
 

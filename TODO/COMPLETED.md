@@ -4877,3 +4877,8 @@ looked at in a browser, nor tried against a real node.
   Both installed in a clean trixie: `athenasip --version` 0.14.1, the manual page at
   `/usr/share/man/man1/athenasip.1.gz`, and `tests/sdk` built against the installed package loaded in the installed node.
 - Merged into develop at `f5acae6` on the maintainer's yes; no 0.14.2 for the abort (Decisions).
+- The `image` job's first run (`f5acae6`) failed on both architectures: the Dockerfile's build stage deleted apt's
+  lists, so Dannan 0.15.0's Boost step could not install debhelper. Reproduced on saturn in `debian:trixie-slim`, with
+  the control (lists kept) installing it. `e9a0f1c` keeps the lists in the build stage, which is never shipped; merged
+  at `473b1e1` on the maintainer's yes. Hosted CI for `1b2ed16` (run 52779774619) passed every job: check, release
+  and image on amd64 and arm64, clang, asan, tsan, coverage and console.

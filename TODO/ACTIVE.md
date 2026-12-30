@@ -9,21 +9,18 @@ update them as files move.
 **Resume here (2026-12-30).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` pushed, with the manual page and, before it, the dead-flow bindings merged on the maintainer's yes
-  (2026-12-30, both in `TODO/COMPLETED.md`), on top of the `--print-config` masking at `bbe05b6`. Hosted CI passed
-  for both (`91ca35a`, and `ef6520f` on top of `09703af`). Contract is `API_VERSION` 25.
+- State: `develop` pushed at `1b2ed16` and green on hosted CI: the `--print-config` masking, the dead-flow bindings,
+  the manual page, the plugin SDK and the image (2026-12-30, all in `TODO/COMPLETED.md`). Contract is `API_VERSION` 25.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
-- `feature/arm64-image-and-sdk` merged into develop at `f5acae6` (2026-12-30, the maintainer's yes). Read hosted CI
-  for it once when it ends: the `image` job's first run, amd64 and arm64. Then Milestone 7.
-  That first run failed on both: the Dockerfile's build stage deleted apt's lists, so Dannan 0.15.0's Boost step could
-  not install debhelper (reproduced on saturn with a control; broken since the 0.15.0 repin). Fixed at `e9a0f1c`
-  (`feature/image-apt-lists`), merged on the maintainer's yes so develop's CI checks it: read that run once.
-- Basemind is dropped on every project (the maintainer, 2026-12-30, through the Lir Development Cluster session): its
-  tools are gone, so code is looked up with grep and Read. `feature/drop-basemind` (`8d1f53f`, `git rm basemind.toml`,
-  nothing else tracked mentions it) is merged into develop on the maintainer's yes. The harness items left need no work now (The harnesses, below).
+- The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
+  package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
+  included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
+- Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged). code-query tool, a read-only code index,
+  replaces it for every session from its next restart (the Lir Development Cluster session, relayed); until then code
+  is looked up with grep and Read.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).

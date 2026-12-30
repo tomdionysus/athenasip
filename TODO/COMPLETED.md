@@ -4844,3 +4844,11 @@ looked at in a browser, nor tried against a real node.
   skipped (as before). The failure was the scripts document lacking the new script; with it, that test passes on the
   same build. 1791 passed in all, 11 more than the last run. Not tried against a node. AthenaPhone's session was not
   running to be told (ListAgents, 2026-12-30).
+
+## A manual page (2026-12-30)
+
+- [x] `docs/athenasip.1` (man(7)), installed to `${CMAKE_INSTALL_MANDIR}/man1`, for lintian's `no-manual-page`.
+      `CliTest.TheManualPageNamesEveryOptionAndNoOther` holds it to the options `cli::usage()` lists, both ways, and to
+      its sections; `mandoc -Tlint -W warning` is clean.
+- Gate: `release` on corvus-neptune, trixie container, 1 core: 1792 passed, 5 skipped (as before). The install and
+  lintian are not run by the suite: they are checked at the next package build.

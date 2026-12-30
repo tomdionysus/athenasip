@@ -831,7 +831,8 @@ Unblocked since the console moved into this repository (2026-11-20):
 
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
 - [ ] A manual page for `athenasip` (lintian's `no-manual-page`): `docs/athenasip.1`, installed to `man1`, held to
-      `cli::usage()` by `CliTest.TheManualPageNamesEveryOptionAndNoOther`; on `feature/manual-page`, waits on its build.
+      `cli::usage()` by `CliTest.TheManualPageNamesEveryOptionAndNoOther`; on `feature/manual-page`, green (1792
+      passed, in `TODO/COMPLETED.md`), waits on the maintainer to merge.
 
 ### Milestone 7, the rest - conferencing and the web client
 

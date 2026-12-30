@@ -73,7 +73,9 @@ registry: a TCP, TLS or WebSocket connection, or a UDP peer address. It says not
 authentication.
 
 - A flow appears as soon as anything connects or sends a datagram.
-- One flow can carry several registrations, and a binding outlives its flow.
+- One flow can carry several registrations. A WebSocket or outbound binding goes when its
+  flow closes, and `presence/<aor>/changed` carries `{"binding":"removed"}`; any other binding
+  outlives its flow.
 - A UDP flow is forgotten after `sip.flow_idle_timeout` seconds idle and publishes
   `closed`; the peer's next datagram publishes `registered` again.
 

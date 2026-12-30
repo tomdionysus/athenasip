@@ -84,6 +84,15 @@ struct Fixture {
         .ok;
   }
 
+  // A REGISTER carrying an instance and reg-id (RFC 5626), push parameters (RFC 8599), or both.
+  bool register_binding(const std::shared_ptr<types::Subscriber>& subscriber, const std::shared_ptr<types::SIPUri>& contact,
+                        const std::shared_ptr<Channel>& channel, const std::string& instance, std::uint32_t reg_id, bool push) {
+    return await_on_strand([&](plugins::StatusHandler handler) {
+             core->subscriber_register(subscriber, contact, channel, 3600, "", std::move(handler), instance, reg_id, push, "", 0);
+           })
+        .ok;
+  }
+
   bool unregister_binding(const std::shared_ptr<types::Subscriber>& subscriber, const std::shared_ptr<types::SIPUri>& contact,
                           const std::shared_ptr<Channel>& channel) {
     return await_on_strand([&](plugins::StatusHandler handler) { core->subscriber_unregister(subscriber, contact, channel, std::move(handler)); }).ok;
@@ -95,8 +104,9 @@ struct Fixture {
     return core->call_on_strand(std::forward<Fn>(fn));
   }
 
-  std::shared_ptr<Channel> make_channel(const std::string& remote_address, std::shared_ptr<MockConnection>* out = nullptr) {
-    auto connection = std::make_shared<MockConnection>("tcp", remote_address);
+  std::shared_ptr<Channel> make_channel(const std::string& remote_address, std::shared_ptr<MockConnection>* out = nullptr, const std::string& transport = "tcp",
+                                        std::uint16_t remote_port = 5060) {
+    auto connection = std::make_shared<MockConnection>(transport, remote_address, remote_port);
     if (out) *out = connection;
 
     auto channel = std::make_shared<Channel>(logger, core, connection);
@@ -350,6 +360,130 @@ TEST(CoreTest, SubscriberUnregisterDropsTheBinding) {
   ASSERT_TRUE(f.unregister_binding(subscriber, contact, channel));
 
   EXPECT_TRUE(f.store->location_list(7).empty());
+}
+
+// RFC 7118 section 5: a WebSocket client's Contact names no address anyone can reach, so its binding is good only while
+// its WebSocket is open. RFC 5626 section 7: once a flow is known to be gone, the bindings that use it are invalid.
+TEST(CoreTest, AWebSocketBindingGoesWithItsConnection) {
+  Fixture f;
+
+  auto subscriber = f.seed_subscriber(7, "sip:alice@example.com");
+  auto contact = std::make_shared<types::SIPUri>("sip:alice@df7jal23ls0d.invalid;transport=ws");
+  auto channel = f.make_channel("192.0.2.10", nullptr, "ws", 50123);
+
+  ASSERT_TRUE(f.register_binding(subscriber, contact, channel, 3600));
+  ASSERT_EQ(f.store->location_list(7).size(), 1u);
+
+  f.on_strand([&]() { channel->close(); });
+  f.settle();
+
+  EXPECT_TRUE(f.store->location_list(7).empty());
+}
+
+TEST(CoreTest, AnOutboundBindingGoesWithItsFlow) {
+  Fixture f;
+
+  auto subscriber = f.seed_subscriber(7, "sip:alice@example.com");
+  auto contact = std::make_shared<types::SIPUri>("sip:alice@192.0.2.10:50124;transport=tcp");
+  auto channel = f.make_channel("192.0.2.10", nullptr, "tcp", 50124);
+
+  ASSERT_TRUE(f.register_binding(subscriber, contact, channel, "<urn:uuid:00000000-0000-1000-8000-000A95A0E128>", 1, false));
+
+  f.on_strand([&]() { channel->close(); });
+  f.settle();
+
+  EXPECT_TRUE(f.store->location_list(7).empty());
+}
+
+// Only the binding on the flow that closed goes: one on another flow of the same subscriber stays.
+TEST(CoreTest, AFlowsCloseTakesOnlyItsOwnBindings) {
+  Fixture f;
+
+  auto subscriber = f.seed_subscriber(7, "sip:alice@example.com");
+  auto first = std::make_shared<types::SIPUri>("sip:alice@df7jal23ls0d.invalid;transport=ws");
+  auto second = std::make_shared<types::SIPUri>("sip:alice@k3j9w2qz8x1v.invalid;transport=ws");
+  auto closing = f.make_channel("192.0.2.10", nullptr, "ws", 50123);
+  auto staying = f.make_channel("192.0.2.10", nullptr, "ws", 50125);
+
+  ASSERT_TRUE(f.register_binding(subscriber, first, closing, 3600));
+  ASSERT_TRUE(f.register_binding(subscriber, second, staying, 3600));
+
+  f.on_strand([&]() { closing->close(); });
+  f.settle();
+
+  const auto left = f.store->location_list(7);
+  ASSERT_EQ(left.size(), 1u);
+  EXPECT_EQ(left[0].flow_id, staying->flow_id());
+}
+
+// A TCP or TLS client without outbound may open a new connection for each request; its Contact names where it listens
+// (RFC 3261 18), and the binding lives out its lifetime as it always has.
+TEST(CoreTest, APlainTcpBindingOutlivesItsConnection) {
+  Fixture f;
+
+  auto subscriber = f.seed_subscriber(7, "sip:alice@example.com");
+  auto contact = std::make_shared<types::SIPUri>("sip:alice@192.0.2.10:5060;transport=tcp");
+  auto channel = f.make_channel("192.0.2.10", nullptr, "tcp", 50126);
+
+  ASSERT_TRUE(f.register_binding(subscriber, contact, channel, 3600));
+
+  f.on_strand([&]() { channel->close(); });
+  f.settle();
+
+  EXPECT_EQ(f.store->location_list(7).size(), 1u);
+}
+
+// RFC 8599: a push binding is reached by waking the device, which then opens a new flow; its connection closing is
+// what a sleeping device does.
+TEST(CoreTest, APushBindingOutlivesItsConnection) {
+  Fixture f;
+
+  auto subscriber = f.seed_subscriber(7, "sip:alice@example.com");
+  auto contact = std::make_shared<types::SIPUri>("sip:alice@df7jal23ls0d.invalid;transport=ws;pn-provider=apns;pn-prid=00fc13adff78512");
+  auto channel = f.make_channel("192.0.2.10", nullptr, "ws", 50127);
+
+  ASSERT_TRUE(f.register_binding(subscriber, contact, channel, "<urn:uuid:00000000-0000-1000-8000-000A95A0E128>", 1, true));
+
+  f.on_strand([&]() { channel->close(); });
+  f.settle();
+
+  EXPECT_EQ(f.store->location_list(7).size(), 1u);
+}
+
+// A UDP binding has no connection to lose; an outbound one is judged by its keep-alives (RFC 5626 4.4.2), not by this.
+TEST(CoreTest, AUdpBindingOutlivesItsChannel) {
+  Fixture f;
+
+  auto subscriber = f.seed_subscriber(7, "sip:alice@example.com");
+  auto contact = std::make_shared<types::SIPUri>("sip:alice@192.0.2.10:5060");
+  auto channel = f.make_channel("192.0.2.10", nullptr, "udp", 5060);
+
+  ASSERT_TRUE(f.register_binding(subscriber, contact, channel, "<urn:uuid:00000000-0000-1000-8000-000A95A0E128>", 1, false));
+
+  f.on_strand([&]() { channel->close(); });
+  f.settle();
+
+  EXPECT_EQ(f.store->location_list(7).size(), 1u);
+}
+
+// The client came back on a new flow and registered again before the old flow's close was seen: the new binding stays.
+TEST(CoreTest, ABindingMadeAgainOnANewFlowOutlivesTheOldOne) {
+  Fixture f;
+
+  auto subscriber = f.seed_subscriber(7, "sip:alice@example.com");
+  auto contact = std::make_shared<types::SIPUri>("sip:alice@df7jal23ls0d.invalid;transport=ws");
+  auto old_flow = f.make_channel("192.0.2.10", nullptr, "ws", 50128);
+  auto new_flow = f.make_channel("192.0.2.10", nullptr, "ws", 50129);
+
+  ASSERT_TRUE(f.register_binding(subscriber, contact, old_flow, 3600));
+  ASSERT_TRUE(f.register_binding(subscriber, contact, new_flow, 3600));
+
+  f.on_strand([&]() { old_flow->close(); });
+  f.settle();
+
+  const auto left = f.store->location_list(7);
+  ASSERT_EQ(left.size(), 1u);
+  EXPECT_EQ(left[0].flow_id, new_flow->flow_id());
 }
 
 // A socket belongs to its server's thread and is not safe for two threads at once, so the Core

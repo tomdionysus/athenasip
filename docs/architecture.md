@@ -185,6 +185,12 @@ Outbound (RFC 5626):
 - A call tries the client's flows one at a time, most recently registered first. A 408 or
   430 moves to the next flow, whichever node holds it, and so does a peer that cannot be
   reached. A lost flow is never replaced by the Contact (5.3).
+- When a flow closes, the node holding it removes the bindings made on it with outbound
+  over TCP or TLS, and every binding made over a WebSocket, unless it asked for push (RFC
+  5626 section 7, RFC 7118 section 5). The store removes one only while it still names that node and
+  flow (`Datastore::location_remove_on_flow`), so a binding the client has made since on
+  another flow or node stays. A plain TCP or TLS binding, a push binding and a UDP one live
+  out their lifetime.
 - 430 Flow Failed is said between nodes only: a peer hears it when every flow it asked for
   here has failed, and a caller hears 480 (section 11). Any other answer is preferred to it.
 - Keep-alives: a double CRLF on TCP and TLS is answered with CRLF, and a STUN Binding

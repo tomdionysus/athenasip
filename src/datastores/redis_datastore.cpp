@@ -976,6 +976,32 @@ void RedisDatastore::subscriber_unregister(plugins::Executor on, std::shared_ptr
   });
 }
 
+// One script, so the check and the removal are atomic: a binding another node wrote between them cannot be removed.
+void RedisDatastore::location_remove_on_flow(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
+                                             std::string node_id, std::string flow_id, plugins::Handler<bool> handler) {
+  static constexpr const char* kRemove = R"lua(
+    local stored = redis.call('GET', KEYS[1])
+    if not stored then return 0 end
+    local ok, binding = pcall(cjson.decode, stored)
+    if not ok or binding.node_id ~= ARGV[1] or binding.flow_id ~= ARGV[2] then return 0 end
+    redis.call('DEL', KEYS[1])
+    redis.call('SREM', KEYS[2], KEYS[1])
+    return 1
+  )lua";
+
+  if (!subscriber || !contact || flow_id.empty()) return _complete(on, handler, plugins::Result<bool>::success(false));
+
+  const auto key = _location_key(subscriber->id, contact->user, contact->host, contact->port.value_or(0));
+
+  resp::Request request;
+  request.push("EVAL", kRemove, 2, key, _location_index_key(subscriber->id), node_id, flow_id);
+
+  _async_integer("EVAL", std::move(request), [this, on, handler](RedisError error, std::int64_t removed) mutable {
+    if (error) return _complete(on, handler, plugins::Result<bool>::failure(error.message()));
+    _complete(on, handler, plugins::Result<bool>::success(removed == 1));
+  });
+}
+
 void RedisDatastore::location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) {
   using Answer = plugins::Result<std::vector<types::Location>>;
 

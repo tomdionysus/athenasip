@@ -216,6 +216,50 @@ TEST(MemoryDatastoreTest, UnregisterRemovesOnlyThatContact) {
   EXPECT_FALSE(datastore->subscriber_unregister(subscriber, first));
 }
 
+// RFC 5626 section 7: when a flow is known to be gone, the bindings that use it are invalidated. The store removes one
+// only while it still names that node and flow, so a client already back on another keeps the binding it made there.
+TEST(MemoryDatastoreTest, ABindingIsRemovedWithTheFlowItWasMadeOn) {
+  auto datastore = make_datastore();
+  auto subscriber = make_subscriber(7, "sip:bob@example.com");
+
+  types::Location binding;
+  binding.contact = std::make_shared<types::SIPUri>("sip:bob@df7jal23ls0d.invalid;transport=ws");
+  binding.node_id = "node-a";
+  binding.flow_id = "ws://192.0.2.10:50123";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  // Another node's flow, or another flow of this node, is not this binding's.
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-b", binding.flow_id));
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", "ws://192.0.2.10:50999"));
+  EXPECT_EQ(datastore->location_list(7).size(), 1u);
+
+  EXPECT_TRUE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", binding.flow_id));
+  EXPECT_TRUE(datastore->location_list(7).empty());
+
+  // Gone already, it is not removed twice.
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", binding.flow_id));
+}
+
+TEST(MemoryDatastoreTest, ABindingMadeAgainOnAnotherFlowOutlivesTheOldFlow) {
+  auto datastore = make_datastore();
+  auto subscriber = make_subscriber(7, "sip:bob@example.com");
+
+  types::Location binding;
+  binding.contact = std::make_shared<types::SIPUri>("sip:bob@df7jal23ls0d.invalid;transport=ws");
+  binding.node_id = "node-a";
+  binding.flow_id = "ws://192.0.2.10:50123";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  // The client reconnected to node-b and registered the same contact before node-a saw its old flow close.
+  binding.node_id = "node-b";
+  binding.flow_id = "ws://192.0.2.10:50777";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", "ws://192.0.2.10:50123"));
+  ASSERT_EQ(datastore->location_list(7).size(), 1u);
+  EXPECT_EQ(datastore->location_list(7)[0].node_id, "node-b");
+}
+
 TEST(MemoryDatastoreTest, ExpiredRegistrationsAreNotReturned) {
   auto datastore = make_datastore();
 

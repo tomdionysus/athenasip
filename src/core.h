@@ -113,7 +113,8 @@ class Core : public std::enable_shared_from_this<Core> {
   // Subscribers
   void subscriber_get(std::shared_ptr<SIPIdentity> identity, plugins::Handler<std::shared_ptr<Subscriber>> handler);
   // instance and reg_id identify an RFC 5626 outbound binding; empty and zero otherwise. push marks a binding
-  // this node agreed to push to (RFC 8599).
+  // this node agreed to push to (RFC 8599). A binding made over a WebSocket, or with outbound over TCP or TLS, and
+  // without push, goes when its flow closes (RFC 7118 section 5, RFC 5626 section 7).
   void subscriber_register(std::shared_ptr<Subscriber> subscriber, std::shared_ptr<SIPUri> contact, std::shared_ptr<Channel> channel,
                            std::uint32_t expires_seconds, std::string path, plugins::StatusHandler handler, std::string instance = "", std::uint32_t reg_id = 0,
                            bool push = false, std::string call_id = "", std::uint64_t cseq = 0);
@@ -407,6 +408,17 @@ class Core : public std::enable_shared_from_this<Core> {
   // The flows held, in all and by source address, for sip.max_connections and sip.max_connections_per_source.
   std::size_t _channel_count = 0;
   std::map<std::string, std::size_t> _channels_by_source;
+
+  // By flow id, the bindings written on that flow that go when it closes (subscriber_register). A binding written
+  // since on another flow or node is the store's to tell apart, so an entry left behind does no harm.
+  struct FlowBinding {
+    std::shared_ptr<Subscriber> subscriber;
+    std::shared_ptr<SIPUri> contact;
+  };
+  std::map<std::string, std::vector<FlowBinding>> _flow_bindings;
+  void _flow_binding_forget(const std::string& flow_id, const Subscriber& subscriber, const SIPUri& contact);
+  void _flow_bindings_remove(const std::string& flow_id);
+
   std::map<std::pair<std::string, std::uint16_t>, std::uint64_t> _trunk_responses;
   std::shared_ptr<AddressDiscovery> _address_discovery;
   std::map<std::string, std::shared_ptr<push::PushService>> _push_services;

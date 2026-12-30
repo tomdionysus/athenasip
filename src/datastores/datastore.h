@@ -222,9 +222,20 @@ class Datastore : public plugins::Plugin {
   virtual void subscriber_unregister(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
                                      plugins::StatusHandler handler) = 0;
 
+  // The flow a binding was made on is gone (RFC 5626 section 7): removes the binding of `contact` only while it still
+  // names `node_id` and `flow_id`, in one step, so one written since on another flow or node stays. Answers whether it
+  // removed one. Optional; a node without it leaves the binding to expire.
+  virtual void location_remove_on_flow(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
+                                       std::string node_id, std::string flow_id, plugins::Handler<bool> handler) {
+    (void)subscriber;
+    (void)contact;
+    (void)node_id;
+    (void)flow_id;
+    _unsupported<bool>(std::move(on), std::move(handler), "location_remove_on_flow");
+  }
+
   // Every unexpired binding for a subscriber (RFC 3261 16.5 needs them all).
   virtual void location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) = 0;
-
 
   // Calls.
   virtual void call_create(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) = 0;

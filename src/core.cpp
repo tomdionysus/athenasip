@@ -249,6 +249,13 @@ void Core::subscriber_register(std::shared_ptr<Subscriber> subscriber, std::shar
   binding.contact = contact;
   binding.path = std::move(path);
   binding.node_id = config->sip_node_id;
+  // RFC 7118 section 5: a WebSocket client is reached only over its WebSocket. RFC 5626 section 7: an outbound
+  // binding is reached only over its flow. When the flow closes, either is unreachable, and goes. A push binding is
+  // reached by waking the device, a plain TCP or TLS one by connecting to its Contact, and UDP has no flow to lose.
+  const std::string transport = channel && channel->_connection ? Util::to_lower(channel->_connection->transport_name()) : "";
+  const bool goes_with_flow =
+      !push && (transport == "ws" || transport == "wss" || ((transport == "tcp" || transport == "tls") && !instance.empty() && reg_id != 0));
+
   binding.instance = std::move(instance);
   binding.reg_id = reg_id;
   binding.push = push;
@@ -258,11 +265,16 @@ void Core::subscriber_register(std::shared_ptr<Subscriber> subscriber, std::shar
 
   // The event waits for the write.
   datastore->subscriber_register(_strand, subscriber, std::move(binding), expires_seconds,
-                                 [this, subscriber, contact, channel, handler](plugins::Status status) mutable {
+                                 [this, subscriber, contact, channel, goes_with_flow, handler](plugins::Status status) mutable {
                                    if (!status.ok) {
                                      _logger->error("Cannot register subscriber " + subscriber->identity->to_string() + " - " + status.error);
                                      if (handler) handler(status);
                                      return;
+                                   }
+
+                                   if (channel) {
+                                     _flow_binding_forget(channel->flow_id(), *subscriber, *contact);
+                                     if (goes_with_flow) _flow_bindings[channel->flow_id()].push_back({subscriber, contact});
                                    }
 
                                    events->publish(events::topics::subscriber_status(subscriber->identity->uri->to_string()),
@@ -278,7 +290,7 @@ void Core::subscriber_register(std::shared_ptr<Subscriber> subscriber, std::shar
 
 void Core::subscriber_unregister(std::shared_ptr<Subscriber> subscriber, std::shared_ptr<SIPUri> contact, std::shared_ptr<Channel> channel,
                                  plugins::StatusHandler handler) {
-  (void)channel;
+  if (channel && subscriber && contact) _flow_binding_forget(channel->flow_id(), *subscriber, *contact);
 
   auto self = shared_from_this();
 
@@ -294,6 +306,49 @@ void Core::subscriber_unregister(std::shared_ptr<Subscriber> subscriber, std::sh
     }
     if (handler) handler(status);
   });
+}
+
+void Core::_flow_binding_forget(const std::string& flow_id, const Subscriber& subscriber, const SIPUri& contact) {
+  auto found = _flow_bindings.find(flow_id);
+  if (found == _flow_bindings.end()) return;
+
+  // One binding as the store keys it: the subscriber, and the contact's user, host and port.
+  std::erase_if(found->second, [&](const FlowBinding& held) {
+    return held.subscriber->id == subscriber.id && held.contact->user == contact.user && held.contact->host == contact.host &&
+           held.contact->port.value_or(0) == contact.port.value_or(0);
+  });
+  if (found->second.empty()) _flow_bindings.erase(found);
+}
+
+// RFC 5626 section 7: the flow is gone, so the bindings made on it are. The store removes each only while it still
+// names this node and flow, so one the client has written since, here or on another node, stays.
+void Core::_flow_bindings_remove(const std::string& flow_id) {
+  auto found = _flow_bindings.find(flow_id);
+  if (found == _flow_bindings.end()) return;
+
+  auto bindings = std::move(found->second);
+  _flow_bindings.erase(found);
+
+  std::weak_ptr<Core> weak = weak_from_this();
+  for (auto& held : bindings) {
+    datastore->location_remove_on_flow(_strand, held.subscriber, held.contact, config->sip_node_id, flow_id, [weak, held](plugins::Result<bool> removed) {
+      auto self = weak.lock();
+      if (!self) return;
+
+      const auto aor = held.subscriber->identity->uri->to_string();
+      if (!removed.ok) {
+        if (removed.error.find("does not support") == std::string::npos) {
+          self->_logger->warn("Cannot remove the binding of " + aor + " on its closed flow - " + removed.error);
+        }
+        return;
+      }
+      if (!removed.value) return;
+
+      self->_logger->info("Removed the binding of " + aor + " with its closed flow");
+      if (self->_qualifier) self->_qualifier->forget(aor, held.contact);
+      self->events->publish(events::topics::presence_changed(aor), "{\"binding\":\"removed\"}");
+    });
+  }
 }
 
 std::string Core::channel_key(const std::string& transport, const std::string& host, std::uint16_t port) {
@@ -375,6 +430,8 @@ bool Core::channel_unregister(std::string endpoint, std::shared_ptr<Channel> cha
   }
 
   _logger->debug("Unregistered Channel " + endpoint + (removed > 1 ? " and " + std::to_string(removed - 1) + " alias(es)" : ""));
+
+  _flow_bindings_remove(channel->flow_id());
   return true;
 }
 

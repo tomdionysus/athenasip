@@ -141,6 +141,11 @@ is never on the call path, so callers do not wait on it. Use
 - `trunk_status_set` and `trunk_status_get` keep what the node registering a trunk last
   reported of it, one record per trunk, replaced whole and deleted with the trunk; the
   API on any node reads it. Optional, as the `trunk_*` operations are.
+- `location_remove_on_flow` is how a node drops the bindings made on a connection that
+  has closed: it removes the binding of a contact only while that binding still names the
+  node and flow given, and the check and the removal are one step, so a binding the client
+  has since written on another node stays. Optional; on a driver without it the binding
+  lives out its lifetime.
 - `realm_delete` also deletes the realm's subscribers and their bindings.
 - A session's absolute expiry and a binding's `expires_seconds` are the store's to
   enforce.

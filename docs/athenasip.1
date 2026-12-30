@@ -1,0 +1,204 @@
+.\"
+.\" AthenaSIP - Secure, Minimal, Cloud-Native SIP Server
+.\"
+.\" Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+.\" Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+.\"
+.\" Every option here is one cli::usage() prints, and no other (tests/cli_test.cpp).
+.TH ATHENASIP 1 2026-12-30 AthenaSIP "User Commands"
+.SH NAME
+athenasip \- a clusterable, highly available SIP server
+.SH SYNOPSIS
+.B athenasip
+.RB [ \-c
+.IR path ]
+.RI [ setting " ...]"
+.br
+.B athenasip
+.B \-\-check
+|
+.B \-\-check\-trunks
+|
+.B \-\-list\-plugins
+|
+.B \-\-explain
+.I file
+.RB [ \-\-from
+.IR address ]
+.br
+.B athenasip
+.B \-\-add\-user
+.I name
+.RB [ \-\-display\-name
+.IR name ]
+.RB [ \-\-role
+.IR role " ...]"
+.br
+.B athenasip
+.B \-\-reset\-password
+.I name
+.br
+.B athenasip
+.B \-\-ca\-init
+|
+.B \-\-ca\-node
+.I id
+.RB [ \-\-san
+.IR name " ...]"
+.RB [ \-\-replace ]
+.RB [ \-\-ca\-dir
+.IR path ]
+.SH DESCRIPTION
+.B athenasip
+is a SIP registrar and proxy (RFC 3261). Any number of nodes form a cluster by
+sharing one datastore and one event bus; every node can take any call. With no option that does
+something else, it reads its configuration, opens its listeners and runs until it is stopped.
+.PP
+The packaged service is
+.BR athenasip.service ,
+left stopped on a new install. The first administrator is made with
+.BR \-\-add\-user ;
+there is no default password and no setup token.
+.SH OPTIONS
+.TP
+.BR \-c ", " \-\-config " \fIpath\fR"
+The configuration to read, instead of searching for one (see
+.BR FILES ).
+.TP
+.BR \-v ", " \-\-version
+Print the version and exit.
+.TP
+.BR \-h ", " \-\-help
+Print the options and exit.
+.TP
+.B \-\-print\-config
+Print the effective configuration and exit, with the file, the search path and the defaults all
+resolved, and every credential masked.
+.TP
+.B \-\-show\-secrets
+With
+.BR \-\-print\-config ,
+print the credentials as they are, so the output can be loaded as it stands.
+.TP
+.BR \-\-print\-schema [ =\fIformat\fR ]
+Print every setting, with its default and limits, as a JSON Schema for an editor
+.RB ( json ,
+the default) or as the reference
+.RB ( markdown ),
+and exit.
+.SS Administration
+These start no listeners and exit when they are done.
+.TP
+.B \-\-check
+Try the datastore, the event bus, the media engine, the certificates and the cluster's other
+nodes, say which of them answered, and exit. Nothing is started.
+.TP
+.B \-\-check\-trunks
+Send each trunk an OPTIONS from a socket of its own, say which answered and how fast, and exit.
+.TP
+.BI \-\-explain " file"
+Put the SIP request in
+.I file
+to the routing policy, against the datastore, say what it decided at each step, and exit. Nothing
+is sent.
+.TP
+.BI \-\-from " address"
+Where that request came from:
+.B udp:203.0.113.5:5060
+or
+.BR tls:203.0.113.5 .
+192.0.2.1 over UDP when not given.
+.TP
+.B \-\-list\-plugins
+Load the modules in
+.BR plugins.path ,
+say which loaded and why any did not, list every driver, and exit.
+.TP
+.BI \-\-add\-user " name"
+Create an administrator in the configured datastore and exit. With
+.BR memory:// ,
+which keeps nothing once this process exits, create it and carry on as the node.
+.TP
+.BI \-\-display\-name " name"
+What to call them, for the console.
+.TP
+.BI \-\-reset\-password " name"
+Give a user a new password, end every session it held, and exit.
+.TP
+.BI \-\-role " role"
+May be given more than once. Without it the new user holds
+.BR manage\-admin\-users ,
+because a recovery user that cannot administer anybody is not a way back in.
+.PP
+The password is read from the terminal without echoing it, or read from standard input when that
+is not a terminal. It is never taken from the command line, which every other process on the host
+can read.
+.SS The cluster's certificate authority
+Nodes speak SIP to each other over mutual TLS, with certificates from an authority of the
+cluster's own. These do not read the configuration.
+.TP
+.B \-\-ca\-init
+Make the cluster's certificate authority.
+.TP
+.BI \-\-ca\-node " id"
+Issue node
+.I id
+its certificate, signed by that authority.
+.TP
+.BI \-\-san " name"
+An address or host name the node is reached by. May be given more than once.
+.TP
+.B \-\-replace
+Issue again over an existing node certificate.
+.TP
+.BI \-\-ca\-dir " path"
+Where the authority lives,
+.I ~/.athenasip/ca
+by default.
+.SS Settings
+Any setting may be given in the configuration file, in
+.I secrets.yaml
+beside it, in the environment or as an option, each over the one before:
+.B udp.port
+is
+.B ATHENASIP_UDP_PORT
+in the environment, or
+.B \-\-udp\-port 5060
+on the command line. One that holds a credential has no option.
+.B \-\-print\-schema=markdown
+lists every setting.
+.SH FILES
+With no
+.BR \-\-config ,
+the first of these that exists is read:
+.TP
+.B $ATHENASIP_CONFIG
+.TP
+.I /etc/athenasip/config.yaml
+The packaged configuration, installed only where none exists, so an upgrade never replaces it.
+.TP
+.I ~/.athenasip/config.yaml
+.PP
+.I /usr/share/doc/athenasip/config.example.yaml
+is the annotated example, and
+.I /usr/share/athenasip/scripts
+holds copies of the standard routing scripts, to read and to start one's own from.
+.SH ENVIRONMENT
+.TP
+.B ATHENASIP_CONFIG
+The configuration to read when
+.B \-\-config
+is not given.
+.TP
+.BI ATHENASIP_ name
+A setting, as described under
+.BR Settings .
+.SH EXIT STATUS
+0 on success. Not 0 when an option is not understood, the configuration cannot be read, or what
+an administration option tried failed; the reason is printed.
+.SH SEE ALSO
+.BR systemctl (1),
+.BR redis\-server (1),
+.BR mosquitto (8).
+The documentation is in the source, at
+.IR https://github.com/tomdionysus/athenasip .

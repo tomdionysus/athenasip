@@ -157,7 +157,7 @@ sdk() {
   mkdir -p "$stage/modules"
   cp "$stage/build/sample_module.so" "$stage/modules/"
   # plugins.path may be one value or a list, so it is read only from a file.
-  printf 'plugins:\n  path: %s\n' "$stage/modules" >"$stage/config.yaml"
+  { cat config/config.example.yaml; printf '\nplugins:\n  path: %s\n' "$stage/modules"; } >"$stage/config.yaml"
   listed=$("$build/athenasip" -c "$stage/config.yaml" --list-plugins 2>&1) || {
     echo "$listed" >&2
     return 1

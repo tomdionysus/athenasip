@@ -17,7 +17,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
 - `feature/arm64-image-and-sdk` merged into develop at `f5acae6` (2026-12-30, the maintainer's yes). Read hosted CI
-  for it once when it ends: the `image` job's first run, amd64 and arm64. Then Milestone 7. The harness items left need no work now (The harnesses, below).
+  for it once when it ends: the `image` job's first run, amd64 and arm64. Then Milestone 7.
+- Basemind is dropped on every project (the maintainer, 2026-12-30, through the Lir Development Cluster session): its
+  tools are gone, so code is looked up with grep and Read. `feature/drop-basemind` (`8d1f53f`, `git rm basemind.toml`,
+  nothing else tracked mentions it) is pushed and waits on the maintainer's yes to merge. The harness items left need no work now (The harnesses, below).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).

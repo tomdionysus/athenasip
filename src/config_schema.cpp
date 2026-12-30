@@ -12,7 +12,6 @@
 #include <sstream>
 
 #include "plugins/plugin_registry.h"
-#include "types/url.h"
 
 namespace athenasip {
 
@@ -616,15 +615,21 @@ namespace {
 
 constexpr const char* kMask = "***";
 
+// A URL's password is replaced where it stands, so everything else prints as the operator wrote it: serialising the
+// parsed URL would drop a default port.
 std::string masked(const std::string& value) {
   if (value.empty()) return value;
-  if (value.find("://") == std::string::npos) return kMask;
+  const auto scheme_end = value.find("://");
+  if (scheme_end == std::string::npos) return kMask;
 
-  types::URL url(value);
-  if (!url.password) return value;
+  const auto authority = scheme_end + 3;
+  const auto authority_end = std::min(value.find_first_of("/?#", authority), value.size());
+  const auto at = value.rfind('@', authority_end - 1);
+  if (at == std::string::npos || at < authority) return value;
 
-  url.password = kMask;
-  return url.to_string();
+  const auto colon = value.find(':', authority);
+  if (colon == std::string::npos || colon > at) return value;
+  return value.substr(0, colon + 1) + kMask + value.substr(at);
 }
 
 // Assigning through a node bound to the document writes the masked value into it.

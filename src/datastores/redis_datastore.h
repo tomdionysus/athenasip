@@ -114,6 +114,8 @@ class RedisDatastore : public Datastore {
                            plugins::StatusHandler handler) override;
   void subscriber_unregister(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact,
                              plugins::StatusHandler handler) override;
+  void location_remove_on_flow(plugins::Executor on, std::shared_ptr<types::Subscriber> subscriber, std::shared_ptr<types::SIPUri> contact, std::string node_id,
+                               std::string flow_id, plugins::Handler<bool> handler) override;
   void location_list(plugins::Executor on, std::uint64_t subscriber_id, plugins::Handler<std::vector<types::Location>> handler) override;
 
   void call_create(plugins::Executor on, std::shared_ptr<Call> call, plugins::StatusHandler handler) override;

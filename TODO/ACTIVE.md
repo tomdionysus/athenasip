@@ -6,18 +6,20 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-29).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-30).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: hosted CI passed in full on `develop` at `20eebc0` (run 51774022800, 2026-12-29), which is pushed.
-- Done, waits on the maintainer to merge to `develop`: `feature/print-config-secrets` (Decisions, 2026-12-29), pushed.
-  `release` green on corvus-neptune (2026-12-30, trixie container, Dannan 0.15.0, Boost 1.92.0): 1780 passed, 5
-  skipped (the resolver, the two MQTT TLS cases and the two conference cases, as before). The first runs found two
-  compile faults and that `types::URL::to_string()` drops a default port, so a URL is now masked where it stands.
-- Then the dead-flow bindings (A binding outlives the connection it was made on, below; decided 2026-12-29): tell
-  AthenaPhone's session first, then tests from RFC 5626 section 7 and RFC 7118, then the code.
-  No AthenaPhone session was running on 2026-12-29 (ListAgents): tell it when one is, before the change merges; the
-  tests and the code may be written meanwhile on `feature/dead-flow-bindings`.
+- State: `develop` at `bbe05b6`, pushed, with the `--print-config` masking (2026-12-30, in `TODO/COMPLETED.md`); read its
+  hosted CI run when it ends. The run before, at `20eebc0`, passed in full.
+- In progress: the dead-flow bindings on `feature/dead-flow-bindings` (A binding outlives the connection it was made on,
+  below; decided 2026-12-29): green on the cluster at `afe79fb` (1791 passed, 5 skipped; in `TODO/COMPLETED.md`),
+  pushed, waits on the maintainer to merge to `develop`. Contract bumped to `API_VERSION` 25 for the optional
+  `Datastore::location_remove_on_flow`; docs in `plugins.md`, `architecture.md`, `events.md`. No AthenaPhone session was running on 2026-12-29 or 2026-12-30
+  (ListAgents): tell it before the change merges. What it does is in `TODO/COMPLETED.md` (A binding goes with the
+  flow it was made on); a flow id is `transport://host:port`. Not yet tried against a node.
+- Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
+  build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
+- Then Smaller; then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -25,8 +27,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
 - The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
 - The Phone keeps the realm's `outbound.flows` registrations, each to a different node (2026-12-25, in
-  `TODO/COMPLETED.md`), merged and to be pushed once the run above has ended.
-- Next, in order: the two above; then Smaller; then Milestone 7. The harness items left need no work now (The harnesses, below).
+  `TODO/COMPLETED.md`), on `develop` and pushed.
 - The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
   2026-12-24 has been looked at in a browser or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
@@ -72,6 +73,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   toggles are written in lower case, since `enable: True` is now refused at start (Dannan will put accepting it to the
   maintainer as a 0.17.0 candidate); a plugin module must be rebuilt, since `plugins::Setting` grew a member; and an
   environment or command-line `peers.*` setting makes a `peers` section, so a file still using `cluster:` stops being read.
+  Also: `--print-config` masks credentials as `***` unless `--show-secrets` is given, so its output no longer loads
+  as it stands (Decisions, 2026-12-29).
 - Owed: nothing to AthenaPhone (its retest passed). Waited on: Mimir 0.3.0, for the quickstart's
   datastore.
 - node-b, at the maintainer's word (2026-12-01): plain UDP and TCP on 5060 and ws on 8088 beside

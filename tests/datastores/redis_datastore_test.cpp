@@ -377,6 +377,55 @@ TEST(RedisDatastoreTest, AnOutboundBindingKeepsItsInstanceAndRegId) {
   datastore->subscriber_delete(subscriber->identity);
 }
 
+// RFC 5626 section 7: a flow known to be gone takes its bindings with it, but only those that still name it: the check
+// and the removal are one step, so a node closing an old flow never removes what another node has just written.
+TEST(RedisDatastoreTest, ABindingIsRemovedWithTheFlowItWasMadeOn) {
+  REQUIRE_REDIS(datastore);
+  const auto realm = "flow-" + unique_suffix() + ".example";
+  auto subscriber = make_subscriber(5260, "sip:carol@" + realm);
+  ASSERT_TRUE(datastore->subscriber_create(subscriber));
+
+  types::Location binding;
+  binding.contact = std::make_shared<types::SIPUri>("sip:carol@df7jal23ls0d.invalid;transport=ws");
+  binding.node_id = "node-a";
+  binding.flow_id = "ws://192.0.2.10:50123";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-b", binding.flow_id));
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", "ws://192.0.2.10:50999"));
+  EXPECT_EQ(datastore->location_list(5260).size(), 1u);
+
+  EXPECT_TRUE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", binding.flow_id));
+  EXPECT_TRUE(datastore->location_list(5260).empty());
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", binding.flow_id));
+
+  datastore->subscriber_delete(subscriber->identity);
+}
+
+TEST(RedisDatastoreTest, ABindingMadeAgainOnAnotherNodeOutlivesTheOldFlow) {
+  REQUIRE_REDIS(datastore);
+  const auto realm = "flow-" + unique_suffix() + ".example";
+  auto subscriber = make_subscriber(5261, "sip:carol@" + realm);
+  ASSERT_TRUE(datastore->subscriber_create(subscriber));
+
+  types::Location binding;
+  binding.contact = std::make_shared<types::SIPUri>("sip:carol@df7jal23ls0d.invalid;transport=ws");
+  binding.node_id = "node-a";
+  binding.flow_id = "ws://192.0.2.10:50123";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  binding.node_id = "node-b";
+  binding.flow_id = "ws://192.0.2.10:50777";
+  ASSERT_TRUE(datastore->subscriber_register(subscriber, binding, 3600));
+
+  EXPECT_FALSE(datastore->location_remove_on_flow(subscriber, binding.contact, "node-a", "ws://192.0.2.10:50123"));
+  const auto found = datastore->location_list(5261);
+  ASSERT_EQ(found.size(), 1u);
+  EXPECT_EQ(found[0].node_id, "node-b");
+
+  datastore->subscriber_delete(subscriber->identity);
+}
+
 // RFC 3261 10.3 step 7: the Call-ID and CSeq of the REGISTER that wrote a binding survive the store, so any node can
 // refuse one out of order.
 TEST(RedisDatastoreTest, ABindingKeepsTheCallIdAndCSeqThatWroteIt) {

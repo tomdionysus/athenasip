@@ -20,16 +20,10 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
   package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
   included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
-- In progress: `feature/quickstart-focus` (conferencing decision 4). Written: `docs/quick-start/conference.md`
-  (FreeSWITCH as the focus, the `conf-` prefix, the numeric-prefix note), its row in `docs/quick_start.md`, the
-  design's example without the unread `profile`. Found on the way: `athenasip.trunks` sends a numeric user part that is
-  no subscriber out by a carrier (`trunks.route`, `scripts/athenasip/trunks.lua:212`) before `std.route` looks for a
-  room, so a numeric prefix such as `8` never reaches its focus, against decision 4. Red test written,
-  `TrunksScriptTest.ANumericConferencePrefixIsARoomNotANumber`. Next, in order:
-  1. The red run, queued on neptune (`build/qsfocus/red.log`): the new test fails, the rest pass.
-  2. The fix: in `trunks.route`, a request whose URI is a room (`std.focus_for`) goes to `std.route` before the
-     number check. Green: `TrunksScriptTest.*`, then the release suite (last: 1797 passed, 5 skipped).
-  3. Commit, push, ask to merge. Then Milestone 7 step 5 (a FreeSWITCH focus and sipp with three participants).
+- `feature/quickstart-focus` is green and pushed, waiting for the maintainer's yes to merge into develop: the conference
+  quick start (`docs/quick-start/conference.md`) and the fix that routes a numeric room such as `8100` to its focus
+  before `trunks.route` dials it out by a carrier (in `TODO/COMPLETED.md`). Then Milestone 7 step 5: a FreeSWITCH focus
+  and sipp with three participants.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).

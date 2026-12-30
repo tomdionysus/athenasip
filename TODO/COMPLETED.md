@@ -4903,4 +4903,14 @@ leases to origin: develop `4e6ed5b` to `8f18fa5`, `feature/focuses-view` `29bbb1
 other branch are unchanged. Old to new for the ids in these records: `98f03fe` to `a305ce8`, `45199bc` to `badb5bb`,
 `84f429e` to `4fd1b83`, `339bf63` to `bfef654`, `19cf040` to `ad6e4af`, `137a82b` to `b652d73`, `f0bc42d` to
 `36370ef`, `f7da383` to `fcbb83b`. The gates recorded on the old ids hold for the new ones. The backup is
-`build/pre-name-scrub.bundle`, untracked. The `forge` remote did not answer (TLS EOF) and was left alone.
+`build/pre-name-scrub.bundle`, untracked. The `forge` remote is decommissioned (the maintainer's order) and was left alone.
+
+### The conference quick start, and a numeric room is a room (2026-12-30)
+
+Conferencing decision 4. `docs/quick-start/conference.md` sets up FreeSWITCH as the focus behind the `conf-` prefix,
+with the note that a numeric prefix such as `8` suits phones that cannot dial letters; `docs/quick_start.md` lists it
+and the design's example drops the unread `profile`. Writing it found that `trunks.route`
+(`scripts/athenasip/trunks.lua:205`) sent a numeric user part that is no subscriber out by a carrier before
+`std.route` looked for a room, so a numeric prefix never reached its focus. `TrunksScriptTest.ANumericConferencePrefixIsARoomNotANumber`
+was red first on neptune (14 passed, the new one failed); the fix checks `std.focus_for` before the number test.
+Gates on neptune: `TrunksScriptTest.*` 15 passed; release suite 1798 passed, 5 skipped (1797 + 1).

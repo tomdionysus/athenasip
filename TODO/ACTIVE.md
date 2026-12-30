@@ -9,14 +9,11 @@ update them as files move.
 **Resume here (2026-12-30).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` at `bbe05b6`, pushed, with the `--print-config` masking (2026-12-30, in `TODO/COMPLETED.md`); read its
-  hosted CI run when it ends. The run before, at `20eebc0`, passed in full.
-- In progress: the dead-flow bindings on `feature/dead-flow-bindings` (A binding outlives the connection it was made on,
-  below; decided 2026-12-29): green on the cluster at `afe79fb` (1791 passed, 5 skipped; in `TODO/COMPLETED.md`),
-  pushed, waits on the maintainer to merge to `develop`. Contract bumped to `API_VERSION` 25 for the optional
-  `Datastore::location_remove_on_flow`; docs in `plugins.md`, `architecture.md`, `events.md`. No AthenaPhone session was running on 2026-12-29 or 2026-12-30
-  (ListAgents): tell it before the change merges. What it does is in `TODO/COMPLETED.md` (A binding goes with the
-  flow it was made on); a flow id is `transport://host:port`. Not yet tried against a node.
+- State: `develop` at `91ca35a`, pushed: the dead-flow bindings merged on the maintainer's yes (2026-12-30; in
+  `TODO/COMPLETED.md`, A binding goes with the flow it was made on), on top of the `--print-config` masking at `bbe05b6`.
+  Read hosted CI for `91ca35a` when it ends; `bbe05b6`'s run was not read. Contract is `API_VERSION` 25.
+- Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
+  a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
 - Then Smaller; then Milestone 7. The harness items left need no work now (The harnesses, below).

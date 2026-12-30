@@ -4852,3 +4852,28 @@ looked at in a browser, nor tried against a real node.
       its sections; `mandoc -Tlint -W warning` is clean.
 - Gate: `release` on corvus-neptune, trixie container, 1 core: 1792 passed, 5 skipped (as before). The install and
   lintian are not run by the suite: they are checked at the next package build.
+
+## The plugin SDK as `athenasip-dev`, and the image on both architectures (2026-12-30)
+
+- [x] `athenasip-dev`: every `src/` header and the generated ones under `/usr/include/athenasip`, and
+      `find_package(AthenaSIP x.y.z EXACT)` giving `AthenaSIP::plugin` (`packaging/AthenaSIPConfig.cmake.in`, an
+      ExactVersion version file), installed as the CMake component `sdk`. `tests/sdk/` builds the sample module against
+      the installed copy alone; `tools/ci.sh sdk`, run after the release step's suite, installs it, builds that, and
+      requires the node to load the module and list `push sample://`. `debian/control` gains the package,
+      `debian/athenasip.install` and `debian/athenasip-dev.install` divide the files. Docs: `plugins.md` (Building a
+      module), `releasing.md`, `testing.md`.
+- [x] Hosted CI's `image` job builds the Dockerfile natively on `ubuntu-24.04` and `ubuntu-24.04-arm` and runs
+      `athenasip --version` in it; nothing is pushed. `releasing.md` builds each architecture on a machine of its own
+      and joins them with `docker buildx imagetools create`. Hosted CI does not run on feature branches, so the job's
+      first run is at the merge into develop.
+- [x] Found by the sdk check: a module describing a section the file leaves out aborted the node at start
+      (`YAML::InvalidNode` from `Node::reset` on the missing key, `unknown_config_keys_in`,
+      `src/config_schema.cpp:593`), in every release since 0.9.0; a node with no modules never reaches it. Red first with
+      `ConfigSchemaTest.AModulesSectionTheFileLeavesOutHasNothingToWarnAbout`, fixed at `4336f3c`.
+      Also found: `plugins.path`, one value or a list, is read from the file only (no variable, no flag).
+- Gate: corvus-neptune, trixie container, 1 core: the suite 1793 passed, 5 skipped (one more, the new test), and
+  `tools/ci.sh sdk` loaded the module. Package: `dpkg-buildpackage -b` from a clean archive made `athenasip` and
+  `athenasip-dev` 0.14.1 arm64; lintian's one finding is the existing `maintainer-script-calls-systemctl` on `prerm`.
+  Both installed in a clean trixie: `athenasip --version` 0.14.1, the manual page at
+  `/usr/share/man/man1/athenasip.1.gz`, and `tests/sdk` built against the installed package loaded in the installed node.
+

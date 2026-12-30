@@ -16,7 +16,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
-- In progress: Smaller's last item, the arm64 image and `athenasip-dev` (below, with its steps). Then Milestone 7. The harness items left need no work now (The harnesses, below).
+- Waiting on the maintainer: merge `feature/arm64-image-and-sdk` (gated), and whether the module-section abort it fixes
+  warrants 0.14.2. After the merge, read hosted CI once (the `image` job's first run). Then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -838,32 +839,8 @@ Unblocked since the console moved into this repository (2026-11-20):
 
 ### Smaller, unblocked
 
-- [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages (both decided 2026-12-30, Decisions).
-      On `feature/arm64-image-and-sdk`, written and pushed at `81fd910` (all of the below), not yet built anywhere.
-      Next: claim 1 core (neptune's tree has `build-ci-release`; `build/print-config/sdk.sh` brings it up to date and
-      runs `tools/ci.sh sdk`), fix what it finds, then a `dpkg-buildpackage` of the two packages plus lintian on the
-      cluster, then hosted CI's `image` job read once, then record and ask to merge.
-      Found by the sdk check (2026-12-30): a module that describes a section the file leaves out aborted the node at
-      start (`YAML::InvalidNode` from `Node::reset` on a missing key in `unknown_config_keys_in`,
-      `src/config_schema.cpp:593`), in every release since 0.9.0 (`05ca06e`); a node with no modules never reaches it.
-      Fixed at `4336f3c` with `ConfigSchemaTest.AModulesSectionTheFileLeavesOutHasNothingToWarnAbout` (red first).
-      Whether it warrants a 0.14.2 is the maintainer's call, asked with the merge. What was written:
-  - `ci.yml`: an `image` job on `ubuntu-24.04` and `ubuntu-24.04-arm`, on the host (not the trixie container):
-    `docker build -t athenasip:ci .`, then `docker run --rm --entrypoint athenasip athenasip:ci --version`. No push.
-    `docs/releasing.md` section 2: build on a machine of each architecture, then `docker buildx imagetools create`.
-  - CMake: `install(DIRECTORY src/ ... include/athenasip COMPONENT sdk FILES_MATCHING PATTERN "*.h")` and the generated
-    headers beside them; a hand-written `packaging/AthenaSIPConfig.cmake.in` (find_dependency Boost 1.92.0 EXACT,
-    dannan, OpenSSL 3.5, yaml-cpp, Lua 5.4; `AthenaSIP::plugin` INTERFACE IMPORTED with the include dirs, cxx_std_20,
-    `-undefined dynamic_lookup` on Apple; never athena_core) and an ExactVersion version file, into
-    `${CMAKE_INSTALL_LIBDIR}/cmake/AthenaSIP`.
-  - `tests/sdk/CMakeLists.txt`, a project that builds `tests/modules/sample_module.cpp` with `find_package(AthenaSIP)`;
-    `tools/ci.sh sdk` installs `build-ci-release` into a staging prefix, builds that project against it alone, and loads
-    the module with `athenasip --list-plugins` (plugins.path; flag from `src/config_schema.cpp:163`), expecting push
-    `sample`. The release step runs it after the suite.
-  - Debian: `athenasip-dev` in `debian/control` (Depends `athenasip (= ${binary:Version})`, libdannan-dev,
-    dannan-boost1.92-dev, libssl-dev, libyaml-cpp-dev, liblua5.4-dev, libnghttp2-dev); two packages need
-    `debian/athenasip.install` and `debian/athenasip-dev.install` covering everything (compat 13 fails on a missing file).
-  - Docs: `plugins.md` Building a module (the package and find_package), `testing.md` (the sdk step), `releasing.md`.
+- [x] An arm64 Docker image and `athenasip-dev`: done on `feature/arm64-image-and-sdk`, gated (`TODO/COMPLETED.md`,
+      2026-12-30); waits on the maintainer's yes to merge, and on a decision on 0.14.2 for the module-section abort.
 
 ### Milestone 7, the rest - conferencing and the web client
 

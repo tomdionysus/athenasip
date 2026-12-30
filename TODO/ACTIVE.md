@@ -842,7 +842,12 @@ Unblocked since the console moved into this repository (2026-11-20):
       On `feature/arm64-image-and-sdk`, written and pushed at `81fd910` (all of the below), not yet built anywhere.
       Next: claim 1 core (neptune's tree has `build-ci-release`; `build/print-config/sdk.sh` brings it up to date and
       runs `tools/ci.sh sdk`), fix what it finds, then a `dpkg-buildpackage` of the two packages plus lintian on the
-      cluster, then hosted CI's `image` job read once, then record and ask to merge. What was written:
+      cluster, then hosted CI's `image` job read once, then record and ask to merge.
+      Found by the sdk check (2026-12-30): a module that describes a section the file leaves out aborted the node at
+      start (`YAML::InvalidNode` from `Node::reset` on a missing key in `unknown_config_keys_in`,
+      `src/config_schema.cpp:593`), in every release since 0.9.0 (`05ca06e`); a node with no modules never reaches it.
+      Fixed at `4336f3c` with `ConfigSchemaTest.AModulesSectionTheFileLeavesOutHasNothingToWarnAbout` (red first).
+      Whether it warrants a 0.14.2 is the maintainer's call, asked with the merge. What was written:
   - `ci.yml`: an `image` job on `ubuntu-24.04` and `ubuntu-24.04-arm`, on the host (not the trixie container):
     `docker build -t athenasip:ci .`, then `docker run --rm --entrypoint athenasip athenasip:ci --version`. No push.
     `docs/releasing.md` section 2: build on a machine of each architecture, then `docker buildx imagetools create`.

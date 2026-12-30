@@ -300,6 +300,7 @@ if(NOT DEFINED ATHENA_CONFIG_INSTALL_DIR)
 endif()
 
 install(TARGETS athenasip RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES docs/athenasip.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
 
 # The standard scripts are in the binary; installed copies are to read and to start one's own from.
 install(DIRECTORY scripts/ DESTINATION ${CMAKE_INSTALL_DATADIR}/athenasip/scripts FILES_MATCHING PATTERN "*.lua")

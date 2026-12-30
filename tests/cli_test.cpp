@@ -8,6 +8,10 @@
 
 #include <gtest/gtest.h>
 
+#include <fstream>
+#include <regex>
+#include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -19,6 +23,14 @@ namespace {
 Options parse_of(std::vector<const char*> arguments) {
   arguments.insert(arguments.begin(), "athenasip");
   return parse(static_cast<int>(arguments.size()), const_cast<char**>(arguments.data()));
+}
+
+// The long options a text names, as --name.
+std::set<std::string> options_in(const std::string& text) {
+  std::set<std::string> found;
+  const std::regex option(R"re(--[a-z][a-z-]*[a-z])re");
+  for (std::sregex_iterator it(text.begin(), text.end(), option), end; it != end; ++it) found.insert(it->str());
+  return found;
 }
 
 }  // namespace
@@ -144,4 +156,24 @@ TEST(CliTest, TheClusterCaCanBeMadeAndUsed) {
   EXPECT_TRUE(node.replace);
 
   EXPECT_FALSE(parse_of({"--ca-node"}).ok);
+}
+
+// The manual page (lintian's no-manual-page) names every option --help does, and no other, so the two cannot drift.
+// The settings' own flags are the reference's; the page, like --help, gives one, --udp-port, as the example.
+TEST(CliTest, TheManualPageNamesEveryOptionAndNoOther) {
+  std::ifstream in(std::string(ATHENA_TEST_SOURCE_DIR) + "/docs/athenasip.1");
+  std::stringstream read;
+  read << in.rdbuf();
+  ASSERT_FALSE(read.str().empty()) << "docs/athenasip.1 is missing";
+
+  // roff writes a hyphen as \-.
+  const auto page = std::regex_replace(read.str(), std::regex(R"(\\-)"), "-");
+
+  EXPECT_EQ(options_in(page), options_in(athenasip::cli::usage()));
+
+  for (const auto* section : {".SH NAME", ".SH SYNOPSIS", ".SH DESCRIPTION", ".SH OPTIONS", ".SH FILES", ".SH ENVIRONMENT", ".SH SEE ALSO"}) {
+    EXPECT_NE(page.find(section), std::string::npos) << section;
+  }
+  EXPECT_NE(page.find("ATHENASIP_CONFIG"), std::string::npos);
+  EXPECT_NE(page.find("/etc/athenasip/config.yaml"), std::string::npos);
 }

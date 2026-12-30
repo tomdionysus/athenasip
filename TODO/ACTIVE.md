@@ -11,7 +11,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: `develop` at `91ca35a`, pushed: the dead-flow bindings merged on the maintainer's yes (2026-12-30; in
   `TODO/COMPLETED.md`, A binding goes with the flow it was made on), on top of the `--print-config` masking at `bbe05b6`.
-  Read hosted CI for `91ca35a` when it ends; `bbe05b6`'s run was not read. Contract is `API_VERSION` 25.
+  Read hosted CI for `91ca35a` when it ends; `bbe05b6`'s passed. Contract is `API_VERSION` 25.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
@@ -830,7 +830,9 @@ Unblocked since the console moved into this repository (2026-11-20):
 ### Smaller, unblocked
 
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
-- [ ] A manual page for `athenasip` (lintian's `no-manual-page`).
+- [ ] A manual page for `athenasip` (lintian's `no-manual-page`): `docs/athenasip.1`, installed to `man1`, held to
+      `cli::usage()` by `CliTest.TheManualPageNamesEveryOptionAndNoOther`; on `feature/manual-page`, green (1792
+      passed, in `TODO/COMPLETED.md`), waits on the maintainer to merge.
 
 ### Milestone 7, the rest - conferencing and the web client
 

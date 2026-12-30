@@ -22,6 +22,10 @@ namespace athenasip::api {
 
 // /api/v1/trunks: the carriers and PBXs calls leave by and arrive from (types/trunk.h). manage-trunks for all of
 // it. A trunk's password is written and never read back, as a subscriber's is.
+//
+// /api/v1/focuses: the trunks that are conference focuses (RFC 4579, docs/design/conferencing.md, decision 1), read
+// only. The same records, with the focus attribute's prefix and realms beside the trunk's fields; a focus is made,
+// changed and removed as a trunk.
 class TrunksAPI : public std::enable_shared_from_this<TrunksAPI> {
  public:
   TrunksAPI(std::shared_ptr<loggers::Logger> logger, std::shared_ptr<datastores::Datastore> datastore, plugins::Executor executor);
@@ -37,20 +41,25 @@ class TrunksAPI : public std::enable_shared_from_this<TrunksAPI> {
   // node has said yet.
   static boost::json::object to_json(const types::Trunk& trunk, const std::optional<boost::json::object>& status);
 
+  // A focus as the API shows it: the trunk as above, with its focus's prefix and realms.
+  static boost::json::object to_json(const types::Trunk& trunk, const types::TrunkFocus& focus, const std::optional<boost::json::object>& status);
+
   // Applies a request body to a trunk: on a create every field, on an update only those given. Empty when it
   // applied, else what is wrong, for a 400.
   static std::string apply(const boost::json::object& body, types::Trunk& trunk, bool creating);
 
  private:
-  void _list(RouteContext context);
+  // Every trunk, or with focuses only the trunks that are focuses, each as it is shown.
+  void _list(RouteContext context, bool focuses);
   void _create(RouteContext context);
   void _get(RouteContext context);
   void _update(RouteContext context);
   void _delete(RouteContext context);
+  void _focus_get(RouteContext context);
   void _announce(const std::string& name);
 
-  // Reads the trunk's status and answers with the trunk as the API shows it.
-  void _shown(std::shared_ptr<types::Trunk> trunk, std::function<void(boost::json::object)> then);
+  // Reads the trunk's status and answers with the trunk as the API shows it, as a focus when focus is set.
+  void _shown(std::shared_ptr<types::Trunk> trunk, std::function<void(boost::json::object)> then, bool focus = false);
 
   std::shared_ptr<loggers::Logger> _logger;
   std::shared_ptr<datastores::Datastore> _datastore;

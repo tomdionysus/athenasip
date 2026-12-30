@@ -1187,6 +1187,68 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /focuses:
+    get:
+      operationId: listFocuses
+      tags: [trunks]
+      summary: The trunks that are conference focuses
+      description: |
+        Takes `manage-trunks`. Every trunk whose `attributes.focus` names a `prefix` (RFC 4579,
+        docs/design/conferencing.md), as a view on the trunks: there is no record of its own,
+        and a focus is made, changed and removed through `/trunks`.
+      responses:
+        "200":
+          description: The focuses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Focus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /focuses/{trunk}:
+    parameters:
+      - name: trunk
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The trunk's name, matched without regard to case
+    get:
+      operationId: getFocus
+      tags: [trunks]
+      summary: One focus
+      description: 404 for a trunk that is no focus, as for no trunk.
+      responses:
+        "200":
+          description: The focus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Focus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /policy/reload:
     post:
       operationId: reloadPolicy
@@ -2204,6 +2266,92 @@ components:
               format: date-time
               description: When the node reported it, ISO 8601 UTC
 
+    Focus:
+      type: object
+      description: |
+        A conference focus (RFC 4579): a trunk whose `attributes.focus` names a `prefix`, shown
+        as `Trunk` with that prefix and the realms it serves beside the trunk's fields. Made,
+        changed and removed as a trunk.
+      required: [name, uri, proxy, username, password_set, register, inbound_addresses, tls_ca, tls_allow_rsa, attributes, created_at, registration, prefix, realms]
+      properties:
+        name:
+          type: string
+          example: acme
+        uri:
+          type: string
+          example: sip:sip.acme.example;transport=tls
+        proxy:
+          type: string
+          description: Empty for none
+        username:
+          type: string
+          description: Empty for none
+        password_set:
+          type: boolean
+          description: Whether there is a password, which is never returned
+        register:
+          type: object
+          required: [enabled, expires, contact_user]
+          properties:
+            enabled:
+              type: boolean
+            expires:
+              type: integer
+            contact_user:
+              type: string
+              description: Empty for none
+        inbound_addresses:
+          type: array
+          items:
+            type: string
+        tls_ca:
+          type: string
+          description: Empty for the system's store
+        tls_allow_rsa:
+          type: boolean
+        attributes:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: integer
+          format: int64
+          description: Unix seconds
+        registration:
+          type: object
+          nullable: true
+          description: |
+            What the node registering to the trunk last reported; null when the trunk does not
+            register or no node has reported yet.
+          required: [trunk, node, state, detail, expires_at, at]
+          properties:
+            trunk:
+              type: string
+              description: The trunk's name
+            node:
+              type: string
+            state:
+              type: string
+              enum: [registering, registered, failed]
+            detail:
+              type: string
+              description: The carrier's response line for registered, the reason for failed, empty while registering
+            expires_at:
+              type: integer
+              format: int64
+              description: When the registration lapses, Unix seconds; 0 while not registered
+            at:
+              type: string
+              format: date-time
+              description: When the node reported it, ISO 8601 UTC
+        prefix:
+          type: string
+          description: What a room's user part starts with, `attributes.focus.prefix`
+          example: conf-
+        realms:
+          type: array
+          description: The realms whose rooms it serves, `attributes.focus.realms`; empty for every realm
+          items:
+            type: string
     User:
       type: object
       description: |

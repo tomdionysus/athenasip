@@ -9,6 +9,7 @@
 #include <boost/json.hpp>
 #include <cstdint>
 #include <ctime>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,16 @@ struct TrunkTls {
   std::string ca;
   bool allow_rsa = false;
   std::string trunk;
+};
+
+// A conference focus (RFC 4579), as a trunk's focus attribute names one (docs/design/conferencing.md): the prefix a
+// room's user part starts with, and the realms whose rooms it serves, every realm when none is named.
+struct TrunkFocus {
+  std::string prefix;
+  std::vector<std::string> realms;
+
+  // Whether it serves a realm's rooms. Realms are compared without regard to case.
+  bool serves(const std::string& realm) const;
 };
 
 // A connection to another SIP service - a carrier, or a PBX this node peers with - that calls leave by and arrive
@@ -64,8 +75,13 @@ struct Trunk {
   // What TLS to the trunk is verified with.
   TrunkTls tls() const { return TrunkTls{tls_ca, tls_allow_rsa, name}; }
 
-  // Anything a script wants to know about the trunk: prefixes, numbers, caller id. The node reads none of it.
+  // Anything a script wants to know about the trunk: prefixes, numbers, caller id. The node reads only `focus`, and
+  // only for the API's views; routing by it is the policy's.
   boost::json::object attributes;
+
+  // The focus its attributes name: an object with a prefix, as athenasip.standard's focus_for reads it. None for a
+  // trunk that is no focus, and for a focus attribute without a prefix, which no conference URI matches.
+  std::optional<TrunkFocus> focus() const;
 
   std::time_t created_at = 0;
 

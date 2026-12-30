@@ -60,6 +60,31 @@ bool Trunk::valid_range(const std::string& range) {
   return parse_range(range, address, prefix);
 }
 
+bool TrunkFocus::serves(const std::string& realm) const {
+  if (realms.empty()) return true;
+  const auto wanted = Util::to_lower(realm);
+  for (const auto& name : realms) {
+    if (Util::to_lower(name) == wanted) return true;
+  }
+  return false;
+}
+
+std::optional<TrunkFocus> Trunk::focus() const {
+  const auto* focus = attributes.if_contains("focus");
+  if (focus == nullptr || !focus->is_object()) return std::nullopt;
+  const auto* prefix = focus->as_object().if_contains("prefix");
+  if (prefix == nullptr || !prefix->is_string() || prefix->as_string().empty()) return std::nullopt;
+
+  TrunkFocus out;
+  out.prefix = std::string(prefix->as_string());
+  if (const auto* realms = focus->as_object().if_contains("realms"); realms != nullptr && realms->is_array()) {
+    for (const auto& name : realms->as_array()) {
+      if (name.is_string()) out.realms.emplace_back(name.as_string());
+    }
+  }
+  return out;
+}
+
 bool in_range(const std::string& range, const std::string& address) {
   boost::asio::ip::address network;
   unsigned prefix = 0;

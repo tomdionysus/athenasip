@@ -735,21 +735,9 @@ void ProvisioningAPI::_subscriber_config(RouteContext context) {
       boost::json::array conferences;
       if (trunks.ok) {
         for (const auto& trunk : trunks.value) {
-          const auto* focus = trunk ? trunk->attributes.if_contains("focus") : nullptr;
-          if (focus == nullptr || !focus->is_object()) continue;
-          const auto* prefix = focus->as_object().if_contains("prefix");
-          if (prefix == nullptr || !prefix->is_string() || prefix->as_string().empty()) continue;
-
-          bool served = true;
-          if (const auto* realms = focus->as_object().if_contains("realms"); realms != nullptr && realms->is_array() && !realms->as_array().empty()) {
-            served = false;
-            for (const auto& name : realms->as_array()) {
-              served = served || (name.is_string() && Util::to_lower(std::string(name.as_string())) == Util::to_lower(realm->name));
-            }
-          }
-          if (!served) continue;
-
-          conferences.push_back(boost::json::object{{"prefix", std::string(prefix->as_string())}, {"trunk", trunk->name}});
+          const auto focus = trunk ? trunk->focus() : std::nullopt;
+          if (!focus || !focus->serves(realm->name)) continue;
+          conferences.push_back(boost::json::object{{"prefix", focus->prefix}, {"trunk", trunk->name}});
         }
       }
       expects["conferences"] = std::move(conferences);

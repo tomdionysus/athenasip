@@ -36,11 +36,13 @@ void TrunksAPI::register_routes(Router& router) {
   using types::roles::manage_trunks;
   auto self = shared_from_this();
 
-  router.add(http::verb::get, "/api/v1/trunks", {manage_trunks}, [self](RouteContext c) { self->_list(std::move(c)); });
+  router.add(http::verb::get, "/api/v1/trunks", {manage_trunks}, [self](RouteContext c) { self->_list(std::move(c), false); });
   router.add(http::verb::post, "/api/v1/trunks", {manage_trunks}, [self](RouteContext c) { self->_create(std::move(c)); });
   router.add(http::verb::get, "/api/v1/trunks/{trunk}", {manage_trunks}, [self](RouteContext c) { self->_get(std::move(c)); });
   router.add(http::verb::put, "/api/v1/trunks/{trunk}", {manage_trunks}, [self](RouteContext c) { self->_update(std::move(c)); });
   router.add(http::verb::delete_, "/api/v1/trunks/{trunk}", {manage_trunks}, [self](RouteContext c) { self->_delete(std::move(c)); });
+  router.add(http::verb::get, "/api/v1/focuses", {manage_trunks}, [self](RouteContext c) { self->_list(std::move(c), true); });
+  router.add(http::verb::get, "/api/v1/focuses/{trunk}", {manage_trunks}, [self](RouteContext c) { self->_focus_get(std::move(c)); });
 }
 
 boost::json::object TrunksAPI::to_json(const types::Trunk& trunk, const std::optional<boost::json::object>& status) {
@@ -53,11 +55,24 @@ boost::json::object TrunksAPI::to_json(const types::Trunk& trunk, const std::opt
   return out;
 }
 
-void TrunksAPI::_shown(std::shared_ptr<types::Trunk> trunk, std::function<void(boost::json::object)> then) {
-  if (!trunk->register_enabled) return then(to_json(*trunk, std::nullopt));
+boost::json::object TrunksAPI::to_json(const types::Trunk& trunk, const types::TrunkFocus& focus, const std::optional<boost::json::object>& status) {
+  auto out = to_json(trunk, status);
+  out["prefix"] = focus.prefix;
+  boost::json::array realms;
+  for (const auto& realm : focus.realms) realms.emplace_back(realm);
+  out["realms"] = std::move(realms);
+  return out;
+}
 
-  _datastore->trunk_status_get(_executor, trunk->name, [trunk, then = std::move(then)](plugins::Result<std::optional<boost::json::object>> found) {
-    then(to_json(*trunk, found.ok ? found.value : std::nullopt));
+void TrunksAPI::_shown(std::shared_ptr<types::Trunk> trunk, std::function<void(boost::json::object)> then, bool focus) {
+  auto shown = [trunk, focus](const std::optional<boost::json::object>& status) {
+    const auto named = focus ? trunk->focus() : std::nullopt;
+    return named ? to_json(*trunk, *named, status) : to_json(*trunk, status);
+  };
+  if (!trunk->register_enabled) return then(shown(std::nullopt));
+
+  _datastore->trunk_status_get(_executor, trunk->name, [shown, then = std::move(then)](plugins::Result<std::optional<boost::json::object>> found) {
+    then(shown(found.ok ? found.value : std::nullopt));
   });
 }
 
@@ -137,9 +152,9 @@ std::string TrunksAPI::apply(const boost::json::object& body, types::Trunk& trun
   return {};
 }
 
-void TrunksAPI::_list(RouteContext context) {
+void TrunksAPI::_list(RouteContext context, bool focuses) {
   auto self = shared_from_this();
-  _datastore->trunk_list(_executor, [self, context](plugins::Result<std::vector<std::shared_ptr<types::Trunk>>> found) mutable {
+  _datastore->trunk_list(_executor, [self, context, focuses](plugins::Result<std::vector<std::shared_ptr<types::Trunk>>> found) mutable {
     if (!found.ok) {
       write_error(context.response, http::status::internal_server_error, "datastore_error", found.error);
       return context.done();
@@ -153,6 +168,7 @@ void TrunksAPI::_list(RouteContext context) {
       std::vector<std::shared_ptr<types::Trunk>> trunks;
       boost::json::array out;
       std::size_t index = 0;
+      bool focuses = false;
 
       void step() {
         if (index >= trunks.size()) {
@@ -161,17 +177,23 @@ void TrunksAPI::_list(RouteContext context) {
         }
 
         auto self = shared_from_this();
-        api->_shown(trunks[index++], [self](boost::json::object shown) {
-          self->out.push_back(std::move(shown));
-          self->step();
-        });
+        api->_shown(
+            trunks[index++],
+            [self](boost::json::object shown) {
+              self->out.push_back(std::move(shown));
+              self->step();
+            },
+            focuses);
       }
     };
 
     auto walk = std::make_shared<Walk>();
     walk->api = self;
     walk->context = context;
-    walk->trunks = std::move(found.value);
+    walk->focuses = focuses;
+    for (auto& trunk : found.value) {
+      if (trunk && (!focuses || trunk->focus())) walk->trunks.push_back(std::move(trunk));
+    }
     walk->step();
   });
 }
@@ -218,6 +240,28 @@ void TrunksAPI::_get(RouteContext context) {
       write_json(context.response, http::status::ok, shown);
       context.done();
     });
+  });
+}
+
+void TrunksAPI::_focus_get(RouteContext context) {
+  const auto name = context.parameter("trunk");
+  auto self = shared_from_this();
+  _datastore->trunk_get(_executor, name, [self, context, name](plugins::Result<std::shared_ptr<types::Trunk>> found) mutable {
+    if (!found.ok) {
+      write_error(context.response, http::status::internal_server_error, "datastore_error", found.error);
+      return context.done();
+    }
+    if (!found.value || !found.value->focus()) {
+      write_error(context.response, http::status::not_found, "not_found", "no focus " + name);
+      return context.done();
+    }
+    self->_shown(
+        found.value,
+        [context](boost::json::object shown) mutable {
+          write_json(context.response, http::status::ok, shown);
+          context.done();
+        },
+        true);
   });
 }
 

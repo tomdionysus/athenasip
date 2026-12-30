@@ -12,8 +12,11 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - State: `develop` at `bbe05b6`, pushed, with the `--print-config` masking (2026-12-30, in `TODO/COMPLETED.md`); read its
   hosted CI run when it ends. The run before, at `20eebc0`, passed in full.
 - In progress: the dead-flow bindings on `feature/dead-flow-bindings` (A binding outlives the connection it was made on,
-  below; decided 2026-12-29), nothing written yet. No AthenaPhone session was running on 2026-12-29 or 2026-12-30
-  (ListAgents): tell it before the change merges. The design found by reading, to be proved by tests first:
+  below; decided 2026-12-29): tests and code written at `6c21477` (pushed), not yet built. Next: build and run the
+  suite on the cluster (neptune's tree, `build/print-config/run.sh`, `-j` as claimed), fix what it finds, record it in
+  `TODO/COMPLETED.md`, then ask the maintainer to merge. Contract bumped to `API_VERSION` 25 for the optional
+  `Datastore::location_remove_on_flow`; docs in `plugins.md`, `architecture.md`, `events.md`. No AthenaPhone session was running on 2026-12-29 or 2026-12-30
+  (ListAgents): tell it before the change merges. The design, as built:
   - A flow id is `transport:host:port` (`Channel::Channel`, `src/channel.cpp:111`); `Core::channel_unregister`
     (`src/core.cpp:360`) is where a flow ends. Nothing maps a flow to the bindings on it: `Core` keeps, per flow, the
     (subscriber, contact) of each binding `Core::subscriber_register` (`src/core.cpp:242`) wrote on it that qualifies

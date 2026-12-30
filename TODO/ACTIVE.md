@@ -10,11 +10,10 @@ update them as files move.
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: hosted CI passed in full on `develop` at `20eebc0` (run 51774022800, 2026-12-29), which is pushed.
-- In progress: `feature/print-config-secrets` (Decisions, 2026-12-29), committed, not yet built. Tests first:
-  `ConfigSchemaTest.ThePrintedConfigurationMasksEverySecret`, `...ShowsWhatHoldsNoSecret` and the `--show-secrets`
-  cases in `CliTest.TheEffectiveConfigurationCanBeAskedFor`. Next: `tools/ci.sh release` on whichever cluster machine
-  is free, see the new tests red against `develop`'s code only by reading (they cannot compile without the function),
-  green on the branch, then ask the maintainer to merge to `develop`.
+- Done, waits on the maintainer to merge to `develop`: `feature/print-config-secrets` (Decisions, 2026-12-29), pushed.
+  `release` green on corvus-neptune (2026-12-30, trixie container, Dannan 0.15.0, Boost 1.92.0): 1780 passed, 5
+  skipped (the resolver, the two MQTT TLS cases and the two conference cases, as before). The first runs found two
+  compile faults and that `types::URL::to_string()` drops a default port, so a URL is now masked where it stands.
 - Then the dead-flow bindings (A binding outlives the connection it was made on, below; decided 2026-12-29): tell
   AthenaPhone's session first, then tests from RFC 5626 section 7 and RFC 7118, then the code.
   No AthenaPhone session was running on 2026-12-29 (ListAgents): tell it when one is, before the change merges; the

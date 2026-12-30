@@ -4891,4 +4891,16 @@ trunk plus `prefix` and `realms`. `Trunk::focus()` and `TrunkFocus::serves()` (`
 `std.focus_for` does, and the subscriber config's `conferences` now uses them. `Focus` and the two paths are in
 `docs/api/openapi.yaml`; the console's client is regenerated. Four tests in `tests/api/trunks_api_test.cpp`, red
 first (no such endpoint). Gates on neptune: release suite 1797 passed, 5 skipped (1793 + 4); console 425 passed,
-typecheck and build clean. Merged into develop at `137a82b`.
+typecheck and build clean. Merged into develop at `b652d73` (`137a82b` before the rewrite below).
+
+### History rewritten to take a tool's name out (2026-12-30)
+
+On the maintainer's yes, `git filter-repo` replaced one tool's name in every commit's content and message, so no
+commit names it. It changed eight commits, all in `TODO/ACTIVE.md`, from `98f03fe` on, and only the replaced words
+differ: each old and new tree differs by those lines alone, and the tips' trees are identical. Force-pushed with
+leases to origin: develop `4e6ed5b` to `8f18fa5`, `feature/focuses-view` `29bbb14` to `81309d7`,
+`feature/quickstart-focus` `b121552` to `345fd67`, `feature/plan-index-name` `61dd7a1` to `2551315`. Tags and every
+other branch are unchanged. Old to new for the ids in these records: `98f03fe` to `a305ce8`, `45199bc` to `badb5bb`,
+`84f429e` to `4fd1b83`, `339bf63` to `bfef654`, `19cf040` to `ad6e4af`, `137a82b` to `b652d73`, `f0bc42d` to
+`36370ef`, `f7da383` to `fcbb83b`. The gates recorded on the old ids hold for the new ones. The backup is
+`build/pre-name-scrub.bundle`, untracked. The `forge` remote did not answer (TLS EOF) and was left alone.

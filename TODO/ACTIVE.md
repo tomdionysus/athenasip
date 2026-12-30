@@ -9,8 +9,10 @@ update them as files move.
 **Resume here (2026-12-30).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` pushed at `1b2ed16` and green on hosted CI: the `--print-config` masking, the dead-flow bindings,
-  the manual page, the plugin SDK and the image (2026-12-30, all in `TODO/COMPLETED.md`). Contract is `API_VERSION` 25.
+- State: `develop` pushed at `8f18fa5`, with the focuses view (`/api/v1/focuses`) merged on top of `1b2ed16`, which was
+  green on hosted CI: the `--print-config` masking, the dead-flow bindings, the manual page, the plugin SDK and the
+  image (2026-12-30, all in `TODO/COMPLETED.md`). Contract is `API_VERSION` 25. History from `a305ce8` on was
+  rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): ids from before then on those branches are gone.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
@@ -28,7 +30,6 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   2. The fix: in `trunks.route`, a request whose URI is a room (`std.focus_for`) goes to `std.route` before the
      number check. Green: `TrunksScriptTest.*`, then the release suite (last: 1797 passed, 5 skipped).
   3. Commit, push, ask to merge. Then Milestone 7 step 5 (a FreeSWITCH focus and sipp with three participants).
-- Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -260,6 +261,10 @@ was silently skipped, a TURN username no browser could use.
 ## Decisions
 
 Dated, and not reopened without asking.
+
+- (2026-12-30) **No tracked file names the sessions' code-query tool, nor any commit** (the maintainer's order, relayed
+  by the Lir Development Cluster session; the rewrite confirmed by the maintainer here). Working notes about it live
+  outside the repository. Basemind is dropped (`basemind.toml` removed).
 
 - (2026-12-30) No 0.14.2 for the module-section abort: the fix ships in 0.15.0. Why: no deployment loads a
   plugin module, so no node can reach it.

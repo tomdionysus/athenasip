@@ -249,6 +249,15 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-30) **The SDK ships as `athenasip-dev`** (the maintainer, answering a question, the recommendation): every
+  `src/` header under `/usr/include/athenasip`, the generated ones included, and a CMake package, `find_package(AthenaSIP)`
+  giving `AthenaSIP::plugin`; it depends on `athenasip` at the same version and on the `-dev` packages the headers need.
+  A test builds the sample module against the installed copy. Why: the headers' includes reach most of `src/`, so a
+  subset would break, and a server install should not pull in headers.
+- (2026-12-30) **Hosted CI builds the image on both architectures and pushes nothing** (the maintainer, answering a
+  question, the recommendation): native amd64 and arm64 runners build the `Dockerfile` and run `athenasip --version`
+  in it; at a release the maintainer builds on a machine of each and joins them with `docker buildx imagetools
+  create`. Why: release builds may not run on the Mac, the cluster is arm64 only, and nothing is published unasked.
 - (2026-12-29) **`--print-config` masks credentials by default** (the maintainer, answering a question): every setting
   marked `secret` in the schema, a module's included, prints as `***` (a URL keeps all but its password; an empty value
   stays empty). `--show-secrets`, only with `--print-config`, prints them in clear, and only that output loads back as it

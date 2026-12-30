@@ -4876,4 +4876,4 @@ looked at in a browser, nor tried against a real node.
   `athenasip-dev` 0.14.1 arm64; lintian's one finding is the existing `maintainer-script-calls-systemctl` on `prerm`.
   Both installed in a clean trixie: `athenasip --version` 0.14.1, the manual page at
   `/usr/share/man/man1/athenasip.1.gz`, and `tests/sdk` built against the installed package loaded in the installed node.
-
+- Merged into develop at `f5acae6` on the maintainer's yes; no 0.14.2 for the abort (Decisions).

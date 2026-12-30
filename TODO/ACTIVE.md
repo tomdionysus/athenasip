@@ -16,8 +16,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
-- Waiting on the maintainer: merge `feature/arm64-image-and-sdk` (gated), and whether the module-section abort it fixes
-  warrants 0.14.2. After the merge, read hosted CI once (the `image` job's first run). Then Milestone 7. The harness items left need no work now (The harnesses, below).
+- `feature/arm64-image-and-sdk` merged into develop at `f5acae6` (2026-12-30, the maintainer's yes). Read hosted CI
+  for it once when it ends: the `image` job's first run, amd64 and arm64. Then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -250,6 +250,8 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-30) No 0.14.2 for the module-section abort: the fix ships in 0.15.0. Why: no deployment loads a
+  plugin module, so no node can reach it.
 - (2026-12-30) **The SDK ships as `athenasip-dev`** (the maintainer, answering a question, the recommendation): every
   `src/` header under `/usr/include/athenasip`, the generated ones included, and a CMake package, `find_package(AthenaSIP)`
   giving `AthenaSIP::plugin`; it depends on `athenasip` at the same version and on the `-dev` packages the headers need.
@@ -839,8 +841,6 @@ Unblocked since the console moved into this repository (2026-11-20):
 
 ### Smaller, unblocked
 
-- [x] An arm64 Docker image and `athenasip-dev`: done on `feature/arm64-image-and-sdk`, gated (`TODO/COMPLETED.md`,
-      2026-12-30); waits on the maintainer's yes to merge, and on a decision on 0.14.2 for the module-section abort.
 
 ### Milestone 7, the rest - conferencing and the web client
 

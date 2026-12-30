@@ -839,7 +839,10 @@ Unblocked since the console moved into this repository (2026-11-20):
 ### Smaller, unblocked
 
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages (both decided 2026-12-30, Decisions).
-      On `feature/arm64-image-and-sdk`, nothing written yet beyond the decisions. The work, in order:
+      On `feature/arm64-image-and-sdk`, written and pushed at `81fd910` (all of the below), not yet built anywhere.
+      Next: claim 1 core (neptune's tree has `build-ci-release`; `build/print-config/sdk.sh` brings it up to date and
+      runs `tools/ci.sh sdk`), fix what it finds, then a `dpkg-buildpackage` of the two packages plus lintian on the
+      cluster, then hosted CI's `image` job read once, then record and ask to merge. What was written:
   - `ci.yml`: an `image` job on `ubuntu-24.04` and `ubuntu-24.04-arm`, on the host (not the trixie container):
     `docker build -t athenasip:ci .`, then `docker run --rm --entrypoint athenasip athenasip:ci --version`. No push.
     `docs/releasing.md` section 2: build on a machine of each architecture, then `docker buildx imagetools create`.

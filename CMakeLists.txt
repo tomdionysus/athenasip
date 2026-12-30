@@ -302,6 +302,21 @@ endif()
 install(TARGETS athenasip RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES docs/athenasip.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
 
+# The SDK, for plugin modules (docs/plugins.md): every header, as src/ lays them out, since their includes reach most of
+# it, the generated ones beside them, and AthenaSIP::plugin for find_package. The athenasip-dev package.
+install(DIRECTORY src/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/athenasip COMPONENT sdk FILES_MATCHING PATTERN "*.h")
+install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/generated/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/athenasip COMPONENT sdk
+        FILES_MATCHING PATTERN "*.h")
+
+include(CMakePackageConfigHelpers)
+set(ATHENA_CMAKE_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/AthenaSIP)
+configure_package_config_file(packaging/AthenaSIPConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/AthenaSIPConfig.cmake
+                              INSTALL_DESTINATION ${ATHENA_CMAKE_INSTALL_DIR} PATH_VARS CMAKE_INSTALL_INCLUDEDIR)
+# A module is built against exactly the server it is loaded into: the contract, Boost and the standard library cross.
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/AthenaSIPConfigVersion.cmake COMPATIBILITY ExactVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/AthenaSIPConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/AthenaSIPConfigVersion.cmake
+        DESTINATION ${ATHENA_CMAKE_INSTALL_DIR} COMPONENT sdk)
+
 # The standard scripts are in the binary; installed copies are to read and to start one's own from.
 install(DIRECTORY scripts/ DESTINATION ${CMAKE_INSTALL_DATADIR}/athenasip/scripts FILES_MATCHING PATTERN "*.lua")
 

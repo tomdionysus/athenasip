@@ -53,6 +53,21 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
+  # The image, natively on each architecture it ships for. Nothing is pushed: a release joins the two by hand
+  # (docs/releasing.md).
+  image:
+    name: image (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t athenasip:ci .
+      - run: docker run --rm --entrypoint athenasip athenasip:ci --version
+
   console:
     name: console
     runs-on: ubuntu-24.04

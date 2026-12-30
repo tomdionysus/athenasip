@@ -30,3 +30,21 @@ Description: multi-master, clusterable SIP proxy and registrar
  MQTT broker form a cluster in which any node serves any subscriber. The
  datastore, event bus, media engine, push services and routing policy are
  plugins behind one contract.
+
+Package: athenasip-dev
+Architecture: any
+Depends: athenasip (= ${binary:Version}),
+         dannan-boost1.92-dev (>= 1.92.0-1),
+         libdannan-dev (>= 0.15.0),
+         libdannan-dev (<< 0.16~),
+         liblua5.4-dev,
+         libnghttp2-dev,
+         libssl-dev (>= 3.5),
+         libyaml-cpp-dev,
+         ${misc:Depends}
+Description: multi-master, clusterable SIP proxy and registrar - plugin SDK
+ The headers and the CMake package for building AthenaSIP plugin modules:
+ datastores, event buses, media engines, push services and routing
+ policies, loaded from plugins.path. find_package(AthenaSIP) gives
+ AthenaSIP::plugin; a module is built against exactly the server version it
+ is loaded into.

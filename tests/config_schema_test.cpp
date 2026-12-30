@@ -319,6 +319,17 @@ TEST(ConfigSchemaTest, AMisspeltKeyInAModulesSectionIsNamed) {
   EXPECT_EQ(warnings[0], "'push.sample.regoin' is not a setting, and is ignored - did you mean 'push.sample.region'?");
 }
 
+// A module's section is optional like every other: a file without it, or without the section it sits in, has
+// nothing in it to warn about.
+TEST(ConfigSchemaTest, AModulesSectionTheFileLeavesOutHasNothingToWarnAbout) {
+  plugins::Settings settings = {plugins::define::section("push.sample", "A module's service."),
+                                plugins::define::text("push.sample.region", "eu", "Where the pushes go.")};
+
+  EXPECT_TRUE(unknown_config_keys_in(YAML::Load("sip:\n  node_id: x\npush:\n  urls: []\n"), "push.sample", settings).empty());
+  EXPECT_TRUE(unknown_config_keys_in(YAML::Load("sip:\n  node_id: x\n"), "push.sample", settings).empty());
+  EXPECT_TRUE(unknown_config_keys_in(YAML::Load("sip:\n  node_id: x\npush:\n  sample: eu\n"), "push.sample", settings).empty());
+}
+
 // A driver's section is the one named after it (Plugin::name()), under its kind's: that is the section it is
 // handed.
 TEST(ConfigSchemaTest, EachDriversSectionIsNamedAfterIt) {

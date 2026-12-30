@@ -1,0 +1,6 @@
+etc/athenasip/config.yaml
+usr/bin/athenasip
+usr/lib/systemd/system/athenasip.service
+usr/share/athenasip
+usr/share/doc/athenasip/config.example.yaml
+usr/share/man/man1/athenasip.1

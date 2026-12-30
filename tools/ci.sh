@@ -9,7 +9,8 @@
 #
 #   tools/ci.sh deps       the packages, and the stack's Boost as Dannan at DANNAN_TAG installs it (needs root)
 #   tools/ci.sh check      the header block on every source
-#   tools/ci.sh release    g++, warnings as errors, the unit suite
+#   tools/ci.sh release    g++, warnings as errors, the unit suite, then sdk
+#   tools/ci.sh sdk        a plugin module built against the release step's installed SDK alone, and loaded
 #   tools/ci.sh clang      clang, the unit suite
 #   tools/ci.sh asan       AddressSanitizer and UndefinedBehaviourSanitizer
 #   tools/ci.sh tsan       ThreadSanitizer
@@ -141,12 +142,38 @@ e2e() {
   return "$status"
 }
 
+# The SDK as athenasip-dev installs it, alone: the release step's headers and AthenaSIP::plugin into build-ci-sdk,
+# the sample module built against them by tests/sdk, and loaded by the release step's node.
+sdk() {
+  build="$ROOT/build-ci-release"
+  stage="$ROOT/build-ci-sdk"
+  [ -x "$build/athenasip" ] || { echo "ci.sh: no node; run 'tools/ci.sh release' first" >&2; return 1; }
+  rm -rf "$stage"
+  cmake --install "$build" --prefix "$stage/prefix" --component sdk >/dev/null
+  version=$(sed -n 's/^project(athenasip VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+  cmake -S tests/sdk -B "$stage/build" -DCMAKE_BUILD_TYPE=Release -DATHENA_VERSION="$version" \
+    -DCMAKE_PREFIX_PATH="$stage/prefix;$ROOT/build-ci-dannan-release" >/dev/null
+  cmake --build "$stage/build" -j"$JOBS"
+  mkdir -p "$stage/modules"
+  cp "$stage/build/sample_module.so" "$stage/modules/"
+  # plugins.path may be one value or a list, so it is read only from a file.
+  { cat config/config.example.yaml; printf '\nplugins:\n  path: %s\n' "$stage/modules"; } >"$stage/config.yaml"
+  listed=$("$build/athenasip" -c "$stage/config.yaml" --list-plugins 2>&1) || {
+    echo "$listed" >&2
+    return 1
+  }
+  echo "$listed"
+  echo "$listed" | grep -q '^loaded .*(sample)' && echo "$listed" | grep -q 'push sample://' || { echo "ci.sh: the module built against the SDK did not load" >&2; return 1; }
+}
+
 case "${1:-}" in
   deps) deps ;;
+  sdk) sdk ;;
   check) check ;;
   release)
     dannan release -DCMAKE_BUILD_TYPE=Release
     suite release -DCMAKE_BUILD_TYPE=Release -DATHENA_WERROR=ON
+    sdk
     ;;
   clang)
     dannan clang -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
@@ -182,7 +209,7 @@ case "${1:-}" in
   e2e) e2e ;;
   console) (cd console && npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build) ;;
   *)
-    echo "usage: tools/ci.sh deps|check|release|clang|asan|tsan|coverage|fuzz|dannan [name]|console|e2e" >&2
+    echo "usage: tools/ci.sh deps|check|release|sdk|clang|asan|tsan|coverage|fuzz|dannan [name]|console|e2e" >&2
     exit 2
     ;;
 esac

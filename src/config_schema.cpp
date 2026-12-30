@@ -593,13 +593,16 @@ std::vector<std::string> unknown_config_keys(const YAML::Node& root, const Setti
 std::vector<std::string> unknown_config_keys_in(const YAML::Node& root, const std::string& section, const Settings& settings) {
   std::vector<std::string> found;
 
-  // Assigning a YAML::Node writes through to the document, so the walk rebinds with reset().
+  // Assigning a YAML::Node writes through to the document, so the walk rebinds with reset(), which throws on the
+  // invalid node a missing key gives: a section the file leaves out ends the walk first.
   YAML::Node node;
   node.reset(root);
   for (std::size_t start = 0; node && node.IsMap() && start <= section.size();) {
     const auto end = std::min(section.find('.', start), section.size());
     const YAML::Node& here = node;
-    node.reset(here[section.substr(start, end - start)]);
+    const YAML::Node next = here[section.substr(start, end - start)];
+    if (!next) return found;
+    node.reset(next);
     start = end + 1;
   }
   if (!node || !node.IsMap()) return found;

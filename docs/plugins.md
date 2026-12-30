@@ -234,9 +234,24 @@ ATHENASIP_PLUGIN_MODULE("acme", register_acme)
 The kinds are named in `plugins::kinds` (`datastore`, `events`, `media`), the push
 service's in `push::kind` and the policy's in `policy::kind`.
 
+The headers and a CMake package come in `athenasip-dev`, beside the server's own package
+(`cmake --install <build> --component sdk` from a source build). The module above builds with:
+
+```cmake
+find_package(AthenaSIP ${SERVER_VERSION} EXACT REQUIRED)   # what athenasip --version prints
+add_library(acme MODULE acme.cpp)
+target_link_libraries(acme PRIVATE AthenaSIP::plugin)
+set_target_properties(acme PROPERTIES PREFIX "")
+```
+
+`AthenaSIP::plugin` gives the headers, those of Boost, Dannan, OpenSSL, yaml-cpp and Lua that
+they include, C++20, and on macOS `-undefined dynamic_lookup`; it links nothing.
+`tests/sdk/CMakeLists.txt` is that project, which `tools/ci.sh sdk` builds against the
+installed SDK alone and loads.
+
 Rules:
 
-- Build against the server's `src/` headers with the same compiler, standard library and
+- Build against the server's headers with the same compiler, standard library and
   Boost, yaml-cpp and OpenSSL versions, because `std::shared_ptr`, `YAML::Node` and Boost
   executors cross the boundary.
 - Do not link `athena_core`: the module would get a registry of its own. Leave the

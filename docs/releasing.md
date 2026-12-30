@@ -38,10 +38,17 @@ git checkout develop
 
 From the tag, never the working tree:
 
+The Docker image, for amd64 and arm64. Each is built natively, as hosted CI's `image` job builds it on every push,
+on a machine of that architecture (a build cluster machine for arm64), pushed under its own tag, and the two joined
+under the version and `latest`:
+
 ```bash
-# The Docker image, tagged with the version and latest.
-git archive "$VERSION" | docker buildx build --platform linux/amd64 \
-  -t "tomcully/athenasip:$VERSION" -t tomcully/athenasip:latest --push -
+# On each machine, from a checkout of the tag; ARCH is amd64 or arm64.
+git archive "$VERSION" | docker build -t "tomcully/athenasip:$VERSION-$ARCH" - && docker push "tomcully/athenasip:$VERSION-$ARCH"
+
+# Once both are pushed, from either:
+docker buildx imagetools create -t "tomcully/athenasip:$VERSION" -t tomcully/athenasip:latest \
+  "tomcully/athenasip:$VERSION-amd64" "tomcully/athenasip:$VERSION-arm64"
 ```
 
 Check it reports the version before anything points at it:
@@ -66,7 +73,10 @@ docker run --rm --platform linux/amd64 -v /tmp/deb:/work -w /work/athenasip debi
    tools/ci.sh deps && dpkg-buildpackage -us -uc -b && lintian ../*.changes'
 ```
 
-Before staging, install each in a clean `debian:trixie` container and run `athenasip --version`.
+Each architecture makes two: `athenasip`, the server, and `athenasip-dev`, the plugin SDK (the headers and
+`find_package(AthenaSIP)`, [Plugins](plugins.md#building-a-module)). Before staging, install each in a clean
+`debian:trixie` container and run `athenasip --version`; `tools/ci.sh sdk` has already built a module against the SDK
+as it installs.
 
 They go into the apt repository's `incoming/athenasip/$VERSION/`, and the repository's owner
 signs and uploads it.

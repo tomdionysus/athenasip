@@ -10,13 +10,14 @@ update them as files move.
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: `develop` pushed, with the manual page and, before it, the dead-flow bindings merged on the maintainer's yes
-  (2026-12-30, both in `TODO/COMPLETED.md`), on top of the `--print-config` masking at `bbe05b6`. Read hosted CI for
-  the merges when it ends; `bbe05b6`'s passed. Contract is `API_VERSION` 25.
+  (2026-12-30, both in `TODO/COMPLETED.md`), on top of the `--print-config` masking at `bbe05b6`. Hosted CI passed
+  for both (`91ca35a`, and `ef6520f` on top of `09703af`). Contract is `API_VERSION` 25.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
-- Then Smaller; then Milestone 7. The harness items left need no work now (The harnesses, below).
+- Waiting on the maintainer: merge `feature/arm64-image-and-sdk` (gated), and whether the module-section abort it fixes
+  warrants 0.14.2. After the merge, read hosted CI once (the `image` job's first run). Then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -249,6 +250,15 @@ was silently skipped, a TURN username no browser could use.
 
 Dated, and not reopened without asking.
 
+- (2026-12-30) **The SDK ships as `athenasip-dev`** (the maintainer, answering a question, the recommendation): every
+  `src/` header under `/usr/include/athenasip`, the generated ones included, and a CMake package, `find_package(AthenaSIP)`
+  giving `AthenaSIP::plugin`; it depends on `athenasip` at the same version and on the `-dev` packages the headers need.
+  A test builds the sample module against the installed copy. Why: the headers' includes reach most of `src/`, so a
+  subset would break, and a server install should not pull in headers.
+- (2026-12-30) **Hosted CI builds the image on both architectures and pushes nothing** (the maintainer, answering a
+  question, the recommendation): native amd64 and arm64 runners build the `Dockerfile` and run `athenasip --version`
+  in it; at a release the maintainer builds on a machine of each and joins them with `docker buildx imagetools
+  create`. Why: release builds may not run on the Mac, the cluster is arm64 only, and nothing is published unasked.
 - (2026-12-29) **`--print-config` masks credentials by default** (the maintainer, answering a question): every setting
   marked `secret` in the schema, a module's included, prints as `***` (a URL keeps all but its password; an empty value
   stays empty). `--show-secrets`, only with `--print-config`, prints them in clear, and only that output loads back as it
@@ -829,7 +839,8 @@ Unblocked since the console moved into this repository (2026-11-20):
 
 ### Smaller, unblocked
 
-- [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
+- [x] An arm64 Docker image and `athenasip-dev`: done on `feature/arm64-image-and-sdk`, gated (`TODO/COMPLETED.md`,
+      2026-12-30); waits on the maintainer's yes to merge, and on a decision on 0.14.2 for the module-section abort.
 
 ### Milestone 7, the rest - conferencing and the web client
 

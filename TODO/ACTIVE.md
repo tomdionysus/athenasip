@@ -827,25 +827,6 @@ Unblocked since the console moved into this repository (2026-11-20):
         `athenasip:<area>.write`; and whether the softphone and the subscriber's pages belong in an
         administration console at all, a question of purpose only.
 
-### A binding outlives the connection it was made on (found 2026-12-25)
-
-Found by reading, for the console's "the Phone unregisters on tab close" (the maintainer, 2026-10-11); not reproduced yet.
-
-- When a connection closes, the node forgets the flow (`Core::channel_unregister`) and leaves the binding in the store
-  until it expires. Until then a call to it goes 430 and then 480, presence shows the subscriber there, and the binding
-  counts towards `registration_max_bindings`. RFC 5626 section 7: on a flow known to be gone, a TCP socket closing for
-  one, "the proxy MUST invalidate all the bindings in the target set that use that flow". It is not among the known
-  deviations above.
-- The browser cannot do it alone. JsSIP sends every un-REGISTER unsigned and signs it only after the 401, and a closing
-  page is gone by then. A crash or a lost network sends nothing at all.
-- Recommended: the node removes the binding when its connection closes, if the client registered with outbound (`reg-id` and
-  an instance) or over a WebSocket, whose Contact nothing else can reach (RFC 7118). It keeps a TCP or TLS binding made
-  without outbound, which its Contact still reaches; one with push parameters, which a push wakes; and UDP, whose
-  flows are reopened. The store removes it only while it still names that flow and node, in one step, so a client that has
-  already come back keeps its new one: an optional call in the plugin contract. AthenaPhone's session is told first.
-- [x] The maintainer's word on that: yes, as recommended (Decisions, 2026-12-29).
-- [ ] AthenaPhone's session told, then tests first, then the code.
-
 ### Smaller, unblocked
 
 - [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.

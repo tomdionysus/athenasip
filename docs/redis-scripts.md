@@ -78,6 +78,32 @@ As text:
     return #KEYS
 ```
 
+## `location_remove_on_flow`
+
+`RedisDatastore::location_remove_on_flow`, `kRemove`. A binding whose flow has closed (RFC 5626 section 7): remove it and its index entry only while it still names this node and flow.
+
+- KEYS: 2
+- Example KEYS: `athena:location:7:alice:df7jal23ls0d.invalid:0`, `athena:index:locations:7`
+- Example ARGV: `node-a`, `ws://192.0.2.10:50123`
+
+Body, exactly:
+
+```json
+"\n    local stored = redis.call('GET', KEYS[1])\n    if not stored then return 0 end\n    local ok, binding = pcall(cjson.decode, stored)\n    if not ok or binding.node_id ~= ARGV[1] or binding.flow_id ~= ARGV[2] then return 0 end\n    redis.call('DEL', KEYS[1])\n    redis.call('SREM', KEYS[2], KEYS[1])\n    return 1\n  "
+```
+
+As text:
+
+```lua
+    local stored = redis.call('GET', KEYS[1])
+    if not stored then return 0 end
+    local ok, binding = pcall(cjson.decode, stored)
+    if not ok or binding.node_id ~= ARGV[1] or binding.flow_id ~= ARGV[2] then return 0 end
+    redis.call('DEL', KEYS[1])
+    redis.call('SREM', KEYS[2], KEYS[1])
+    return 1
+```
+
 ## `presence_put` and `presence_delete`
 
 `RedisDatastore::_presence_change`, `kChange`. Write or delete a presence record and move it between its indexes, if

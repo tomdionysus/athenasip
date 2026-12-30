@@ -4815,3 +4815,17 @@ looked at in a browser, nor tried against a real node.
 - Gates on jupiter, one core: red, 14 of 75 failed on the old source, and the lifetime test failed with the flows numbered
   from 1; green, 76 of 76, then the whole suite, 425 of 425 in 47 files, with types and the build.
 - Not looked at in a browser, nor tried against a real node: no failover has been seen outside the tests.
+
+## `--print-config` masks credentials (2026-12-29 to 2026-12-30)
+
+- [x] `athenasip --print-config` prints every setting the schema marks secret as `***`, the server's and every loaded
+      module's driver's: `datastore.url`, `events.url`, `push.urls`, `http.api.turn_shared_secret`,
+      `events.mqtt.password` and `push.webpush.vapid_private_key`. A URL keeps all but its password, replaced where it
+      stands so a default port the operator wrote still prints; an empty value stays empty. `--show-secrets` prints them
+      in clear, and alone is a usage error. `masked_config_yaml` in `src/config_schema.cpp`, `--print-config` now after
+      `plugins::load_modules` in `src/main.cpp`; docs in `configuration.md`, `installation.md`, `troubleshooting.md`.
+- The first cluster runs found two compile faults (yaml-cpp's sequence iterator value cannot be assigned; a test named
+  `cli::` without `athenasip::`) and the new test caught `types::URL::to_string()` dropping a default port.
+- Gate: `release` on corvus-neptune, trixie container, Dannan 0.15.0, Boost 1.92.0, 2 cores: 1780 passed, 5 skipped (the
+  system resolver, the two MQTT TLS cases, the two conference cases). Merged to `develop` at `bbe05b6` and pushed
+  (the maintainer, 2026-12-30); hosted CI on that is to be read when it ends.

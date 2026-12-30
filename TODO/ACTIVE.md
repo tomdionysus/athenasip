@@ -15,22 +15,8 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   below; decided 2026-12-29): green on the cluster at `afe79fb` (1791 passed, 5 skipped; in `TODO/COMPLETED.md`),
   pushed, waits on the maintainer to merge to `develop`. Contract bumped to `API_VERSION` 25 for the optional
   `Datastore::location_remove_on_flow`; docs in `plugins.md`, `architecture.md`, `events.md`. No AthenaPhone session was running on 2026-12-29 or 2026-12-30
-  (ListAgents): tell it before the change merges. The design, as built:
-  - A flow id is `transport:host:port` (`Channel::Channel`, `src/channel.cpp:111`); `Core::channel_unregister`
-    (`src/core.cpp:360`) is where a flow ends. Nothing maps a flow to the bindings on it: `Core` keeps, per flow, the
-    (subscriber, contact) of each binding `Core::subscriber_register` (`src/core.cpp:242`) wrote on it that qualifies
-    (outbound `instance` and `reg_id`, or a ws/wss flow; never `push`), drops one on its explicit unregister, and on the
-    flow's close asks the store to remove each.
-  - The optional contract call, beside `subscriber_unregister` in `src/datastores/datastore.h:222`: remove the binding of
-    (subscriber, contact) only while it names this node and flow, answering whether it did. Memory: under its mutex.
-    Redis: one EVAL that reads the JSON at `_location_key`, compares `node_id` and `flow_id` with cjson, then DEL and SREM
-    of `_location_index_key` (`src/datastores/redis_datastore.cpp:961`; EVAL as in `lease`, line 446). A driver without
-    it leaves the binding to expire, as now.
-  - On a removal: `presence_changed` as `Core::subscriber_unregister` publishes, and the qualifier and push refresher
-    forget the contact.
-  - Tests: RFC 5626 section 7 and RFC 7118, in the registrar's and both drivers' suites (the Redis one against the
-    suite's server): a WebSocket flow's close removes it; an outbound TCP one's too; a plain TCP, a UDP and a push one
-    stay; one re-registered on another flow or node stays.
+  (ListAgents): tell it before the change merges. What it does is in `TODO/COMPLETED.md` (A binding goes with the
+  flow it was made on); a flow id is `transport://host:port`. Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
 - Then Smaller; then Milestone 7. The harness items left need no work now (The harnesses, below).

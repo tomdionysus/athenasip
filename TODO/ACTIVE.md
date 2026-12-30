@@ -18,6 +18,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
   package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
   included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
+- In progress: `feature/focuses-view`, `/api/v1/focuses` and `/api/v1/focuses/{trunk}` (Milestone 7, conferencing
+  decision 1): `Trunk::focus()` in `src/types/trunk.*`, the routes in `src/api/trunks_api.*`, the subscriber config using
+  it, `Focus` and the two paths in `docs/api/openapi.yaml`, four tests in `tests/api/trunks_api_test.cpp`. Red run done
+  on neptune (the four fail, no such endpoint; `build/focuses/red.log`). Green run: the release suite (`run.sh`), then
+  the console step with `npm run generate:api` (`build/focuses/console.sh`), on neptune in
+  `/root/athenasip-print-config`; logs in `build/focuses/green.log` and `console.log`. Still to do: read them, copy the
+  regenerated `console/src/api/generated.ts` back from neptune's `src/console/src/api/`, commit, push the branch, ask
+  to merge, record in `TODO/COMPLETED.md`.
 - Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged). code-query tool, a read-only code index,
   replaces it for every session from its next restart (the Lir Development Cluster session, relayed); until then code
   is looked up with grep and Read.
@@ -851,8 +859,8 @@ The order is the milestone's own:
 
 - [ ] RFC 4579 conference focus routing (`docs/design/conferencing.md`, a focus as a trunk with
       an `attributes.focus`, eight steps). Steps 1 to 4 are in (`COMPLETED.md`). Still to do
-      before step 5: `/api/v1/focuses` as a view on the trunks with a `focus` attribute
-      (decision 1), and the quick start's `conf-` prefix with the numeric-prefix note
+      before step 5: `/api/v1/focuses` (decision 1) is written on `feature/focuses-view`, its
+      red run and green run on the cluster to come; then the quick start's `conf-` prefix with the numeric-prefix note
       (decision 4), which waits for a focus to show. Step 5 onward needs a FreeSWITCH as the
       focus and sipp with three participants (The harnesses, above).
 - [ ] RFC 4575 conference event package proxied to participants; roster in the admin

@@ -12,6 +12,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/json.hpp>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -227,4 +228,94 @@ TEST(TrunksApiTest, ATrunkShowsItsRegistrationAsTheNodeHoldingItRecorded) {
 
   ASSERT_EQ(f.request(http::verb::put, "/api/v1/trunks/acme", R"({"register": {"enabled": false}})").status, 200u);
   EXPECT_TRUE(f.request(http::verb::get, "/api/v1/trunks/acme").json().at("registration").is_null());
+}
+
+namespace {
+
+// A focus for every realm, a focus for one, a carrier, and a focus attribute that names no prefix, which no
+// conference URI can match (docs/design/conferencing.md, "Where it plugs in").
+void focuses_made(TrunksFixture& f) {
+  ASSERT_EQ(f.request(http::verb::post, "/api/v1/trunks", TrunksFixture::acme()).status, 201u);
+  ASSERT_EQ(f.request(http::verb::post, "/api/v1/trunks",
+                      R"({"name": "rooms", "uri": "sip:fs.example", "inbound_addresses": ["192.0.2.7"],
+                          "attributes": {"focus": {"prefix": "conf-"}, "media_profile": "rtp"}})")
+                .status,
+            201u);
+  ASSERT_EQ(f.request(http::verb::post, "/api/v1/trunks",
+                      R"({"name": "sales-rooms", "uri": "sip:fs2.example", "attributes": {"focus": {"prefix": "8", "realms": ["Sales.Example"]}}})")
+                .status,
+            201u);
+  ASSERT_EQ(
+      f.request(http::verb::post, "/api/v1/trunks", R"({"name": "half", "uri": "sip:fs3.example", "attributes": {"focus": {"realms": ["a.example"]}}})").status,
+      201u);
+}
+
+}  // namespace
+
+// RFC 4579 decision 1 (docs/design/conferencing.md): a focus is a trunk, and /api/v1/focuses is a view on the
+// trunks that carry a focus attribute: the same records, with the attribute's prefix and realms beside the trunk's
+// fields. A carrier is not listed, nor a focus attribute without a prefix, which routes nothing.
+TEST(TrunksApiTest, TheFocusesAreTheTrunksThatCarryAFocusAttribute) {
+  TrunksFixture f;
+  focuses_made(f);
+
+  const auto listed = f.request(http::verb::get, "/api/v1/focuses");
+  ASSERT_EQ(listed.status, 200u) << listed.body;
+  const auto focuses = boost::json::parse(listed.body).as_array();
+  ASSERT_EQ(focuses.size(), 2u) << listed.body;
+
+  std::map<std::string, boost::json::object> by_name;
+  for (const auto& focus : focuses) by_name[std::string(focus.as_object().at("name").as_string())] = focus.as_object();
+  ASSERT_EQ(by_name.count("rooms"), 1u);
+  ASSERT_EQ(by_name.count("sales-rooms"), 1u);
+
+  const auto& rooms = by_name["rooms"];
+  EXPECT_EQ(rooms.at("prefix").as_string(), "conf-");
+  EXPECT_TRUE(rooms.at("realms").as_array().empty()) << "no realms named is every realm";
+  EXPECT_EQ(rooms.at("uri").as_string(), "sip:fs.example") << "the trunk's own fields beside the focus's";
+  EXPECT_EQ(rooms.at("inbound_addresses").as_array().at(0).as_string(), "192.0.2.7");
+  EXPECT_EQ(rooms.at("attributes").as_object().at("media_profile").as_string(), "rtp");
+
+  const auto& sales = by_name["sales-rooms"];
+  EXPECT_EQ(sales.at("prefix").as_string(), "8");
+  ASSERT_EQ(sales.at("realms").as_array().size(), 1u);
+  EXPECT_EQ(sales.at("realms").as_array().at(0).as_string(), "Sales.Example");
+}
+
+// One focus is read by its trunk's name. A trunk that is no focus is not one, and is not found here.
+TEST(TrunksApiTest, AFocusIsReadByItsTrunksName) {
+  TrunksFixture f;
+  focuses_made(f);
+
+  const auto read = f.request(http::verb::get, "/api/v1/focuses/ROOMS");
+  ASSERT_EQ(read.status, 200u) << read.body;
+  EXPECT_EQ(read.json().at("name").as_string(), "rooms");
+  EXPECT_EQ(read.json().at("prefix").as_string(), "conf-");
+
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/acme").status, 404u) << "a carrier";
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/half").status, 404u) << "a focus attribute with no prefix";
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/nobody").status, 404u);
+}
+
+// The view is of the trunk records, and nothing else: a focus is made, changed and removed as a trunk, and the
+// view follows at once.
+TEST(TrunksApiTest, AFocusFollowsItsTrunk) {
+  TrunksFixture f;
+  ASSERT_EQ(f.request(http::verb::post, "/api/v1/trunks", TrunksFixture::acme()).status, 201u);
+  EXPECT_TRUE(boost::json::parse(f.request(http::verb::get, "/api/v1/focuses").body).as_array().empty());
+
+  ASSERT_EQ(f.request(http::verb::put, "/api/v1/trunks/acme", R"({"attributes": {"focus": {"prefix": "conf-"}}})").status, 200u);
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/acme").json().at("prefix").as_string(), "conf-");
+
+  ASSERT_EQ(f.request(http::verb::delete_, "/api/v1/trunks/acme").status, 204u);
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/acme").status, 404u);
+  EXPECT_TRUE(boost::json::parse(f.request(http::verb::get, "/api/v1/focuses").body).as_array().empty());
+}
+
+// The same records, so the same role: a focus is a trunk whose password is a carrier's like any other.
+TEST(TrunksApiTest, FocusesTakeManageTrunks) {
+  TrunksFixture f;
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses", "", "client-token").status, 403u);
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/rooms", "", "client-token").status, 403u);
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses", "", "").status, 401u);
 }

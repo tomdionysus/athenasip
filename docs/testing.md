@@ -31,7 +31,8 @@ GitHub as well:
 ```bash
 tools/ci.sh deps        # once per machine, as root: the packages, the stack's Boost among them
 tools/ci.sh check
-tools/ci.sh release     # the unit suite, warnings as errors
+tools/ci.sh release     # the unit suite, warnings as errors, then sdk
+tools/ci.sh sdk         # the sample module built against the installed SDK alone, and loaded
 tools/ci.sh asan        # with UBSan and LeakSanitizer
 tools/ci.sh tsan
 tools/ci.sh fuzz

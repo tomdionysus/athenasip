@@ -1,0 +1,42 @@
+#
+# AthenaSIP - Secure, Minimal, Cloud-Native SIP Server
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+# find_package(AthenaSIP @PROJECT_VERSION@ EXACT) gives AthenaSIP::plugin, for building a plugin module
+# (docs/plugins.md): add_library(acme MODULE acme.cpp) and target_link_libraries(acme PRIVATE AthenaSIP::plugin).
+# It carries the server's headers and those they include, never the server's code: the module's symbols resolve
+# against the running server.
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# The same as the server was built with, since their types cross into the module.
+find_dependency(Boost 1.92.0 EXACT CONFIG COMPONENTS headers HINTS /opt/dannan/boost-1.92.0)
+find_dependency(dannan @ATHENA_DANNAN_MINIMUM@ CONFIG)
+find_dependency(OpenSSL 3.5 COMPONENTS SSL Crypto)
+find_dependency(yaml-cpp CONFIG)
+find_dependency(Lua 5.4 EXACT)
+
+if(NOT TARGET AthenaSIP::plugin)
+  add_library(AthenaSIP::plugin INTERFACE IMPORTED)
+  set_target_properties(AthenaSIP::plugin PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@/athenasip;${LUA_INCLUDE_DIR}"
+    INTERFACE_COMPILE_FEATURES cxx_std_20)
+
+  # Headers only, from each: a module that linked their libraries would carry its own copies beside the server's.
+  foreach(dependency Boost::headers dannan::dannan OpenSSL::SSL yaml-cpp::yaml-cpp yaml-cpp)
+    if(TARGET ${dependency})
+      set_property(TARGET AthenaSIP::plugin APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES
+                   "$<TARGET_PROPERTY:${dependency},INTERFACE_INCLUDE_DIRECTORIES>")
+    endif()
+  endforeach()
+
+  if(APPLE)
+    set_property(TARGET AthenaSIP::plugin PROPERTY INTERFACE_LINK_OPTIONS "LINKER:-undefined,dynamic_lookup")
+  endif()
+endif()
+
+check_required_components(AthenaSIP)

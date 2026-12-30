@@ -21,9 +21,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - Next: the quick start's `conf-` focus with the numeric-prefix note (conferencing decision 4), now that
   `/api/v1/focuses` shows one (merged 2026-12-30, `137a82b`). Then Milestone 7 step 5, which needs a FreeSWITCH
   focus and sipp with three participants.
-- Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged). code-query tool, a read-only code index,
-  replaces it for every session from its next restart (the Lir Development Cluster session, relayed); until then code
-  is looked up with grep and Read.
+- Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).

@@ -4882,3 +4882,13 @@ looked at in a browser, nor tried against a real node.
   the control (lists kept) installing it. `e9a0f1c` keeps the lists in the build stage, which is never shipped; merged
   at `473b1e1` on the maintainer's yes. Hosted CI for `1b2ed16` (run 52779774619) passed every job: check, release
   and image on amd64 and arm64, clang, asan, tsan, coverage and console.
+
+### The focuses view, `/api/v1/focuses` (2026-12-30)
+
+Conferencing decision 1: a focus is a trunk, so `GET /api/v1/focuses` and `GET /api/v1/focuses/{trunk}`
+(manage-trunks) are a read-only view on the trunks whose `attributes.focus` names a non-empty `prefix`, shown as the
+trunk plus `prefix` and `realms`. `Trunk::focus()` and `TrunkFocus::serves()` (`src/types/trunk.*`) read it the way
+`std.focus_for` does, and the subscriber config's `conferences` now uses them. `Focus` and the two paths are in
+`docs/api/openapi.yaml`; the console's client is regenerated. Four tests in `tests/api/trunks_api_test.cpp`, red
+first (no such endpoint). Gates on neptune: release suite 1797 passed, 5 skipped (1793 + 4); console 425 passed,
+typecheck and build clean. Merged into develop at `137a82b`.

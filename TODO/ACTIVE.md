@@ -18,14 +18,17 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
   package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
   included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
-- In progress: `feature/focuses-view`, `/api/v1/focuses` and `/api/v1/focuses/{trunk}` (Milestone 7, conferencing
-  decision 1): `Trunk::focus()` in `src/types/trunk.*`, the routes in `src/api/trunks_api.*`, the subscriber config using
-  it, `Focus` and the two paths in `docs/api/openapi.yaml`, four tests in `tests/api/trunks_api_test.cpp`. Red run done
-  on neptune (the four fail, no such endpoint; `build/focuses/red.log`). Green run: the release suite (`run.sh`), then
-  the console step with `npm run generate:api` (`build/focuses/console.sh`), on neptune in
-  `/root/athenasip-print-config`; logs in `build/focuses/green.log` and `console.log`. Still to do: read them, copy the
-  regenerated `console/src/api/generated.ts` back from neptune's `src/console/src/api/`, commit, push the branch, ask
-  to merge, record in `TODO/COMPLETED.md`.
+- In progress: `feature/focuses-view` (`45199bc`, pushed): `/api/v1/focuses` and `/api/v1/focuses/{trunk}`
+  (Milestone 7, conferencing decision 1). `Trunk::focus()` in `src/types/trunk.*`, the routes in `src/api/trunks_api.*`,
+  the subscriber config using it, `Focus` and the two paths in `docs/api/openapi.yaml`, four tests in
+  `tests/api/trunks_api_test.cpp`. Red done on neptune: the four fail with no such endpoint, the other nine pass.
+  The green run was stopped at 51% of the build by a session restart (claim gone, container stopped). Next, in order:
+  1. Rerun green on neptune, `/root/athenasip-print-config`: `run.sh` (the release suite), then
+     `build/focuses/console.sh` in `node:26-trixie` (`npm run generate:api`, typecheck, tests, build). The build was
+     killed mid-way, so check that the suite's count matches the last whole run (1793 passed, 5 skipped, plus the four).
+  2. Copy the regenerated `console/src/api/generated.ts` back from neptune's `src/console/src/api/`, commit it, push.
+  3. Ask to merge into develop; record in `TODO/COMPLETED.md` with the counts.
+  4. Then the quick start's `conf-` prefix with the numeric-prefix note (decision 4).
 - Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged). code-query tool, a read-only code index,
   replaces it for every session from its next restart (the Lir Development Cluster session, relayed); until then code
   is looked up with grep and Read.

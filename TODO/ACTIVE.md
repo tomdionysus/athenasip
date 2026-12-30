@@ -16,7 +16,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
   build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
-- Then Smaller; then Milestone 7. The harness items left need no work now (The harnesses, below).
+- In progress: Smaller's last item, the arm64 image and `athenasip-dev` (below, with its steps). Then Milestone 7. The harness items left need no work now (The harnesses, below).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -838,7 +838,24 @@ Unblocked since the console moved into this repository (2026-11-20):
 
 ### Smaller, unblocked
 
-- [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages.
+- [ ] An arm64 Docker image beside the amd64 one, and the SDK headers in the packages (both decided 2026-12-30, Decisions).
+      On `feature/arm64-image-and-sdk`, nothing written yet beyond the decisions. The work, in order:
+  - `ci.yml`: an `image` job on `ubuntu-24.04` and `ubuntu-24.04-arm`, on the host (not the trixie container):
+    `docker build -t athenasip:ci .`, then `docker run --rm --entrypoint athenasip athenasip:ci --version`. No push.
+    `docs/releasing.md` section 2: build on a machine of each architecture, then `docker buildx imagetools create`.
+  - CMake: `install(DIRECTORY src/ ... include/athenasip COMPONENT sdk FILES_MATCHING PATTERN "*.h")` and the generated
+    headers beside them; a hand-written `packaging/AthenaSIPConfig.cmake.in` (find_dependency Boost 1.92.0 EXACT,
+    dannan, OpenSSL 3.5, yaml-cpp, Lua 5.4; `AthenaSIP::plugin` INTERFACE IMPORTED with the include dirs, cxx_std_20,
+    `-undefined dynamic_lookup` on Apple; never athena_core) and an ExactVersion version file, into
+    `${CMAKE_INSTALL_LIBDIR}/cmake/AthenaSIP`.
+  - `tests/sdk/CMakeLists.txt`, a project that builds `tests/modules/sample_module.cpp` with `find_package(AthenaSIP)`;
+    `tools/ci.sh sdk` installs `build-ci-release` into a staging prefix, builds that project against it alone, and loads
+    the module with `athenasip --list-plugins` (plugins.path; flag from `src/config_schema.cpp:163`), expecting push
+    `sample`. The release step runs it after the suite.
+  - Debian: `athenasip-dev` in `debian/control` (Depends `athenasip (= ${binary:Version})`, libdannan-dev,
+    dannan-boost1.92-dev, libssl-dev, libyaml-cpp-dev, liblua5.4-dev, libnghttp2-dev); two packages need
+    `debian/athenasip.install` and `debian/athenasip-dev.install` covering everything (compat 13 fails on a missing file).
+  - Docs: `plugins.md` Building a module (the package and find_package), `testing.md` (the sdk step), `releasing.md`.
 
 ### Milestone 7, the rest - conferencing and the web client
 

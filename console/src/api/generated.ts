@@ -182,6 +182,55 @@ export type Trunk = {
 };
 
 /**
+ * A conference focus (RFC 4579): a trunk whose `attributes.focus` names a `prefix`, shown
+ * as `Trunk` with that prefix and the realms it serves beside the trunk's fields. Made,
+ * changed and removed as a trunk.
+ */
+export type Focus = {
+  name: string;
+  uri: string;
+  /** Empty for none */
+  proxy: string;
+  /** Empty for none */
+  username: string;
+  /** Whether there is a password, which is never returned */
+  password_set: boolean;
+  register: {
+    enabled: boolean;
+    expires: number;
+    /** Empty for none */
+    contact_user: string;
+  };
+  inbound_addresses: Array<string>;
+  /** Empty for the system's store */
+  tls_ca: string;
+  tls_allow_rsa: boolean;
+  attributes: Record<string, unknown>;
+  /** Unix seconds */
+  created_at: number;
+  /**
+   * What the node registering to the trunk last reported; null when the trunk does not
+   * register or no node has reported yet.
+   */
+  registration: {
+    /** The trunk's name */
+    trunk: string;
+    node: string;
+    state: 'registering' | 'registered' | 'failed';
+    /** The carrier's response line for registered, the reason for failed, empty while registering */
+    detail: string;
+    /** When the registration lapses, Unix seconds; 0 while not registered */
+    expires_at: number;
+    /** When the node reported it, ISO 8601 UTC */
+    at: string;
+  } | null;
+  /** What a room's user part starts with, `attributes.focus.prefix` */
+  prefix: string;
+  /** The realms whose rooms it serves, `attributes.focus.realms`; empty for every realm */
+  realms: Array<string>;
+};
+
+/**
  * A user administers this node. It is not a subscriber: a subscriber belongs to a
  * realm, makes and receives calls and authenticates with Digest. Neither credential
  * works as the other.
@@ -660,6 +709,10 @@ export const operations = {
   updateTrunk: (trunk: string, body: TrunkWrite): ApiRequest<Trunk> => ({ method: 'PUT', path: `/trunks/${segment(trunk)}`, body }),
   /** Remove a trunk */
   deleteTrunk: (trunk: string): ApiRequest<void> => ({ method: 'DELETE', path: `/trunks/${segment(trunk)}` }),
+  /** The trunks that are conference focuses */
+  listFocuses: (): ApiRequest<Array<Focus>> => ({ method: 'GET', path: `/focuses` }),
+  /** One focus */
+  getFocus: (trunk: string): ApiRequest<Focus> => ({ method: 'GET', path: `/focuses/${segment(trunk)}` }),
   /** Read the routing scripts again */
   reloadPolicy: (): ApiRequest<{
     driver: string;

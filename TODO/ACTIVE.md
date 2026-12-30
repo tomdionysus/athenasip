@@ -11,7 +11,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: `develop` at `91ca35a`, pushed: the dead-flow bindings merged on the maintainer's yes (2026-12-30; in
   `TODO/COMPLETED.md`, A binding goes with the flow it was made on), on top of the `--print-config` masking at `bbe05b6`.
-  Read hosted CI for `91ca35a` when it ends; `bbe05b6`'s run was not read. Contract is `API_VERSION` 25.
+  Read hosted CI for `91ca35a` when it ends; `bbe05b6`'s passed. Contract is `API_VERSION` 25.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a

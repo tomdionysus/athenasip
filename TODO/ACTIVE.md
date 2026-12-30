@@ -18,9 +18,18 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
   package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
   included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
-- Next: the quick start's `conf-` focus with the numeric-prefix note (conferencing decision 4), now that
-  `/api/v1/focuses` shows one (merged 2026-12-30, `137a82b`). Then Milestone 7 step 5, which needs a FreeSWITCH
-  focus and sipp with three participants.
+- In progress: `feature/quickstart-focus` (conferencing decision 4). Written: `docs/quick-start/conference.md`
+  (FreeSWITCH as the focus, the `conf-` prefix, the numeric-prefix note), its row in `docs/quick_start.md`, the
+  design's example without the unread `profile`. Found on the way: `athenasip.trunks` sends a numeric user part that is
+  no subscriber out by a carrier (`trunks.route`, `scripts/athenasip/trunks.lua:212`) before `std.route` looks for a
+  room, so a numeric prefix such as `8` never reaches its focus, against decision 4. Red test written,
+  `TrunksScriptTest.ANumericConferencePrefixIsARoomNotANumber`. Next, in order:
+  1. The red run, queued on neptune (`build/qsfocus/red.log`): the new test fails, the rest pass.
+  2. The fix: in `trunks.route`, a request whose URI is a room (`std.focus_for`) goes to `std.route` before the
+     number check. Green: `TrunksScriptTest.*`, then the release suite (last: 1797 passed, 5 skipped).
+  3. Commit, push, ask to merge. Then Milestone 7 step 5 (a FreeSWITCH focus and sipp with three participants).
+- code-query tool (the maintainer's order, 2026-12-30): every code query through it; report faults to the "code-query tool" session as
+  they happen, and a one-line note after each commit, gate or run.
 - Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged). code-query tool, a read-only code index,
   replaces it for every session from its next restart (the Lir Development Cluster session, relayed); until then code
   is looked up with grep and Read.
@@ -854,7 +863,8 @@ The order is the milestone's own:
 
 - [ ] RFC 4579 conference focus routing (`docs/design/conferencing.md`, a focus as a trunk with
       an `attributes.focus`, eight steps). Steps 1 to 4 are in (`COMPLETED.md`). `/api/v1/focuses`
-      (decision 1) is in. Still to do before step 5: the quick start's `conf-` prefix with the numeric-prefix note
+      (decision 1) is in. Still to do before step 5: the quick start's `conf-` prefix, written on
+      `feature/quickstart-focus` with the trunk script's numeric-room fix with the numeric-prefix note
       (decision 4), which waits for a focus to show. Step 5 onward needs a FreeSWITCH as the
       focus and sipp with three participants (The harnesses, above).
 - [ ] RFC 4575 conference event package proxied to participants; roster in the admin

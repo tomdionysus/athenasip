@@ -63,8 +63,7 @@ routing policy. Nothing of the trunk mechanism changes; a focus is a trunk whose
   "attributes": {
     "focus": {
       "prefix": "conf-",
-      "realms": ["example.com"],
-      "profile": "default"
+      "realms": ["example.com"]
     }
   }
 }
@@ -79,7 +78,8 @@ different trunk, the same attribute, the same script.
 Nothing the node does is specific to FreeSWITCH. What FreeSWITCH needs is a dialplan
 extension matching `^conf-(.*)$` that runs `conference $1@default` and a SIP profile that
 accepts the node as a trusted peer (its `inbound_addresses` the other way round). The
-quick start for conferencing writes that dialplan out.
+[conference quick start](../quick-start/conference.md) writes that dialplan out. The
+conference profile is the dialplan's to name (`$1@default`); the node reads no `profile`.
 
 ## Where it plugs in
 

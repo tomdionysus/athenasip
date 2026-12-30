@@ -12,6 +12,7 @@ going through.
 | [Calling from a browser](quick-start/browser.md) | Browsers calling each other and phones, through rtpengine, secure WebSocket and TURN | A running node, a certificate |
 | [BLF on a desk phone](quick-start/blf.md) | A desk phone's key that lights while a colleague is on a call, and buddy lists that show who is online | A running node, a phone with BLF keys |
 | [Your first trunk](quick-start/first-trunk.md) | Calls out to phone numbers and in on your own number, through a SIP carrier, with no Lua written | A running node, a carrier account |
+| [A conference room](quick-start/conference.md) | A room several people dial into, mixed by FreeSWITCH as the focus, with a prefix desk phones can dial | A running node, a FreeSWITCH |
 | [Running a cluster](clustering.md) | Two nodes sharing subscribers, where a client whose node dies registers again through the other | Two hosts, Redis, an MQTT broker |
 
 If you are new to SIP, [How a call works](how-a-call-works.md) follows one call through a

@@ -20,7 +20,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   for it once when it ends: the `image` job's first run, amd64 and arm64. Then Milestone 7.
 - Basemind is dropped on every project (the maintainer, 2026-12-30, through the Lir Development Cluster session): its
   tools are gone, so code is looked up with grep and Read. `feature/drop-basemind` (`8d1f53f`, `git rm basemind.toml`,
-  nothing else tracked mentions it) is pushed and waits on the maintainer's yes to merge. The harness items left need no work now (The harnesses, below).
+  nothing else tracked mentions it) is merged into develop on the maintainer's yes. The harness items left need no work now (The harnesses, below).
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).

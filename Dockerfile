@@ -8,6 +8,8 @@
 
 FROM debian:trixie-slim AS build
 
+# The package lists stay: Dannan's Boost step installs its own build dependencies (debhelper among them), and this
+# stage is not shipped.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         ca-certificates \
@@ -19,8 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libssl-dev \
         libyaml-cpp-dev \
         pkg-config \
-        zlib1g-dev \
-    && rm -rf /var/lib/apt/lists/*
+        zlib1g-dev
 
 # Dannan, the stack's network layer, at the release CMakeLists.txt pins: library only, after the stack's Boost.
 ARG DANNAN_TAG=0.15.0

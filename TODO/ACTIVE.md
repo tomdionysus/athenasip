@@ -13,9 +13,25 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (2026-12-30 and 31, in `TODO/COMPLETED.md`) on top of `1b2ed16`, whose hosted CI passed every job, both `image`
   jobs included (run 52779774619). Hosted CI for `5fe40dc` is to be read when it ends. Contract is `API_VERSION` 25.
   History from `a305ce8` on was rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): older ids on those branches are gone.
-- Next: Milestone 7 is now the node as its own focus (`docs/design/conferencing.md`, "The node is the focus", on
-  `feature/focus`). Step 5 is the focus answering, audio only, with sipp as three participants. Then steps 6 to 10,
-  then meetings by email address. Step 5 starts now (the maintainer), on a branch off `develop`.
+- In progress, on `feature/focus` (pushed; it carries the meetings design too): Milestone 7 is now the node as its
+  own focus (`docs/design/conferencing.md`, "The node is the focus", and step 5's parts a to e). Started 5a, the
+  records; no code written yet. What was found for it:
+  - The node has no UAS but the Notifier. The focus follows its pattern: a TU that owns in-dialog requests by a
+    Contact parameter (`Notifier::owns`, `src/notifier.cpp:427`), and takes initial requests in `Proxy::_proceed`
+    (`src/proxy.cpp:387`) as the notifier does. A 2xx ACK in Accepted reaches the TU (RFC 6026,
+    `src/transactions/invite_server_transaction.cpp:66`).
+  - A member keeps its leg as a `types::Dialog` (`src/types/dialog.h:28`), with the focus as callee. It already
+    serialises for the call record.
+  - A realm's rooms switch on with `realm.attributes.conference.prefix`, so nothing changes in the schema and rooms
+    are off unless set.
+  - `Datastore::lease` has no epoch (`src/datastores/datastore.h:186`). `lease_epoch` is added beside it, its epoch in
+    a key with no TTL in Redis, so it survives a lapse.
+  - Redis plan: one hash per room, `athena:room:<realm>/<name>`, with field `room` and one `m:<id>` per member, so a
+    delete takes the members and the conditional writes are one `EVAL`. A member write under an epoch below the
+    room's is refused.
+  - Tests: one new file, `tests/datastores/room_records_test.cpp`, the same cases for memory and Redis (Redis skips
+    without `ATHENA_TEST_REDIS_URL`), and `SyncDatastore` gains the calls.
+- Then 5b to 5e, steps 6 to 10, then meetings by email address. Decided today: libopus and libsrtp2 for step 8.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `one.sh` (FILTER), `run.sh` (the release

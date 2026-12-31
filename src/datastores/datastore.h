@@ -241,7 +241,7 @@ class Datastore : public plugins::Plugin {
     _unsupported(std::move(on), std::move(handler), "member_delete");
   }
 
-  // A room's members, in the order they joined; none for a room not stored.
+  // A room's members, in the order they joined (`joined_at`, then `id`); none for a room not stored.
   virtual void member_list(plugins::Executor on, std::string realm, std::string room, plugins::Handler<std::vector<types::Member>> handler) {
     (void)realm;
     (void)room;

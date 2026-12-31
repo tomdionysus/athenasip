@@ -68,6 +68,15 @@ class MemoryDatastore : public Datastore {
   void lease(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds, plugins::Handler<bool> handler) override;
   void counter_add(plugins::Executor on, std::string name, std::int64_t delta, std::uint32_t seconds, plugins::Handler<std::int64_t> handler) override;
   void counter_get(plugins::Executor on, std::string name, plugins::Handler<std::int64_t> handler) override;
+  void lease_epoch(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds,
+                   plugins::Handler<std::optional<std::uint64_t>> handler) override;
+
+  void room_get(plugins::Executor on, std::string realm, std::string name, plugins::Handler<std::shared_ptr<types::Room>> handler) override;
+  void room_put(plugins::Executor on, types::Room room, plugins::Handler<std::optional<std::uint64_t>> handler) override;
+  void room_delete(plugins::Executor on, std::string realm, std::string name, plugins::StatusHandler handler) override;
+  void member_put(plugins::Executor on, types::Member member, plugins::StatusHandler handler) override;
+  void member_delete(plugins::Executor on, std::string realm, std::string room, std::string id, plugins::StatusHandler handler) override;
+  void member_list(plugins::Executor on, std::string realm, std::string room, plugins::Handler<std::vector<types::Member>> handler) override;
 
   void session_create(plugins::Executor on, types::Session session, plugins::StatusHandler handler) override;
   void session_get(plugins::Executor on, std::string token_hash, plugins::Handler<std::shared_ptr<types::Session>> handler) override;
@@ -170,6 +179,21 @@ class MemoryDatastore : public Datastore {
 
   // name -> holder and when the lease lapses.
   std::map<std::string, std::pair<std::string, std::time_t>> _leases;
+
+  // name -> holder, when it lapses and its epoch; kept apart from _leases, and never removed, so an epoch only rises.
+  struct EpochLease {
+    std::string holder;
+    std::time_t until = 0;
+    std::uint64_t epoch = 0;
+  };
+  std::map<std::string, EpochLease> _epoch_leases;
+
+  // Rooms by realm and name, each with its members by id.
+  struct StoredRoom {
+    types::Room room;
+    std::map<std::string, types::Member> members;
+  };
+  std::map<std::pair<std::string, std::string>, StoredRoom> _rooms;
 
   // name -> value and when it lapses, 0 for never.
   std::map<std::string, std::pair<std::int64_t, std::time_t>> _counters;

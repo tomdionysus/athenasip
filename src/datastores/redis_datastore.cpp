@@ -6,6 +6,7 @@
 //
 #include "redis_datastore.h"
 
+#include <algorithm>
 #include <boost/asio/consign.hpp>
 #include <boost/asio/detached.hpp>
 #include <boost/asio/ssl.hpp>
@@ -448,6 +449,135 @@ void RedisDatastore::lease(plugins::Executor on, std::string name, std::string h
   _async_integer("EVAL", std::move(request), [this, on, handler](RedisError error, std::int64_t taken) mutable {
     if (error) return _complete(on, handler, plugins::Result<bool>::failure(error.message()));
     _complete(on, handler, plugins::Result<bool>::success(taken == 1));
+  });
+}
+
+// The holder lapses with its key; the epoch is a key of its own with no TTL, so it outlives every lapse and only rises.
+// One script, so two nodes asking at once cannot both win, nor both raise it.
+void RedisDatastore::lease_epoch(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds,
+                                 plugins::Handler<std::optional<std::uint64_t>> handler) {
+  static constexpr const char* kTakeEpoch = R"lua(
+    local held = redis.call('GET', KEYS[1])
+    if held == ARGV[1] then
+      redis.call('EXPIRE', KEYS[1], ARGV[2])
+      return tonumber(redis.call('GET', KEYS[2]) or '0')
+    end
+    if held then return 0 end
+    local epoch = redis.call('INCR', KEYS[2])
+    redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+    return epoch
+  )lua";
+
+  resp::Request request;
+  request.push("EVAL", kTakeEpoch, 2, "athena:epoch-lease:" + name, "athena:epoch:" + name, holder, seconds);
+
+  _async_integer("EVAL", std::move(request), [this, on, handler](RedisError error, std::int64_t epoch) mutable {
+    using Answer = plugins::Result<std::optional<std::uint64_t>>;
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
+    _complete(on, handler, Answer::success(epoch > 0 ? std::optional<std::uint64_t>(static_cast<std::uint64_t>(epoch)) : std::nullopt));
+  });
+}
+
+namespace {
+
+// A room and its members are one hash, so deleting the room takes them and every conditional write is one script:
+// `room` holds the record, `version` and `epoch` the fields the scripts test, and `m:<id>` each member.
+std::string room_key(const std::string& realm, const std::string& name) { return "athena:room:" + realm + "/" + name; }
+
+}  // namespace
+
+void RedisDatastore::room_get(plugins::Executor on, std::string realm, std::string name, plugins::Handler<std::shared_ptr<types::Room>> handler) {
+  resp::Request request;
+  request.push("HGET", room_key(realm, name), "room");
+  _async_string("HGET", std::move(request), [this, on, handler](RedisError error, std::optional<std::string> value) mutable {
+    using Answer = plugins::Result<std::shared_ptr<types::Room>>;
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
+    if (!value) return _complete(on, handler, Answer::success(nullptr));
+    try {
+      auto room = types::Room::from_json(boost::json::parse(*value).as_object());
+      if (!room) return _complete(on, handler, Answer::failure("room_get: a room record without its realm or name"));
+      _complete(on, handler, Answer::success(std::make_shared<types::Room>(std::move(*room))));
+    } catch (const std::exception& ex) {
+      _complete(on, handler, Answer::failure("room_get: " + std::string(ex.what())));
+    }
+  });
+}
+
+void RedisDatastore::room_put(plugins::Executor on, types::Room room, plugins::Handler<std::optional<std::uint64_t>> handler) {
+  static constexpr const char* kPutRoom = R"lua(
+    local stored = tonumber(redis.call('HGET', KEYS[1], 'version') or '0')
+    if stored ~= tonumber(ARGV[1]) then return 0 end
+    redis.call('HSET', KEYS[1], 'room', ARGV[2], 'version', stored + 1, 'epoch', ARGV[3])
+    return stored + 1
+  )lua";
+
+  const auto expected = room.version;
+  room.version = expected + 1;
+  resp::Request request;
+  request.push("EVAL", kPutRoom, 1, room_key(room.realm, room.name), expected, boost::json::serialize(room.to_json()), room.epoch);
+
+  _async_integer("EVAL", std::move(request), [this, on, handler](RedisError error, std::int64_t written) mutable {
+    using Answer = plugins::Result<std::optional<std::uint64_t>>;
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
+    _complete(on, handler, Answer::success(written > 0 ? std::optional<std::uint64_t>(static_cast<std::uint64_t>(written)) : std::nullopt));
+  });
+}
+
+void RedisDatastore::room_delete(plugins::Executor on, std::string realm, std::string name, plugins::StatusHandler handler) {
+  _async_del(room_key(realm, name), [this, on, handler](RedisError error, std::int64_t) mutable {
+    if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
+    _complete(on, handler, plugins::Status::success());
+  });
+}
+
+void RedisDatastore::member_put(plugins::Executor on, types::Member member, plugins::StatusHandler handler) {
+  static constexpr const char* kPutMember = R"lua(
+    if redis.call('HEXISTS', KEYS[1], 'room') == 0 then return -1 end
+    if tonumber(redis.call('HGET', KEYS[1], 'epoch') or '0') > tonumber(ARGV[3]) then return -2 end
+    redis.call('HSET', KEYS[1], 'm:' .. ARGV[1], ARGV[2])
+    return 1
+  )lua";
+
+  const auto where = member.room + " in " + member.realm;
+  resp::Request request;
+  request.push("EVAL", kPutMember, 1, room_key(member.realm, member.room), member.id, boost::json::serialize(member.to_json()), member.epoch);
+
+  _async_integer("EVAL", std::move(request), [this, on, handler, where](RedisError error, std::int64_t answer) mutable {
+    if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
+    if (answer == -1) return _complete(on, handler, plugins::Status::failure("no room " + where));
+    if (answer == -2) return _complete(on, handler, plugins::Status::failure("room " + where + " is held under a later epoch"));
+    _complete(on, handler, plugins::Status::success());
+  });
+}
+
+void RedisDatastore::member_delete(plugins::Executor on, std::string realm, std::string room, std::string id, plugins::StatusHandler handler) {
+  resp::Request request;
+  request.push("HDEL", room_key(realm, room), "m:" + id);
+  _async_integer("HDEL", std::move(request), [this, on, handler](RedisError error, std::int64_t) mutable {
+    if (error) return _complete(on, handler, plugins::Status::failure(error.message()));
+    _complete(on, handler, plugins::Status::success());
+  });
+}
+
+void RedisDatastore::member_list(plugins::Executor on, std::string realm, std::string room, plugins::Handler<std::vector<types::Member>> handler) {
+  resp::Request request;
+  request.push("HGETALL", room_key(realm, room));
+  _async_strings("HGETALL", std::move(request), [this, on, handler](RedisError error, std::vector<std::string> fields) mutable {
+    using Answer = plugins::Result<std::vector<types::Member>>;
+    if (error) return _complete(on, handler, Answer::failure(error.message()));
+
+    std::vector<types::Member> members;
+    for (std::size_t i = 0; i + 1 < fields.size(); i += 2) {
+      if (fields[i].rfind("m:", 0) != 0) continue;
+      try {
+        if (auto member = types::Member::from_json(boost::json::parse(fields[i + 1]).as_object())) members.push_back(std::move(*member));
+      } catch (const std::exception& ex) {
+        _logger->error("member_list: skipping " + fields[i] + ": " + std::string(ex.what()));
+      }
+    }
+    std::sort(members.begin(), members.end(),
+              [](const types::Member& a, const types::Member& b) { return a.joined_at != b.joined_at ? a.joined_at < b.joined_at : a.id < b.id; });
+    _complete(on, handler, Answer::success(std::move(members)));
   });
 }
 

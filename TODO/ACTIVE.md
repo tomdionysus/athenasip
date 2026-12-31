@@ -14,12 +14,12 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   jobs included (run 52779774619). Hosted CI for `5fe40dc` is to be read when it ends. Contract is `API_VERSION` 25 on develop, 26 on `feature/focus`.
   History from `a305ce8` on was rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): older ids on those branches are gone.
 - In progress, on `feature/focus` (pushed; it carries the meetings design too): Milestone 7 is now the node as its
-  own focus (`docs/design/conferencing.md`, "The node is the focus", and step 5's parts a to e). 5a, the records,
-  is written red: `types::Room` and `types::Member` (`src/types/room.h`), the `Datastore` calls `lease_epoch`,
-  `room_get`, `room_put`, `room_delete`, `member_put`, `member_delete` and `member_list` with "unsupported" defaults
-  (`API_VERSION` 26), the `SyncDatastore` calls, and `tests/datastores/room_records_test.cpp` (15 cases, each for
-  memory and Redis). Next: the red run on the cluster (`RoomRecords*`, Redis started), then memory and Redis, then
-  green. What was found for it:
+  own focus (`docs/design/conferencing.md`, "The node is the focus", and step 5's parts a to e). 5a, the records, is
+  done (2026-12-31): `types::Room` and `types::Member` (`src/types/room.h`), the `Datastore` calls `lease_epoch`,
+  `room_get`, `room_put`, `room_delete`, `member_put`, `member_delete` and `member_list` (`API_VERSION` 26), built
+  for memory and Redis (three scripts, in `docs/redis-scripts.md`). `tests/datastores/room_records_test.cpp`: 30
+  cases, 28 red before the drivers, 150 of 150 green with the memory, Redis and scripts suites. Next: 5b, the policy
+  (`a.route.focus`, Target kind `Focus`, `/api/v1/focuses` with kind local or trunk). What was found for 5a:
   - The node has no UAS but the Notifier. The focus follows its pattern: a TU that owns in-dialog requests by a
     Contact parameter (`Notifier::owns`, `src/notifier.cpp:427`), and takes initial requests in `Proxy::_proceed`
     (`src/proxy.cpp:387`) as the notifier does. A 2xx ACK in Accepted reaches the TU (RFC 6026,

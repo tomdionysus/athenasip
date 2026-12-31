@@ -6,6 +6,7 @@
 //
 #include "memory_datastore.h"
 
+#include <algorithm>
 #include <boost/asio/post.hpp>
 #include <set>
 #include <utility>
@@ -547,6 +548,98 @@ void MemoryDatastore::lease(plugins::Executor on, std::string name, std::string 
     }
   }
   _complete(std::move(on), std::move(handler), plugins::Result<bool>::success(held));
+}
+
+void MemoryDatastore::lease_epoch(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds,
+                                  plugins::Handler<std::optional<std::uint64_t>> handler) {
+  const auto now = std::time(nullptr);
+  std::optional<std::uint64_t> held;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    auto& lease = _epoch_leases[name];
+    const bool live = !lease.holder.empty() && lease.until > now;
+    if (!live || lease.holder == holder) {
+      if (!live) {
+        ++lease.epoch;
+        lease.holder = holder;
+      }
+      lease.until = now + static_cast<std::time_t>(seconds);
+      held = lease.epoch;
+    }
+  }
+  _complete(std::move(on), std::move(handler), plugins::Result<std::optional<std::uint64_t>>::success(held));
+}
+
+void MemoryDatastore::room_get(plugins::Executor on, std::string realm, std::string name, plugins::Handler<std::shared_ptr<types::Room>> handler) {
+  std::shared_ptr<types::Room> room;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (auto it = _rooms.find({realm, name}); it != _rooms.end()) room = std::make_shared<types::Room>(it->second.room);
+  }
+  _complete(std::move(on), std::move(handler), plugins::Result<std::shared_ptr<types::Room>>::success(std::move(room)));
+}
+
+void MemoryDatastore::room_put(plugins::Executor on, types::Room room, plugins::Handler<std::optional<std::uint64_t>> handler) {
+  std::optional<std::uint64_t> written;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    auto it = _rooms.find({room.realm, room.name});
+    const std::uint64_t stored = it == _rooms.end() ? 0 : it->second.room.version;
+    if (stored == room.version) {
+      room.version = stored + 1;
+      written = room.version;
+      if (it == _rooms.end()) {
+        _rooms[{room.realm, room.name}].room = std::move(room);
+      } else {
+        it->second.room = std::move(room);
+      }
+    }
+  }
+  _complete(std::move(on), std::move(handler), plugins::Result<std::optional<std::uint64_t>>::success(written));
+}
+
+void MemoryDatastore::room_delete(plugins::Executor on, std::string realm, std::string name, plugins::StatusHandler handler) {
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _rooms.erase({realm, name});
+  }
+  _complete(std::move(on), std::move(handler), plugins::Status::success());
+}
+
+void MemoryDatastore::member_put(plugins::Executor on, types::Member member, plugins::StatusHandler handler) {
+  std::string refused;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    auto it = _rooms.find({member.realm, member.room});
+    if (it == _rooms.end()) {
+      refused = "no room " + member.room + " in " + member.realm;
+    } else if (member.epoch < it->second.room.epoch) {
+      refused = "room " + member.room + " is held under a later epoch";
+    } else {
+      it->second.members[member.id] = std::move(member);
+    }
+  }
+  _complete(std::move(on), std::move(handler), refused.empty() ? plugins::Status::success() : plugins::Status::failure(refused));
+}
+
+void MemoryDatastore::member_delete(plugins::Executor on, std::string realm, std::string room, std::string id, plugins::StatusHandler handler) {
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (auto it = _rooms.find({realm, room}); it != _rooms.end()) it->second.members.erase(id);
+  }
+  _complete(std::move(on), std::move(handler), plugins::Status::success());
+}
+
+void MemoryDatastore::member_list(plugins::Executor on, std::string realm, std::string room, plugins::Handler<std::vector<types::Member>> handler) {
+  std::vector<types::Member> members;
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (auto it = _rooms.find({realm, room}); it != _rooms.end()) {
+      for (const auto& [id, member] : it->second.members) members.push_back(member);
+    }
+  }
+  std::stable_sort(members.begin(), members.end(), [](const types::Member& a, const types::Member& b) { return a.joined_at < b.joined_at; });
+  _complete(std::move(on), std::move(handler), plugins::Result<std::vector<types::Member>>::success(std::move(members)));
 }
 
 void MemoryDatastore::counter_add(plugins::Executor on, std::string name, std::int64_t delta, std::uint32_t seconds, plugins::Handler<std::int64_t> handler) {

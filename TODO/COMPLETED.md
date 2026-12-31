@@ -4922,3 +4922,16 @@ neptune: `TrunksScriptTest.*` 15 passed; release suite 1798 passed, 5 skipped; c
 `5fe40dc` is not yet read. On `feature/meet-by-email`: the design for meetings keyed on the email address with
 Anghammarad, agreed in shape with its session and decided to come after Milestone 7; the token form waits on Lugh.
 Next: Milestone 7 step 5.
+
+## Conference rooms in the datastore (step 5a, 2026-12-31, `feature/focus`)
+
+The records the node needs to be its own focus (`docs/design/conferencing.md`, "The node is the focus"):
+`types::Room` and `types::Member`, the member keeping its leg as a `types::Dialog`, and seven `Datastore` calls with
+"unsupported" defaults, so contract 26. `lease_epoch` is a lease whose epoch rises on every change of holder, a
+lapse included, and never falls; `room_put` writes only at the version read; `member_put` is refused for a room not
+stored or under an epoch below the room's, which fences a node that lost the room. Memory keeps them in maps; Redis
+keeps a room and its members in one hash, with three scripts (`docs/redis-scripts.md`).
+
+Gates, corvus-jupiter, release build: `*RoomRecords*` 28 of 30 red before the drivers (the two passing are the
+refusal for a room not stored, which an unsupporting store also gives); then `*RoomRecords*:RedisScriptsDoc*:
+*MemoryDatastore*:*RedisDatastore*` 150 passed, none skipped (Redis started). The full release suite was not run.

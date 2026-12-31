@@ -20,6 +20,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
   package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
   included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
+- Proposed, waiting for the maintainer: meetings by email address with Anghammarad (`feature/meet-by-email`,
+  `docs/design/conferencing.md`, "Proposed: meetings by email address"). Agreed in shape with Anghammarad's session;
+  the token form waits on Lugh's session, which was not running. Nothing built.
 - The conference quick start (`docs/quick-start/conference.md`) and the fix that routes a numeric room such as
   `8100` to its focus before `trunks.route` dials it out by a carrier are merged into develop (2026-12-31, in
   `TODO/COMPLETED.md`). Next: Milestone 7 step 5, a FreeSWITCH focus and sipp with three participants.

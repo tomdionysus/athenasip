@@ -205,6 +205,48 @@ FreeSWITCH, which `docker-compose.yml` gains, and sipp as a participant.
 4. **The prefix is the operator's.** The quick start shows `conf-` and says a numeric prefix
    such as `8` suits phones that cannot dial letters.
 
+## Proposed: meetings by email address, with Anghammarad (2026-12-31)
+
+The maintainer's order: video meetings in the manner of a webmail's own, keyed on a person's
+email address, integrated with Anghammarad (the stack's mail server), not on by default, and
+built from published standards alone, with nothing proprietary. Agreed in shape with
+Anghammarad's session; not yet decided by the maintainer, and nothing is built.
+
+1. **The mail address is the call address.** `alice@example.com` is `sip:alice@example.com`
+   (RFC 3261). A mail domain that turns meetings on is a realm here, and each mailbox a
+   subscriber. Anghammarad is the source of truth: it pushes each change through the API
+   and runs a reconciliation that mends any difference; those subscribers are marked as
+   the domain's, so the console does not edit them.
+2. **One sign-in.** The webmail's meeting view speaks SIP over WebSocket (RFC 7118) with
+   WebRTC media, and authenticates with a bearer token (RFC 8898), not a second password.
+   One token form for whoever signed the person in, Anghammarad or Lugh: a JWT access
+   token (RFC 9068) signed EdDSA, `sub` the address, `aud` the realm, short-lived, its
+   keys in a JWKS (RFC 7517) found by the issuer's metadata (RFC 8414). A realm names the
+   issuers it trusts. Never RSA. Lugh's agreement is still to be asked.
+3. **A meeting is a room.** `sip:meet-abc-defg-hij@example.com`, a focus prefix on the
+   realm, with an `https` join link that opens the webmail's meeting view. Anghammarad
+   reserves the prefix in its mail namespace, read from `GET /api/v1/focuses`, so no
+   mailbox takes it and mail to a room is refused.
+4. **The focus is a selective forwarder.** An open-source SFU behind the focus trunk,
+   standard WebRTC multistream (RFC 7667, BUNDLE RFC 8843, simulcast RFC 8853, audio
+   levels RFC 6464), with one mixed stream for SIP phones that dial in. The node stays a
+   proxy, as above; this is step 8's engine, chosen when it is designed.
+5. **Invitations and calendars.** An event carries the meeting as iCalendar `CONFERENCE`
+   (RFC 7986), the `sip:` URI and the `https` link; over JMAP, JSCalendar
+   `virtualLocations` (RFC 8984). Anghammarad's calendars are its own design.
+6. **Anyone may join.** SRV and NAPTR for the domain (RFC 3263) let any SIP client reach an
+   address or a room; a browser alone uses the link.
+7. **Presence.** The webmail shows a contact's state from the node's presence (RFC 3856,
+   PIDF RFC 3863), over the same WebSocket.
+8. **Off by default.** One setting per mail domain on Anghammarad's side, naming the node's
+   API and the realm; unset, the webmail shows nothing of calls or meetings.
+
+What it needs here: bearer-token authentication for SIP (RFC 8898) against a realm's
+trusted issuers; the console's SIP and WebRTC client (`console/src/softphone`, over JsSIP)
+factored into a package Anghammarad's build consumes; subscribers owned by a domain; and
+the SFU focus of step 8. Decisions to make: whether to take this on, and where it sits
+against Milestone 7's remaining steps.
+
 ## What this does not do
 
 - The node is not a focus: no mixing, no `isfocus` of its own, no conference factory

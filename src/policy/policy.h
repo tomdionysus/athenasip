@@ -29,7 +29,7 @@
 namespace athenasip {
 class Call;
 class Config;
-}
+}  // namespace athenasip
 
 namespace athenasip::policy {
 
@@ -142,6 +142,7 @@ struct Target {
   enum class Kind {
     Subscriber,  // every binding of an address of record, in the node's order, by push or a peer node as needed
     Uri,         // one URI, located by RFC 3263
+    Focus,       // a room this node serves itself, named by `focus` (docs/design/conferencing.md, "The node is the focus")
   };
 
   Kind kind = Kind::Uri;
@@ -162,7 +163,8 @@ struct Target {
   std::optional<types::MediaPolicy::Dtmf> dtmf;
 
   // Uri: the conference this request is for, when the target is its focus (RFC 4579, docs/design/conferencing.md):
-  // the conference URI as dialled, kept on the call so the API can group a room's calls.
+  // the conference URI as dialled, kept on the call so the API can group a room's calls. Focus: the room itself,
+  // as dialled.
   std::shared_ptr<types::SIPUri> focus;
 
   // How long an INVITE branch may ring before the node gives up on it and moves on: a CANCEL if it rang, a 408 to

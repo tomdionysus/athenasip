@@ -404,3 +404,55 @@ TEST(TrunksScriptTest, ANumericConferencePrefixIsARoomNotANumber) {
   EXPECT_EQ(route.value.targets[0].trunk, "acme");
   EXPECT_EQ(route.value.targets[0].focus, nullptr);
 }
+
+// Step 5b (docs/design/conferencing.md, "The node is the focus"): a realm whose attributes.conference.prefix starts
+// the user part has the room itself. Any request to it routes to a target of kind Focus naming the room as dialled,
+// ahead of a trunk with the same prefix; a REGISTER for the room is refused, since a room is not a subscriber.
+TEST(TrunksScriptTest, ARoomOfTheRealmsOwnGoesToTheNodesFocusAheadOfATrunk) {
+  TrunksScriptFixture f;
+  auto realm = std::make_shared<types::Realm>(*f.store->realm_get_by_name("example.com"));
+  realm->attributes = boost::json::parse(R"({"conference": {"prefix": "conf-"}})").as_object();
+  ASSERT_TRUE(f.store->realm_update(realm)) << f.store->last_error();
+  f.add_trunk("rooms", "sip:192.0.2.40:5060", R"({"focus": {"prefix": "conf-", "realms": ["example.com"]}})", {});
+
+  for (const char* method : {"INVITE", "SUBSCRIBE", "REFER"}) {
+    auto request = f.request_of(method, "sip:conf-Sales@example.com", "sip:alice@example.com", f.phone);
+    const auto route = f.route(request);
+    ASSERT_TRUE(route.ok) << method << ": " << route.error;
+    ASSERT_EQ(route.value.kind, policy::RouteDecision::Kind::Forward) << method;
+    ASSERT_EQ(route.value.targets.size(), 1u) << method;
+    EXPECT_EQ(route.value.targets[0].kind, policy::Target::Kind::Focus) << method;
+    EXPECT_TRUE(route.value.targets[0].trunk.empty()) << method;
+    ASSERT_NE(route.value.targets[0].focus, nullptr) << method;
+    EXPECT_EQ(route.value.targets[0].focus->to_string(), "sip:conf-Sales@example.com") << "the room as dialled, case kept (RFC 3261 19.1.4)";
+  }
+
+  auto registering = f.request_of("REGISTER", "sip:example.com", "sip:conf-sales@example.com", f.phone, "sip:conf-sales@example.com");
+  const auto decision = f.register_(registering);
+  ASSERT_TRUE(decision.ok) << decision.error;
+  EXPECT_EQ(decision.value.kind, policy::RegisterDecision::Kind::Reject);
+  EXPECT_EQ(decision.value.code, 403);
+}
+
+// Rooms are off unless set: without the prefix the realm has none, and a numeric prefix is a room, not a number
+// out by a carrier, as for a trunk's focus (conferencing decision 4).
+TEST(TrunksScriptTest, ARealmWithoutAPrefixHasNoRoomsAndANumericOneIsARoomNotANumber) {
+  TrunksScriptFixture f;
+  auto unset = f.route(f.invite("sip:8100@example.com", "sip:alice@example.com", f.phone));
+  ASSERT_TRUE(unset.ok) << unset.error;
+  for (const auto& target : unset.value.targets) EXPECT_NE(target.kind, policy::Target::Kind::Focus);
+
+  auto realm = std::make_shared<types::Realm>(*f.store->realm_get_by_name("example.com"));
+  realm->attributes = boost::json::parse(R"({"conference": {"prefix": "8"}})").as_object();
+  ASSERT_TRUE(f.store->realm_update(realm)) << f.store->last_error();
+
+  auto room = f.route(f.invite("sip:8100@example.com", "sip:alice@example.com", f.phone));
+  ASSERT_TRUE(room.ok) << room.error;
+  ASSERT_EQ(room.value.targets.size(), 1u);
+  EXPECT_EQ(room.value.targets[0].kind, policy::Target::Kind::Focus);
+
+  auto number = f.route(f.invite("sip:02071234567@example.com", "sip:alice@example.com", f.phone));
+  ASSERT_TRUE(number.ok) << number.error;
+  ASSERT_FALSE(number.value.targets.empty());
+  EXPECT_EQ(number.value.targets[0].trunk, "acme");
+}

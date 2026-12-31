@@ -319,3 +319,56 @@ TEST(TrunksApiTest, FocusesTakeManageTrunks) {
   EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/rooms", "", "client-token").status, 403u);
   EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses", "", "").status, 401u);
 }
+
+namespace {
+
+void realm_made(TrunksFixture& f, const std::string& name, const std::string& attributes) {
+  auto realm = std::make_shared<types::Realm>();
+  realm->name = name;
+  realm->attributes = boost::json::parse(attributes).as_object();
+  ASSERT_TRUE(f.store->realm_create(realm)) << f.store->last_error();
+}
+
+}  // namespace
+
+// Step 5b (docs/design/conferencing.md, "The node is the focus"): a realm that serves rooms of its own, by setting
+// attributes.conference.prefix, is listed as a focus beside the trunks, of kind local; a trunk is of kind trunk.
+// A realm without the prefix serves none, so rooms are off unless an operator sets them.
+TEST(TrunksApiTest, ARealmsOwnRoomsAreAFocusOfKindLocalBesideTheTrunks) {
+  TrunksFixture f;
+  focuses_made(f);
+  realm_made(f, "meet.example", R"({"conference": {"prefix": "room-"}})");
+  realm_made(f, "plain.example", R"({})");
+  realm_made(f, "empty.example", R"({"conference": {"prefix": ""}})");
+
+  const auto listed = f.request(http::verb::get, "/api/v1/focuses");
+  ASSERT_EQ(listed.status, 200u) << listed.body;
+  const auto focuses = boost::json::parse(listed.body).as_array();
+  ASSERT_EQ(focuses.size(), 3u) << listed.body;
+
+  std::map<std::string, boost::json::object> by_name;
+  for (const auto& focus : focuses) by_name[std::string(focus.as_object().at("name").as_string())] = focus.as_object();
+  ASSERT_EQ(by_name.count("meet.example"), 1u) << listed.body;
+  EXPECT_EQ(by_name["rooms"].at("kind").as_string(), "trunk");
+  EXPECT_EQ(by_name["sales-rooms"].at("kind").as_string(), "trunk");
+
+  const auto& local = by_name["meet.example"];
+  EXPECT_EQ(local.at("kind").as_string(), "local");
+  EXPECT_EQ(local.at("prefix").as_string(), "room-");
+  ASSERT_EQ(local.at("realms").as_array().size(), 1u);
+  EXPECT_EQ(local.at("realms").as_array().at(0).as_string(), "meet.example") << "a realm's rooms are its own";
+}
+
+TEST(TrunksApiTest, ARealmsOwnFocusIsReadByTheRealmsName) {
+  TrunksFixture f;
+  realm_made(f, "meet.example", R"({"conference": {"prefix": "room-"}})");
+  realm_made(f, "plain.example", R"({})");
+
+  const auto read = f.request(http::verb::get, "/api/v1/focuses/meet.example");
+  ASSERT_EQ(read.status, 200u) << read.body;
+  EXPECT_EQ(read.json().at("kind").as_string(), "local");
+  EXPECT_EQ(read.json().at("name").as_string(), "meet.example");
+  EXPECT_EQ(read.json().at("prefix").as_string(), "room-");
+
+  EXPECT_EQ(f.request(http::verb::get, "/api/v1/focuses/plain.example").status, 404u) << "a realm that serves no rooms";
+}

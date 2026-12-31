@@ -15,7 +15,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   History from `a305ce8` on was rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): older ids on those branches are gone.
 - Next: Milestone 7 is now the node as its own focus (`docs/design/conferencing.md`, "The node is the focus", on
   `feature/focus`). Step 5 is the focus answering, audio only, with sipp as three participants. Then steps 6 to 10,
-  then meetings by email address. The design waits on the maintainer's read and on the libopus question.
+  then meetings by email address. Step 5 starts now (the maintainer), on a branch off `develop`.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `one.sh` (FILTER), `run.sh` (the release
@@ -253,6 +253,11 @@ Dated, and not reopened without asking.
   open to any engine. Browsers (SFU) and SIP phones (mix) are served from the first version. A trunk to an outside
   focus stays as an option. Why: conferencing is what the product is for, and the datastore, the lease and the
   cluster let a room outlive its node, which a single-box server cannot do.
+
+- (2026-12-31) **libopus and libsrtp2 are dependencies, for conference media only** (the maintainer). libopus because
+  Opus cannot sensibly be written by hand and the mix must take a browser's audio to phones and back; libsrtp2, chosen
+  over SRTP written on OpenSSL, for its years of interop with browsers. Both are in Debian 13 (`libopus-dev`,
+  `libsrtp2-dev`) and come in at step 8, not before.
 
 - (2026-12-31) **Meetings keyed on the email address, with Anghammarad, after Milestone 7** (the maintainer, answering;
   the recommendation). Open standards only, nothing proprietary, off by default per mail domain. Why: it needs the

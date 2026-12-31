@@ -218,12 +218,12 @@ ending, and keyframe needs. The engine never touches the datastore or SIP. The f
 those. `builtin://` implements it by hand in-tree, and `rtpengine` or any other engine can
 implement the same interface.
 - *Browsers (WebRTC):* forwarded, never decoded. Server ICE-lite (RFC 8445 2.5), DTLS-SRTP
-  (RFC 5764), and a BUNDLE of tracks, one per remote participant (RFC 9143). Simulcast layers
+  (RFC 5764, OpenSSL for DTLS and libsrtp2 for SRTP), and a BUNDLE of tracks, one per remote participant (RFC 9143). Simulcast layers
   are chosen per receiver (RFC 8853, `rid` RFC 8851) from its bandwidth estimate (transport-cc,
   REMB). Keyframe requests go through to the sender (PLI and FIR, RFC 4585 and RFC 5104).
   Talking is read from the audio-level header (RFC 6464) without decoding. A screen is just
   another video track.
-- *SIP phones:* audio is mixed. G.711 and G.722 are written here. A browser's Opus is decoded
+- *SIP phones:* audio is mixed. G.711 and G.722 are written here. A browser's Opus is decoded (libopus, decision 8)
   for the mix, and the mix is encoded back to Opus for browsers that ask for it. A phone with
   video gets the active speaker's stream when its codec matches, and nothing is transcoded.
 - *Rooms in the data:* the room record (`realm`, name, profile, lock, PIN hash, the lease
@@ -298,6 +298,7 @@ Further decisions (the maintainer, 2026-12-31):
 6. **Conference media is a `MediaEngine` capability**: hand-written in `builtin://`, and open to
    any engine.
 7. **Browsers and SIP phones from the first version**: an SFU for WebRTC and a mix for phones.
+8. **libopus and libsrtp2** are dependencies, for the conference media only, from step 8.
 
 ## Proposed: meetings by email address, with Anghammarad (2026-12-31)
 

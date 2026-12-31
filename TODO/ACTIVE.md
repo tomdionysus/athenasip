@@ -18,8 +18,22 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   done (2026-12-31): `types::Room` and `types::Member` (`src/types/room.h`), the `Datastore` calls `lease_epoch`,
   `room_get`, `room_put`, `room_delete`, `member_put`, `member_delete` and `member_list` (`API_VERSION` 26), built
   for memory and Redis (three scripts, in `docs/redis-scripts.md`). `tests/datastores/room_records_test.cpp`: 30
-  cases, 28 red before the drivers, 150 of 150 green with the memory, Redis and scripts suites. Next: 5b, the policy
-  (`a.route.focus`, Target kind `Focus`, `/api/v1/focuses` with kind local or trunk). What was found for 5a:
+  cases, 28 red before the drivers, 150 of 150 green with the memory, Redis and scripts suites. Next: 5b, the policy,
+  not started in code. What was found for it:
+  - `policy::Target::Kind` gains `Focus` (`src/policy/policy.h:141`), its URI in `Target::focus`; `target_at` in
+    `src/policy/lua_policy.cpp:135` reads a `target = "focus"` table; `a.route.focus(uri)` beside `a.route.trunk` in
+    `scripts/athenasip/prelude.lua:70`. Proxy's `_expand` (`src/proxy.cpp:821`) and `describe_target`
+    (`src/cli_explain.cpp:110`) are the two places that switch on the kind; until 5c a Focus target is skipped, so
+    the call gets 480, and `athenasip --explain` names it "room".
+  - `std.focus_for` (`scripts/athenasip/standard.lua:57`) answers a trunk, and the trunk tests rely on that. Proposed:
+    keep it, and add `std.room_for(uri, realm)` (the realm's `attributes.conference.prefix` starts the user part),
+    tried first in `std.route` and refused by `std.register` beside it. The design doc says "`std.focus_for`
+    answers the realm's own focus": change that line when this lands.
+  - `/api/v1/focuses` is `TrunksAPI::_list(…, true)` (`src/api/trunks_api.cpp:155`): add `kind` `trunk` to each and
+    one `kind` `local` entry per realm with a prefix (name, prefix, realms = [the realm]); `/api/v1/focuses/{name}`
+    likewise. Additive, so Anghammarad's port, which reads it, is not broken. Tests: `tests/api/trunks_api_test.cpp`,
+    the standard script's tests (`TrunksScriptTest`), `docs/scripting.md`.
+  What was found for 5a:
   - The node has no UAS but the Notifier. The focus follows its pattern: a TU that owns in-dialog requests by a
     Contact parameter (`Notifier::owns`, `src/notifier.cpp:427`), and takes initial requests in `Proxy::_proceed`
     (`src/proxy.cpp:387`) as the notifier does. A 2xx ACK in Accepted reaches the TU (RFC 6026,

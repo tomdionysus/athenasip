@@ -4947,7 +4947,8 @@ entry a `kind`, `trunk` or `local`, and lists the realms with a prefix after the
 reads the trunk first, then the realm. The subscriber configuration's `conferences` lists the realm's own prefix
 first, with an empty `trunk`, so AthenaPhone's `{prefix, trunk}` type still reads it. `docs/api/openapi.yaml`'s
 `Focus` now requires only `kind`, `name`, `prefix` and `realms`; `console/src/api/generated.ts` was written to match
-by hand, and the console's check that it equals the generator's output has not been run.
+by hand; the console step (`tools/ci.sh console`, in `node:26-trixie` on jupiter), whose test compares it with the
+generator's output, passed: 47 files, 425 tests.
 
 Gates, corvus-jupiter, release build: red, `TrunksApiTest` and `TrunksScriptTest` 19 passed and the 4 new tests
 failed (the list without the realm, a 404, the policy unable to read a focus target);

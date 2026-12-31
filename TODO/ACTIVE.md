@@ -16,12 +16,14 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - In progress, on `feature/focus` (pushed; it carries the meetings design too): Milestone 7 is the node as its own
   focus (`docs/design/conferencing.md`, "The node is the focus", step 5's parts a to e). 5a, the records, is done
   (`908490c`) and 5b, the policy and the API (`eba0b95`), are done (both in `TODO/COMPLETED.md`; `API_VERSION` 26).
-  Owed for 5b: the console step (`tools/ci.sh console`), which checks the hand-written `generated.ts` against the
-  generator. Next: 5c, the focus.
+  Next: 5c, the focus.
   - For 5c: the focus is a TU on the Notifier's pattern, owning in-dialog requests by a Contact parameter
     (`Notifier::owns`, `src/notifier.cpp:427`) and taking initial requests in `Proxy::_proceed`
     (`src/proxy.cpp:387`); a 2xx ACK in Accepted reaches the TU (RFC 6026). A member keeps its leg as a
     `types::Dialog`, the focus as callee.
+    `Core::notifier()` makes its Notifier on first use (`src/core.cpp:1116`), against the IoC rule: the focus is
+    made and started in the composition root and handed to Core and Proxy, not made there the same way. Report the
+    Notifier's case to the maintainer with 5c rather than fixing it unasked.
 - Then 5c to 5e, steps 6 to 10, then meetings by email address. Decided today: libopus and libsrtp2 for step 8.
 - Tell AthenaPhone's session when it next runs: the subscriber configuration's `conferences` may now hold an entry
   with an empty `trunk`, the realm's own rooms, whose focus is the node (5b). And: a WebSocket or outbound binding now goes when its connection closes, so

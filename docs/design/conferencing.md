@@ -12,6 +12,9 @@ The maintainer's, in `TODO/ACTIVE.md` under Decisions:
 - (2026-10-03) Web video calling and conferencing are first class; nothing built may assume
   a call is audio only.
 - (2026-10-11) All state lives in the datastore.
+- (2026-12-31) The node is the focus. That supersedes the first decision above: a FreeSWITCH
+  behind a trunk becomes an option. "The node is the focus" below is the design for it.
+  "The shape" and "Where it plugs in" still describe the trunk focus.
 
 The questions this design cannot settle on its own are at the end, under Decisions to
 make. The steps before them need no answer.
@@ -35,7 +38,7 @@ URI*, which names the room and is what a participant dials. The focus answers IN
 the conference URI, puts `isfocus` in its Contact so clients know what they joined, and is
 the notifier for the `conference` event package (RFC 4575), whose NOTIFYs carry the roster.
 
-This node is a proxy. It never mixes media and is not the focus. Its job is:
+For a trunk focus this node is a proxy. It never mixes media and is not the focus. Its job is:
 
 1. **To know what a conference URI is**, so a request to one is routed to the focus and
    not to a subscriber, and so a name that is a room is refused to a REGISTER.
@@ -162,6 +165,80 @@ Nothing in `config.yaml`: a focus is a trunk, over the API, so every node sees i
 realm's `attributes` may name a default room for a group of subscribers (a script's
 business, not the node's).
 
+## The node is the focus (the maintainer, 2026-12-31)
+
+AthenaSIP is the conference server: an RFC 4579 focus and conference factory of its own,
+serving RFC 4575 `conference-info`, with the media in a `MediaEngine`. A trunk with
+`attributes.focus` still sends a prefix to an outside server for whoever wants one (decision 5).
+The shape is what someone who had built FreeSWITCH's `mod_conference` would build with Dannan
+and Dagda underneath: keep what that design got right, and fix what one box could not.
+
+**What `mod_conference` got right, and is kept.**
+- A room is a named object that exists when the first participant arrives and goes with the
+  last. Its behaviour comes from a profile: join and leave tones, "you are the only one here",
+  music when alone, a PIN, a moderator who must be present, a lock, and DTMF caller controls
+  (mute, volume, leave) over RFC 4733.
+- Audio for SIP phones is mixed: each participant hears everyone but themselves (N-1).
+  Encoding is done once for each codec group, not once for each participant, so a room of
+  silent listeners costs one encode, not fifty. Who is talking is found by energy, smoothed
+  over a few frames.
+- Every state change is an event, and RFC 4575 is the standard form of that event.
+
+**What one box could not do, and Dannan and Dagda let us fix.**
+- *The room outlives its node.* The room record and its roster live in the datastore, never
+  in the process. The node that hosts a room's media holds a lease on it, `conference/<room>`,
+  with an *epoch* (Dagda's lease order: a higher epoch wins, and every takeover raises it).
+  Whatever is done under the lease carries the epoch: roster writes, the `conference-info`
+  version, recordings. A stale holder's writes are refused. If the holder is lost, the next
+  node takes the lease at epoch + 1, rebuilds the room from the roster, and re-INVITEs each
+  participant to its own media (RFC 3261 14; an ICE restart for WebRTC legs, RFC 8445 9).
+  The dialog state is already in the datastore, which makes that possible. The cost is a gap
+  of a second or two in the media. FreeSWITCH loses the room.
+- *Any node answers for any room.* An INVITE to a room may arrive at any node. A node that does
+  not hold the room's lease forwards the INVITE over the cluster's mutual TLS to the node that
+  does, as it does today for a subscriber registered elsewhere. So the dialog and the media are
+  on the same node, and a failover moves both together. The event bus is not used to set up a
+  call.
+- *The room is placed, not pinned.* The first participant's node takes the lease when it has
+  room, judged from its advertised load (the room count, participants, cores; a Dannan advert
+  in the stack, a datastore counter elsewhere). Otherwise the room goes to the next node by
+  rendezvous over the roster (Dannan placement, spread across failure domains). An operator can
+  pin a realm's rooms to chosen nodes.
+- *Rooms cross sites (later).* Participants at two sites each join their own site's node. That
+  node joins the owner's room as one participant: an RFC 4579 cascade, a SIP leg between two
+  foci with DTLS-SRTP. It carries only the active speakers' streams and one mix (RFC 7667 3.7,
+  a switching mixer in a cascade). Dannan's reachability gives the path where the sites have
+  NAT between them. Standard SIP and RTP between the nodes; no protocol of our own.
+
+**The media: `MediaEngine`'s `conference` capability** (decision 6). The existing
+`join`/`leave`/`roster` become a room interface: `room_open(room, epoch)`, then
+`member_add(room, leg, sdp)`, which answers with SDP, then `member_set(room, leg, {mute, deaf,
+volume})`, `member_remove` and `room_close`. Events come back for talking, media starting and
+ending, and keyframe needs. The engine never touches the datastore or SIP. The focus does
+those. `builtin://` implements it by hand in-tree, and `rtpengine` or any other engine can
+implement the same interface.
+- *Browsers (WebRTC):* forwarded, never decoded. Server ICE-lite (RFC 8445 2.5), DTLS-SRTP
+  (RFC 5764), and a BUNDLE of tracks, one per remote participant (RFC 9143). Simulcast layers
+  are chosen per receiver (RFC 8853, `rid` RFC 8851) from its bandwidth estimate (transport-cc,
+  REMB). Keyframe requests go through to the sender (PLI and FIR, RFC 4585 and RFC 5104).
+  Talking is read from the audio-level header (RFC 6464) without decoding. A screen is just
+  another video track.
+- *SIP phones:* audio is mixed. G.711 and G.722 are written here. A browser's Opus is decoded
+  for the mix, and the mix is encoded back to Opus for browsers that ask for it. A phone with
+  video gets the active speaker's stream when its codec matches, and nothing is transcoded.
+- *Rooms in the data:* the room record (`realm`, name, profile, lock, PIN hash, the lease
+  epoch), and one record for each member (leg, display name, roles, mute and deaf, talking, the
+  media it sends). Both are written conditionally, with the change notice driving RFC 4575.
+  A `conference-info` version is a datastore counter under the room's epoch, so full and
+  partial notifications (RFC 4575 4.6) stay in order across a failover. Any node can serve a
+  SUBSCRIBE for any room.
+
+**Standard control, no proprietary parts.** A room address is a SIP URI. Ad hoc rooms come from
+a factory URI: INVITE the factory, be moved to a new room, then REFER the others in (RFC 4579
+5.4 and 5.5). Removing someone is a REFER with `method=BYE`. The roster and mute state are RFC
+4575. The admin API and Lua policy hooks (`on_conference_join` for a PIN or a lock) do what no
+SIP standard covers. CCMP (RFC 6503) and BFCP (RFC 8855) are left for later.
+
 ## The order it is built in
 
 Each step ends with its tests passing and is a commit of its own, the tests written from
@@ -178,15 +255,24 @@ FreeSWITCH, which `docker-compose.yml` gains, and sipp as a participant.
    `tests/notifier_dialog_test.cpp`.
 3. **A participant removed** over the API, by the local UA.
 4. **The subscriber's configuration**: `conferences` in `/api/v1/subscriber/{realm}/config`.
-5. **FreeSWITCH in the compose files** and a sipp scenario: three participants join
-   `conf-test`, the calls show one focus, one leaves, the room closes when the last does.
-   `test/e2e/run.sh --conference`.
-6. **The roster**: the node's subscription to the focus under a lease, the `conference-info`
-   parser, the record, the bus signal, the API fields. Proved against FreeSWITCH's NOTIFYs.
-7. **Video**: a browser (the console's phone) in a room with two desk phones through
-   rtpengine, as the Milestone 3 harness did for a call.
-8. **An engine that mixes**: the `conference` capability, rtpengine publish/subscribe as a
-   basic SFU behind a trunk-shaped URI, then a real SFU. Its own design when it comes.
+5. **The focus answers, audio only**: a room record and a member record in each datastore,
+   `isfocus` on the answer, the focus routed by `std.focus_for` as a local focus beside the
+   trunk kind, and `builtin://`'s room mixing G.711 (N-1, encoding once per codec group). sipp
+   as three participants with RTP: one leaves, and the room closes with the last.
+   `test/e2e/run.sh --conference`, written from RFC 4579 first.
+6. **The roster, from our own records**: SUBSCRIBE to `conference`, full and partial
+   `conference-info` in versioned order (RFC 4575), served by any node. The API's rooms and
+   participants, mute and removal through it, and the profile's tones and PIN.
+7. **The lease with an epoch, and failover**: `Datastore::lease` gains the epoch (memory,
+   redis, then dagda); forwarding to the holder; the holder stopped in `cluster.sh`, the room
+   taken over and every leg re-INVITEd.
+8. **Browsers**: ICE-lite, DTLS-SRTP, BUNDLE, simulcast forwarding, PLI and FIR, RFC 6464;
+   Opus into and out of the mix for phones. The console's phone in a room with two desk phones.
+9. **The factory and REFER** (RFC 4579 5.4 and 5.5), and DTMF caller controls.
+10. **Rooms across sites**: the cascade, and placement from load. Recording after that.
+
+The trunk focus keeps steps 1 to 4 as they are. Its roster, read from an outside focus's
+NOTIFYs, is no longer needed for the node's own rooms. It comes after step 10, if anyone asks.
 
 ## Decisions made (the maintainer, 2026-10-26)
 
@@ -204,6 +290,14 @@ FreeSWITCH, which `docker-compose.yml` gains, and sipp as a participant.
    gives is the focus's, with the call records as what the node routed.
 4. **The prefix is the operator's.** The quick start shows `conf-` and says a numeric prefix
    such as `8` suits phones that cannot dial letters.
+
+Further decisions (the maintainer, 2026-12-31):
+
+5. **The node is the focus.** A trunk focus stays as an option, and the FreeSWITCH quick start
+   becomes the optional page.
+6. **Conference media is a `MediaEngine` capability**: hand-written in `builtin://`, and open to
+   any engine.
+7. **Browsers and SIP phones from the first version**: an SFU for WebRTC and a mix for phones.
 
 ## Proposed: meetings by email address, with Anghammarad (2026-12-31)
 
@@ -252,9 +346,8 @@ steps 5 to 8, which it needs (the roster and the SFU focus).
 
 ## What this does not do
 
-- The node is not a focus: no mixing, no `isfocus` of its own, no conference factory
-  (RFC 4579 5.4). A room exists when the focus accepts the name.
-- No RFC 4575 NOTIFYs of the node's own to participants: the focus sends them, and the
-  node forwards the SUBSCRIBE.
-- No floor control (BFCP), no sidebars, no moderator controls through the node: the focus's.
-- No conference across two foci.
+- No canvas compositing (FreeSWITCH's `mux` video): it costs a decode and an encode for every
+  participant for every frame. Browsers lay out the tiles. A phone that can show only one video
+  stream gets the active speaker.
+- No video transcoding in the first version.
+- No floor control (BFCP) and no sidebars yet.

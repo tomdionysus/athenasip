@@ -13,8 +13,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   (2026-12-30 and 31, in `TODO/COMPLETED.md`) on top of `1b2ed16`, whose hosted CI passed every job, both `image`
   jobs included (run 52779774619). Hosted CI for `5fe40dc` is to be read when it ends. Contract is `API_VERSION` 25.
   History from `a305ce8` on was rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): older ids on those branches are gone.
-- Next: Milestone 7 step 5, a FreeSWITCH focus in the e2e harness and a sipp scenario with three participants
-  (`docs/design/conferencing.md`, The order it is built in). Then steps 6 to 8, then meetings by email address.
+- Next: Milestone 7 is now the node as its own focus (`docs/design/conferencing.md`, "The node is the focus", on
+  `feature/focus`). Step 5 is the focus answering, audio only, with sipp as three participants. Then steps 6 to 10,
+  then meetings by email address. The design waits on the maintainer's read and on the libopus question.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `one.sh` (FILTER), `run.sh` (the release
@@ -244,6 +245,12 @@ was silently skipped, a TURN username no browser could use.
    already allow for it.
 
 ## Decisions
+
+- (2026-12-31) **AthenaSIP is the conference server** (the maintainer): an RFC 4579 focus and factory of its own,
+  with RFC 4575 from its own roster. Conference media is a `MediaEngine` capability: hand-written in `builtin://` and
+  open to any engine. Browsers (SFU) and SIP phones (mix) are served from the first version. A trunk to an outside
+  focus stays as an option. Why: conferencing is what the product is for, and the datastore, the lease and the
+  cluster let a room outlive its node, which a single-box server cannot do.
 
 Dated, and not reopened without asking.
 

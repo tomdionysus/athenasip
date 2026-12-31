@@ -246,17 +246,17 @@ was silently skipped, a TURN username no browser could use.
 
 ## Decisions
 
+Dated, and not reopened without asking.
+
 - (2026-12-31) **AthenaSIP is the conference server** (the maintainer): an RFC 4579 focus and factory of its own,
   with RFC 4575 from its own roster. Conference media is a `MediaEngine` capability: hand-written in `builtin://` and
   open to any engine. Browsers (SFU) and SIP phones (mix) are served from the first version. A trunk to an outside
   focus stays as an option. Why: conferencing is what the product is for, and the datastore, the lease and the
   cluster let a room outlive its node, which a single-box server cannot do.
 
-Dated, and not reopened without asking.
-
 - (2026-12-31) **Meetings keyed on the email address, with Anghammarad, after Milestone 7** (the maintainer, answering;
   the recommendation). Open standards only, nothing proprietary, off by default per mail domain. Why: it needs the
-  roster and the SFU focus, Milestone 7's steps 6 and 8.
+  roster and the node's own focus, Milestone 7's steps 6 and 8.
 
 - (2026-12-30) **No tracked file names the sessions' code-query tool, nor any commit** (the maintainer's order, relayed
   by the Lir Development Cluster session; the rewrite confirmed by the maintainer here). Working notes about it live

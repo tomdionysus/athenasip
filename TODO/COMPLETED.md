@@ -4914,3 +4914,11 @@ and the design's example drops the unread `profile`. Writing it found that `trun
 `std.route` looked for a room, so a numeric prefix never reached its focus. `TrunksScriptTest.ANumericConferencePrefixIsARoomNotANumber`
 was red first on neptune (14 passed, the new one failed); the fix checks `std.focus_for` before the number test.
 Gates on neptune: `TrunksScriptTest.*` 15 passed; release suite 1798 passed, 5 skipped (1797 + 1).
+
+### Handoff (2026-12-31)
+
+On develop at `5fe40dc`: the focuses view, the conference quick start and the numeric-room fix. Last gates, on
+neptune: `TrunksScriptTest.*` 15 passed; release suite 1798 passed, 5 skipped; console 425 passed. Hosted CI for
+`5fe40dc` is not yet read. On `feature/meet-by-email`: the design for meetings keyed on the email address with
+Anghammarad, agreed in shape with its session and decided to come after Milestone 7; the token form waits on Lugh.
+Next: Milestone 7 step 5.

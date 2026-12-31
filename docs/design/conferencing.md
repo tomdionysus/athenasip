@@ -210,7 +210,7 @@ FreeSWITCH, which `docker-compose.yml` gains, and sipp as a participant.
 The maintainer's order: video meetings in the manner of a webmail's own, keyed on a person's
 email address, integrated with Anghammarad (the stack's mail server), not on by default, and
 built from published standards alone, with nothing proprietary. Agreed in shape with
-Anghammarad's session; not yet decided by the maintainer, and nothing is built.
+Anghammarad's session; nothing is built.
 
 1. **The mail address is the call address.** `alice@example.com` is `sip:alice@example.com`
    (RFC 3261). A mail domain that turns meetings on is a realm here, and each mailbox a
@@ -244,8 +244,8 @@ Anghammarad's session; not yet decided by the maintainer, and nothing is built.
 What it needs here: bearer-token authentication for SIP (RFC 8898) against a realm's
 trusted issuers; the console's SIP and WebRTC client (`console/src/softphone`, over JsSIP)
 factored into a package Anghammarad's build consumes; subscribers owned by a domain; and
-the SFU focus of step 8. Decisions to make: whether to take this on, and where it sits
-against Milestone 7's remaining steps.
+the SFU focus of step 8. Decided (the maintainer, 2026-12-31): it comes after Milestone 7's
+steps 5 to 8, which it needs (the roster and the SFU focus).
 
 ## What this does not do
 

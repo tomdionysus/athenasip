@@ -6,36 +6,25 @@ GitHub and in the apt repository for amd64 and arm64; `0.13.1` to `0.14.1` wait 
 maintainer. Every release from `0.5.0` on is tagged. Line numbers refer to the current tree;
 update them as files move.
 
-**Resume here (2026-12-30).** Start a fresh session, and before its context passes about 200k
+**Resume here (2026-12-31).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` pushed at `8f18fa5`, with the focuses view (`/api/v1/focuses`) merged on top of `1b2ed16`, which was
-  green on hosted CI: the `--print-config` masking, the dead-flow bindings, the manual page, the plugin SDK and the
-  image (2026-12-30, all in `TODO/COMPLETED.md`). Contract is `API_VERSION` 25. History from `a305ce8` on was
-  rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): ids from before then on those branches are gone.
+- State: `develop` pushed at `5fe40dc`: the focuses view, the conference quick start and the numeric-room fix
+  (2026-12-30 and 31, in `TODO/COMPLETED.md`) on top of `1b2ed16`, whose hosted CI passed every job, both `image`
+  jobs included (run 52779774619). Hosted CI for `5fe40dc` is to be read when it ends. Contract is `API_VERSION` 25.
+  History from `a305ce8` on was rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): older ids on those branches are gone.
+- Next: Milestone 7 step 5, a FreeSWITCH focus in the e2e harness and a sipp scenario with three participants
+  (`docs/design/conferencing.md`, The order it is built in). Then steps 6 to 8, then meetings by email address.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
-- Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
-  build without rebuilding Dannan; reuse it or rsync a new tree. Do not prefer mars.
-- The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
-  package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
-  included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
-- Proposed, waiting for the maintainer: meetings by email address with Anghammarad (`feature/meet-by-email`,
-  `docs/design/conferencing.md`, "Proposed: meetings by email address"). Agreed in shape with Anghammarad's session;
-  the token form waits on Lugh's session, which was not running. Nothing built.
-- The conference quick start (`docs/quick-start/conference.md`) and the fix that routes a numeric room such as
-  `8100` to its focus before `trunks.route` dials it out by a carrier are merged into develop (2026-12-31, in
-  `TODO/COMPLETED.md`). Next: Milestone 7 step 5, a FreeSWITCH focus and sipp with three participants.
-- The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
-  (2026-12-25, in `TODO/COMPLETED.md`).
-- The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
-- The console gives a new realm the node's nonce lifetime, 300 s, not 3600 s (2026-12-25, in `TODO/COMPLETED.md`). Realms
-  already made in the console keep 3600 s until someone edits them: say so in the next minor's release notes.
-- The automated browser call rings before it is answered, and passed (2026-12-25, in `TODO/COMPLETED.md`).
-- The Phone keeps the realm's `outbound.flows` registrations, each to a different node (2026-12-25, in
-  `TODO/COMPLETED.md`), on `develop` and pushed.
-- The console's presence screens are built (2026-12-25, in `TODO/COMPLETED.md`). None of the console work since
-  2026-12-24 has been looked at in a browser or tried against a real node.
+- Build on the cluster: neptune holds `/root/athenasip-print-config` with `one.sh` (FILTER), `run.sh` (the release
+  suite) and `console.sh`; reuse it or rsync a new tree. Do not prefer mars.
+- Meetings by email address with Anghammarad are designed (`docs/design/conferencing.md`, "Proposed: meetings by
+  email address", on `feature/meet-by-email`) and come after Milestone 7. The token form (RFC 9068 JWT, EdDSA)
+  waits on Lugh's session, which was not running: put it to Lugh when it next runs. Anghammarad is designing calendars.
+- For the next minor's release notes: realms made in the console before 2026-12-25 keep a 3600 s nonce lifetime until
+  edited (a new one gets the node's 300 s). None of the console work since 2026-12-24 has been looked at in a browser
+  or tried against a real node.
 - The Tir Admin plugin's second step waits on Dannan 0.16.0's HTTP kit, its third, with which it goes live, on
   Lugh (The console).
 - Dannan 0.16.0 is later than planned: it waits for Dannan's placement design (the maintainer, 2026-12-24, relayed).
@@ -257,6 +246,10 @@ was silently skipped, a TURN username no browser could use.
 ## Decisions
 
 Dated, and not reopened without asking.
+
+- (2026-12-31) **Meetings keyed on the email address, with Anghammarad, after Milestone 7** (the maintainer, answering;
+  the recommendation). Open standards only, nothing proprietary, off by default per mail domain. Why: it needs the
+  roster and the SFU focus, Milestone 7's steps 6 and 8.
 
 - (2026-12-30) **No tracked file names the sessions' code-query tool, nor any commit** (the maintainer's order, relayed
   by the Lir Development Cluster session; the rewrite confirmed by the maintainer here). Working notes about it live

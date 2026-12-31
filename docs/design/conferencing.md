@@ -226,7 +226,10 @@ Anghammarad's session; nothing is built.
 3. **A meeting is a room.** `sip:meet-abc-defg-hij@example.com`, a focus prefix on the
    realm, with an `https` join link that opens the webmail's meeting view. Anghammarad
    reserves the prefix in its mail namespace, read from `GET /api/v1/focuses`, so no
-   mailbox takes it and mail to a room is refused.
+   mailbox takes it and mail to a room is refused. A meeting is made by choosing a code,
+   random and long enough not to be guessed, since the address is how one joins: no call
+   here makes a room, which exists when the focus accepts its name (RFC 4579). Rooms made
+   ahead, with an owner, a lobby or a lock, would be step 8's design.
 4. **The focus is a selective forwarder.** An open-source SFU behind the focus trunk,
    standard WebRTC multistream (RFC 7667, BUNDLE RFC 8843, simulcast RFC 8853, audio
    levels RFC 6464), with one mixed stream for SIP phones that dial in. The node stays a

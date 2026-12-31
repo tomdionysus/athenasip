@@ -259,7 +259,34 @@ FreeSWITCH, which `docker-compose.yml` gains, and sipp as a participant.
    `isfocus` on the answer, the focus routed by `std.focus_for` as a local focus beside the
    trunk kind, and `builtin://`'s room mixing G.711 (N-1, encoding once per codec group). sipp
    as three participants with RTP: one leaves, and the room closes with the last.
-   `test/e2e/run.sh --conference`, written from RFC 4579 first.
+   `test/e2e/run.sh --conference`, written from RFC 4579 first. Built in this order, each a
+   commit with its tests red first:
+   - *a. The records.* `types::Room` (realm, name, profile, lock, the lease epoch, a version) and
+     `types::Member` (the room, the leg's `types::Dialog` with the focus as callee, display name,
+     mute and deaf, the node holding it, when it joined). `Datastore` gains `room_get`,
+     `room_put` (conditional on the version it read), `room_delete`, `member_put`,
+     `member_delete` and `member_list`, and `lease_epoch`, which is `lease` with the epoch
+     raised on every change of holder. In memory and Redis, each with the same tests.
+   - *b. The policy.* A realm serves rooms of its own when `attributes.conference.prefix` is
+     set: off unless an operator sets it. `std.focus_for` answers the realm's own focus before
+     a trunk's, `a.route.focus(uri)` makes a target of kind `Focus`, the registrar refuses a
+     room's name as before, and `/api/v1/focuses` lists a realm's own focus beside the trunks,
+     with `kind` `local` or `trunk`. `tests/policy`, `tests/api`.
+   - *c. The focus.* A fifth transaction user. An INVITE routed to `Focus` takes the room's
+     lease, opens the room in the engine and adds the member, and answers 200. The answer has
+     the engine's SDP and a Contact with `isfocus` (RFC 4579 4.1, RFC 3840) carrying a
+     parameter that names the room, so in-dialog requests come back to it from any node, as
+     the notifier's do. The 2xx is sent again until its ACK comes (RFC 3261 13.3.1.4), with a
+     BYE after 64*T1 without one. Re-INVITE and UPDATE are answered from the engine. A BYE
+     removes the member and closes the room with the last. OPTIONS in the dialog is answered.
+     In one node only; forwarding to the holder is step 7. `tests/focus_test.cpp`, with
+     injected time.
+   - *d. The mix.* `builtin://`'s room: one RTP socket per member, a 20 ms tick from the timer
+     source, PCMU and PCMA decoded to linear, a short jitter buffer per member, each talker
+     sent the sum of the others, and every listener who is not talking sent one shared
+     encode per codec. Energy over a few frames says who is talking. `tests/media`.
+   - *e. The harness.* sipp as three participants playing RTP from a pcap, the room read
+     through the API while they are in it, one leaving, the last closing it.
 6. **The roster, from our own records**: SUBSCRIBE to `conference`, full and partial
    `conference-info` in versioned order (RFC 4575), served by any node. The API's rooms and
    participants, mute and removal through it, and the profile's tones and PIN.

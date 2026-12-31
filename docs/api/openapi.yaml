@@ -1191,11 +1191,12 @@ paths:
     get:
       operationId: listFocuses
       tags: [trunks]
-      summary: The trunks that are conference focuses
+      summary: The conference focuses, trunks and this node's own
       description: |
         Takes `manage-trunks`. Every trunk whose `attributes.focus` names a `prefix` (RFC 4579,
-        docs/design/conferencing.md), as a view on the trunks: there is no record of its own,
-        and a focus is made, changed and removed through `/trunks`.
+        docs/design/conferencing.md), of `kind` `trunk`, then every realm whose
+        `attributes.conference.prefix` is set, of `kind` `local`. A view: there is no record of
+        its own, and a focus is made, changed and removed through `/trunks` or `/realms`.
       responses:
         "200":
           description: The focuses
@@ -1223,12 +1224,14 @@ paths:
         required: true
         schema:
           type: string
-        description: The trunk's name, matched without regard to case
+        description: A trunk's name, matched without regard to case, or a realm's
     get:
       operationId: getFocus
       tags: [trunks]
       summary: One focus
-      description: 404 for a trunk that is no focus, as for no trunk.
+      description: |
+        The trunk of the name when it is a focus, else the realm of the name when it serves
+        rooms of its own. 404 for neither.
       responses:
         "200":
           description: The focus
@@ -2003,8 +2006,10 @@ components:
               type: array
               description: >-
                 RFC 4579. The rooms a client may dial, as the prefix of each conference focus
-                serving the realm: a URI whose user part starts with it is a room. Empty when
-                the realm has no focus.
+                serving the realm: a URI whose user part starts with it is a room. The realm's
+                own rooms come first, with an empty `trunk`, since this node is their focus
+                (`attributes.conference.prefix`); then each focus trunk's. Empty when the realm
+                has no focus.
               items:
                 type: object
                 required: [prefix, trunk]
@@ -2014,7 +2019,7 @@ components:
                     example: conf-
                   trunk:
                     type: string
-                    description: The focus trunk's name
+                    description: The focus trunk's name; empty for the realm's own rooms
             registration:
               type: object
               description: |
@@ -2269,13 +2274,21 @@ components:
     Focus:
       type: object
       description: |
-        A conference focus (RFC 4579): a trunk whose `attributes.focus` names a `prefix`, shown
-        as `Trunk` with that prefix and the realms it serves beside the trunk's fields. Made,
-        changed and removed as a trunk.
-      required: [name, uri, proxy, username, password_set, register, inbound_addresses, tls_ca, tls_allow_rsa, attributes, created_at, registration, prefix, realms]
+        A conference focus (RFC 4579), of one of two kinds. `trunk`: a trunk whose
+        `attributes.focus` names a `prefix`, shown as `Trunk` with that prefix and the realms it
+        serves beside the trunk's fields, and made, changed and removed as a trunk. `local`: a
+        realm whose `attributes.conference.prefix` is set, so this node is the focus of its rooms
+        (docs/design/conferencing.md, "The node is the focus"), named by the realm, which is the
+        one realm it serves; it has none of the trunk's fields, and is made, changed and removed
+        as the realm's attributes.
+      required: [kind, name, prefix, realms]
       properties:
+        kind:
+          type: string
+          enum: [local, trunk]
         name:
           type: string
+          description: The trunk's name, or for `local` the realm's
           example: acme
         uri:
           type: string
@@ -2345,11 +2358,11 @@ components:
               description: When the node reported it, ISO 8601 UTC
         prefix:
           type: string
-          description: What a room's user part starts with, `attributes.focus.prefix`
+          description: What a room's user part starts with, `attributes.focus.prefix`, or for `local` the realm's `attributes.conference.prefix`
           example: conf-
         realms:
           type: array
-          description: The realms whose rooms it serves, `attributes.focus.realms`; empty for every realm
+          description: The realms whose rooms it serves, `attributes.focus.realms`, empty for every realm; for `local` the realm alone
           items:
             type: string
     User:

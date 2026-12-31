@@ -76,6 +76,13 @@ function a.route.trunk(trunk, options)
           focus = options.focus}
 end
 
+-- A room this node serves itself (docs/design/conferencing.md, "The node is the focus"): the conference URI as
+-- dialled, which names the room. std.room_for says whether a URI is one.
+function a.route.focus(uri)
+  check(uri ~= nil, "route.focus: the room's URI, or its text")
+  return {target = "focus", focus = uri}
+end
+
 -- The targets, tried in turn. options.media: {media_anchor =, media_profile =}, as athenasip.config.behaviour and
 -- a realm's behaviour_effective give it. options.rewrite_contact: whether Contacts are rewritten for this call.
 function a.route.forward(targets, options)

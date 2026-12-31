@@ -72,8 +72,20 @@ function std.focus_for(uri)
   return nil
 end
 
+-- A room the realm serves itself (docs/design/conferencing.md, "The node is the focus"): the realm's
+-- attributes.conference.prefix starts the user part. Rooms are off unless an operator sets the prefix. Answers the
+-- room's URI, or nil.
+function std.room_for(uri, realm)
+  if not uri or not uri.user or uri.user == "" or not realm then return nil end
+  local conference = realm.attributes.conference
+  if type(conference) ~= "table" or type(conference.prefix) ~= "string" or conference.prefix == "" then return nil end
+  if uri.user:sub(1, #conference.prefix) ~= conference.prefix then return nil end
+  return uri
+end
+
 -- RFC 3261 16.5: a Request-URI in a realm here is an address of record, whose bindings are the targets. Any other
--- is itself the only target. A conference URI goes to its focus, whatever the method, as a call out by a trunk.
+-- is itself the only target. A conference URI goes to its focus, whatever the method: the node's own when the realm
+-- has the room, else a trunk's, as a call out by that trunk.
 function std.route(request)
   local called = request.uri
   local realm = a.store.realm(called.host:lower())
@@ -81,6 +93,11 @@ function std.route(request)
   if not realm then
     local server = a.config.behaviour
     return a.route.forward({a.route.uri(called)}, {media = server, rewrite_contact = server.rewrite_contact})
+  end
+
+  if std.room_for(called, realm) then
+    local behaviour = realm.behaviour_effective
+    return a.route.forward({a.route.focus(called)}, {media = behaviour, rewrite_contact = behaviour.rewrite_contact})
   end
 
   local focus = std.focus_for(called)
@@ -121,7 +138,7 @@ function std.register(request)
   local realm = a.store.realm(to.uri.host:lower())
   if realm then
     -- A room is not a subscriber.
-    if std.focus_for(to.uri) then
+    if std.room_for(to.uri, realm) or std.focus_for(to.uri) then
       a.log.info("REGISTER for " .. tostring(to.uri) .. ", a conference, not a subscriber - 403")
       return a.register.reject(403, "Forbidden")
     end

@@ -256,7 +256,7 @@ FreeSWITCH, which `docker-compose.yml` gains, and sipp as a participant.
 3. **A participant removed** over the API, by the local UA.
 4. **The subscriber's configuration**: `conferences` in `/api/v1/subscriber/{realm}/config`.
 5. **The focus answers, audio only**: a room record and a member record in each datastore,
-   `isfocus` on the answer, the focus routed by `std.focus_for` as a local focus beside the
+   `isfocus` on the answer, the focus routed by `std.room_for` as a local focus beside the
    trunk kind, and `builtin://`'s room mixing G.711 (N-1, encoding once per codec group). sipp
    as three participants with RTP: one leaves, and the room closes with the last.
    `test/e2e/run.sh --conference`, written from RFC 4579 first. Built in this order, each a
@@ -268,8 +268,8 @@ FreeSWITCH, which `docker-compose.yml` gains, and sipp as a participant.
      `member_delete` and `member_list`, and `lease_epoch`, which is `lease` with the epoch
      raised on every change of holder. In memory and Redis, each with the same tests.
    - *b. The policy.* A realm serves rooms of its own when `attributes.conference.prefix` is
-     set: off unless an operator sets it. `std.focus_for` answers the realm's own focus before
-     a trunk's, `a.route.focus(uri)` makes a target of kind `Focus`, the registrar refuses a
+     set: off unless an operator sets it. `std.room_for(uri, realm)` answers the realm's own
+     room, tried before `std.focus_for`'s trunk, `a.route.focus(uri)` makes a target of kind `Focus`, the registrar refuses a
      room's name as before, and `/api/v1/focuses` lists a realm's own focus beside the trunks,
      with `kind` `local` or `trunk`. `tests/policy`, `tests/api`.
    - *c. The focus.* A fifth transaction user. An INVITE routed to `Focus` takes the room's

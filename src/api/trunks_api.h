@@ -16,6 +16,7 @@
 #include "loggers/logger.h"
 #include "plugins/plugin.h"
 #include "trunk_registrar.h"
+#include "types/realm.h"
 #include "types/trunk.h"
 
 namespace athenasip::api {
@@ -41,21 +42,27 @@ class TrunksAPI : public std::enable_shared_from_this<TrunksAPI> {
   // node has said yet.
   static boost::json::object to_json(const types::Trunk& trunk, const std::optional<boost::json::object>& status);
 
-  // A focus as the API shows it: the trunk as above, with its focus's prefix and realms.
+  // A trunk's focus as the API shows it: the trunk as above, with its focus's prefix and realms (/api/v1/focuses
+  // adds kind trunk).
   static boost::json::object to_json(const types::Trunk& trunk, const types::TrunkFocus& focus, const std::optional<boost::json::object>& status);
+
+  // A realm's own focus, the node itself (docs/design/conferencing.md, "The node is the focus"): kind local, the
+  // realm's name, its conference prefix, and the realm as the one it serves.
+  static boost::json::object local_focus(const types::Realm& realm);
 
   // Applies a request body to a trunk: on a create every field, on an update only those given. Empty when it
   // applied, else what is wrong, for a 400.
   static std::string apply(const boost::json::object& body, types::Trunk& trunk, bool creating);
 
  private:
-  // Every trunk, or with focuses only the trunks that are focuses, each as it is shown.
+  // Every trunk, or with focuses only the trunks that are focuses, each as it is shown, then the realms' own.
   void _list(RouteContext context, bool focuses);
   void _create(RouteContext context);
   void _get(RouteContext context);
   void _update(RouteContext context);
   void _delete(RouteContext context);
   void _focus_get(RouteContext context);
+  void _local_focus_get(RouteContext context, const std::string& name);
   void _announce(const std::string& name);
 
   // Reads the trunk's status and answers with the trunk as the API shows it, as a focus when focus is set.

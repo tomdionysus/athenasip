@@ -10,9 +10,9 @@
 
 #include <utility>
 
+#include "../call.h"
 #include "../config.h"
 #include "../loggers/logger_scoped.h"
-#include "../call.h"
 #include "../script/lua_library.h"
 
 namespace athenasip::policy {
@@ -103,10 +103,10 @@ std::string reason_of(lua_State* L, int idx, std::uint16_t code) {
   return reason.empty() ? reason_for(code) : reason;
 }
 
-// One target, as athenasip.route.subscriber and athenasip.route.uri make it.
+// One target, as athenasip.route.subscriber, athenasip.route.uri and athenasip.route.focus make it.
 std::optional<Target> target_at(lua_State* L, int idx, std::string& error) {
   if (!lua_istable(L, idx)) {
-    error = "a target is a table from athenasip.route.subscriber or athenasip.route.uri";
+    error = "a target is a table from athenasip.route.subscriber, athenasip.route.uri or athenasip.route.focus";
     return std::nullopt;
   }
 
@@ -175,7 +175,18 @@ std::optional<Target> target_at(lua_State* L, int idx, std::string& error) {
     return target;
   }
 
-  error = "a target is a table from athenasip.route.subscriber or athenasip.route.uri";
+  if (kind == "focus") {
+    lua_getfield(L, idx, "focus");
+    auto focus = script::to_uri(L, -1);
+    lua_pop(L, 1);
+    if (!focus) {
+      error = "a focus target has no room URI that parses";
+      return std::nullopt;
+    }
+    return Target::room(std::move(focus));
+  }
+
+  error = "a target is a table from athenasip.route.subscriber, athenasip.route.uri or athenasip.route.focus";
   return std::nullopt;
 }
 

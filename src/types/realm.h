@@ -137,8 +137,12 @@ class Realm {
   // What this realm does differently from the server's default.
   Behaviour behaviour;
 
-  // Anything a routing script wants to know about the realm. The node reads none of it.
+  // Anything a routing script wants to know about the realm. The node reads only conference.prefix, below.
   boost::json::object attributes;
+
+  // The prefix that starts the user part of a room this realm serves itself (attributes.conference.prefix,
+  // docs/design/conferencing.md, "The node is the focus"). None, or empty, is no rooms: they are off unless set.
+  std::optional<std::string> conference_prefix() const;
 
   std::string to_string() const;
 };

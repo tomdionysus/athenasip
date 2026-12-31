@@ -48,10 +48,10 @@ export type ClientConfig = {
   /** What the realm expects of a client. */
   realm: {
     name: string;
-    /** RFC 4579. The rooms a client may dial, as the prefix of each conference focus serving the realm: a URI whose user part starts with it is a room. Empty when the realm has no focus. */
+    /** RFC 4579. The rooms a client may dial, as the prefix of each conference focus serving the realm: a URI whose user part starts with it is a room. The realm's own rooms come first, with an empty `trunk`, since this node is their focus (`attributes.conference.prefix`); then each focus trunk's. Empty when the realm has no focus. */
     conferences: Array<{
       prefix: string;
-      /** The focus trunk's name */
+      /** The focus trunk's name; empty for the realm's own rooms */
       trunk: string;
     }>;
     /**
@@ -182,37 +182,43 @@ export type Trunk = {
 };
 
 /**
- * A conference focus (RFC 4579): a trunk whose `attributes.focus` names a `prefix`, shown
- * as `Trunk` with that prefix and the realms it serves beside the trunk's fields. Made,
- * changed and removed as a trunk.
+ * A conference focus (RFC 4579), of one of two kinds. `trunk`: a trunk whose
+ * `attributes.focus` names a `prefix`, shown as `Trunk` with that prefix and the realms it
+ * serves beside the trunk's fields, and made, changed and removed as a trunk. `local`: a
+ * realm whose `attributes.conference.prefix` is set, so this node is the focus of its rooms
+ * (docs/design/conferencing.md, "The node is the focus"), named by the realm, which is the
+ * one realm it serves; it has none of the trunk's fields, and is made, changed and removed
+ * as the realm's attributes.
  */
 export type Focus = {
+  kind: 'local' | 'trunk';
+  /** The trunk's name, or for `local` the realm's */
   name: string;
-  uri: string;
+  uri?: string;
   /** Empty for none */
-  proxy: string;
+  proxy?: string;
   /** Empty for none */
-  username: string;
+  username?: string;
   /** Whether there is a password, which is never returned */
-  password_set: boolean;
-  register: {
+  password_set?: boolean;
+  register?: {
     enabled: boolean;
     expires: number;
     /** Empty for none */
     contact_user: string;
   };
-  inbound_addresses: Array<string>;
+  inbound_addresses?: Array<string>;
   /** Empty for the system's store */
-  tls_ca: string;
-  tls_allow_rsa: boolean;
-  attributes: Record<string, unknown>;
+  tls_ca?: string;
+  tls_allow_rsa?: boolean;
+  attributes?: Record<string, unknown>;
   /** Unix seconds */
-  created_at: number;
+  created_at?: number;
   /**
    * What the node registering to the trunk last reported; null when the trunk does not
    * register or no node has reported yet.
    */
-  registration: {
+  registration?: {
     /** The trunk's name */
     trunk: string;
     node: string;
@@ -224,9 +230,9 @@ export type Focus = {
     /** When the node reported it, ISO 8601 UTC */
     at: string;
   } | null;
-  /** What a room's user part starts with, `attributes.focus.prefix` */
+  /** What a room's user part starts with, `attributes.focus.prefix`, or for `local` the realm's `attributes.conference.prefix` */
   prefix: string;
-  /** The realms whose rooms it serves, `attributes.focus.realms`; empty for every realm */
+  /** The realms whose rooms it serves, `attributes.focus.realms`, empty for every realm; for `local` the realm alone */
   realms: Array<string>;
 };
 
@@ -709,7 +715,7 @@ export const operations = {
   updateTrunk: (trunk: string, body: TrunkWrite): ApiRequest<Trunk> => ({ method: 'PUT', path: `/trunks/${segment(trunk)}`, body }),
   /** Remove a trunk */
   deleteTrunk: (trunk: string): ApiRequest<void> => ({ method: 'DELETE', path: `/trunks/${segment(trunk)}` }),
-  /** The trunks that are conference focuses */
+  /** The conference focuses, trunks and this node's own */
   listFocuses: (): ApiRequest<Array<Focus>> => ({ method: 'GET', path: `/focuses` }),
   /** One focus */
   getFocus: (trunk: string): ApiRequest<Focus> => ({ method: 'GET', path: `/focuses/${segment(trunk)}` }),

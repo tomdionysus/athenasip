@@ -729,10 +729,11 @@ void ProvisioningAPI::_subscriber_config(RouteContext context) {
     }
     expects["push"] = std::move(push);
 
-    // RFC 4579: the rooms a client may dial, as the prefixes of the focus trunks serving this realm
-    // (docs/design/conferencing.md); a store with no trunks has none.
+    // RFC 4579: the rooms a client may dial, as prefixes (docs/design/conferencing.md): first the realm's own, whose
+    // focus is this node, so its trunk is empty, then those of the focus trunks serving this realm. None without.
     _datastore->trunk_list(_executor, [out, expects, realm, context](plugins::Result<std::vector<std::shared_ptr<types::Trunk>>> trunks) mutable {
       boost::json::array conferences;
+      if (const auto own = realm->conference_prefix()) conferences.push_back(boost::json::object{{"prefix", *own}, {"trunk", ""}});
       if (trunks.ok) {
         for (const auto& trunk : trunks.value) {
           const auto focus = trunk ? trunk->focus() : std::nullopt;

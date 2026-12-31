@@ -108,7 +108,9 @@ std::string describe(const policy::HeaderEdit& edit) {
 void describe_target(std::ostream& out, const std::shared_ptr<Core>& core, std::size_t number, const policy::Target& target) {
   out << "  " << number << ". ";
   if (target.kind == policy::Target::Kind::Subscriber) {
-    out << "subscriber " << (target.subscriber && target.subscriber->identity && target.subscriber->identity->uri ? target.subscriber->identity->uri->to_string() : std::string("(none)"));
+    out << "subscriber "
+        << (target.subscriber && target.subscriber->identity && target.subscriber->identity->uri ? target.subscriber->identity->uri->to_string()
+                                                                                                 : std::string("(none)"));
 
     auto bindings = target.bindings;
     if (!bindings && target.subscriber) {
@@ -129,6 +131,8 @@ void describe_target(std::ostream& out, const std::shared_ptr<Core>& core, std::
         if (!binding.node_id.empty() && binding.node_id != core->config->sip_node_id) out << " through node " << binding.node_id;
       }
     }
+  } else if (target.kind == policy::Target::Kind::Focus) {
+    out << "room " << (target.focus ? target.focus->to_string() : std::string("(none)")) << ", served by this node's focus";
   } else {
     out << (target.uri ? target.uri->to_string() : std::string("(no URI)"));
     if (target.next_hop) out << " by " << target.next_hop->to_string();

@@ -74,6 +74,14 @@ Realm::Realm() {}
 
 Realm::Realm(const std::string& _name) { name = _name; }
 
+std::optional<std::string> Realm::conference_prefix() const {
+  const auto* conference = attributes.if_contains("conference");
+  if (conference == nullptr || !conference->is_object()) return std::nullopt;
+  const auto* prefix = conference->as_object().if_contains("prefix");
+  if (prefix == nullptr || !prefix->is_string() || prefix->as_string().empty()) return std::nullopt;
+  return std::string(prefix->as_string());
+}
+
 std::string Realm::to_string() const { return name; }
 
 }  // namespace athenasip::types

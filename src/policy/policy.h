@@ -184,6 +184,11 @@ struct Target {
     target.trunk = std::move(trunk);
     return target;
   }
+  static Target room(std::shared_ptr<types::SIPUri> focus) {
+    Target target{Kind::Focus};
+    target.focus = std::move(focus);
+    return target;
+  }
 };
 
 // Where an authorised initial request goes: the targets to try in turn, or a final response instead.

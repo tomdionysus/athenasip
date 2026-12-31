@@ -23,11 +23,11 @@
 #include "../helpers/sync_datastore_helper.h"
 #include "../mocks/logger_mock.h"
 #include "api/admin_api.h"
-#include "digest.h"
 #include "api/router.h"
 #include "api/subscriber_auth.h"
 #include "config.h"
 #include "datastores/memory_datastore.h"
+#include "digest.h"
 #include "node_directory.h"
 #include "types/authorization.h"
 #include "types/url.h"
@@ -1086,4 +1086,31 @@ TEST(ProvisioningApiTest, TheSubscriberConfigurationNamesTheRoomsItMayDial) {
   ASSERT_EQ(conferences.size(), 1u) << after.body;
   EXPECT_EQ(conferences[0].as_object().at("prefix").as_string(), "conf-");
   EXPECT_EQ(conferences[0].as_object().at("trunk").as_string(), "rooms");
+}
+
+// Step 5b (docs/design/conferencing.md, "The node is the focus"): a realm that serves rooms of its own, by
+// attributes.conference.prefix, names its prefix too, with an empty trunk, since the node itself is the focus.
+// It comes first, as the policy tries it first.
+TEST(ProvisioningApiTest, TheSubscriberConfigurationNamesTheRealmsOwnRoomsFirst) {
+  ApiFixture f;
+  seed_alice(f);
+
+  auto rooms = std::make_shared<types::Trunk>();
+  rooms->name = "rooms";
+  rooms->uri = "sip:192.0.2.40:5060";
+  rooms->attributes = boost::json::parse(R"({"focus": {"prefix": "conf-", "realms": ["example.com"]}})").as_object();
+  ASSERT_TRUE(f.store->trunk_create(rooms));
+
+  auto realm = std::make_shared<types::Realm>(*f.store->realm_get_by_name("example.com"));
+  realm->attributes = boost::json::parse(R"({"conference": {"prefix": "meet-"}})").as_object();
+  ASSERT_TRUE(f.store->realm_update(realm)) << f.store->last_error();
+
+  auto config = alice_config(f);
+  ASSERT_EQ(config.status, 200u) << config.body;
+  const auto conferences = config.json().at("realm").at("conferences").as_array();
+  ASSERT_EQ(conferences.size(), 2u) << config.body;
+  EXPECT_EQ(conferences[0].as_object().at("prefix").as_string(), "meet-");
+  EXPECT_EQ(conferences[0].as_object().at("trunk").as_string(), "") << "the node's own rooms";
+  EXPECT_EQ(conferences[1].as_object().at("prefix").as_string(), "conf-");
+  EXPECT_EQ(conferences[1].as_object().at("trunk").as_string(), "rooms");
 }

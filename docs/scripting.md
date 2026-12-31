@@ -253,6 +253,7 @@ error, which `pcall` catches like any other.
 | `{ring_timeout = seconds}` | On any target: how long an INVITE may ring there before the node moves on, with a CANCEL if it rang. Unset is timer C, three minutes. |
 | `athenasip.route.uri(uri, {next_hop = uri, trunk = name, dtmf = d})` | One URI, located by RFC 3263; with `trunk`, the node answers that trunk's challenges. `dtmf` says how that leg sends key presses when the script knows ([Behaviour](behaviour.md#dtmf)). |
 | `athenasip.route.trunk(trunk, {user = number, dtmf = d})` | Out by a trunk: its URI with the number as the user part. `athenasip.trunks` passes the trunk's `dtmf` attribute. |
+| `athenasip.route.focus(uri)` | A room this node serves itself, named by its conference URI as dialled ([Conferencing](design/conferencing.md), "The node is the focus"). Until the node's focus is built, such a target is passed over, so alone it is a 480. |
 | `athenasip.route.forward(targets, {media = m, rewrite_contact = r, caller_dtmf = d})` | `media` as `config.behaviour` and `behaviour_effective` give it. `caller_dtmf` is how the caller's leg sends key presses when the policy knows better than its subscriber or realm: the trunk's attribute, for a call in by a trunk ([Behaviour](behaviour.md#dtmf)). |
 | `athenasip.route.reply(code, reason)` | Also `athenasip.route.reject` |
 | `athenasip.register.accept{realm =, max_expires =, min_expires =, qualify =}` | |
@@ -280,6 +281,14 @@ end
 
 The node's tests run against both `builtin://` and the standard scripts, and fail if they
 answer any request differently.
+
+A realm serves rooms of its own when its `attributes` hold `{"conference": {"prefix": "conf-"}}`:
+a request to a URI in the realm whose user part starts with the prefix is a room, whatever the
+method, and `std.route` sends it to `athenasip.route.focus`; a REGISTER for one is refused 403.
+Without the prefix, or with it empty, the realm has no rooms. `std.room_for(uri, realm)` says
+whether a URI is one; it is tried before a trunk's `focus` (below), so where both claim a prefix
+the node's own room wins. `GET /api/v1/focuses` lists such a realm as a focus of `kind` `local`,
+named by the realm, beside the trunks, which are of `kind` `trunk`.
 
 ## Trunks without writing Lua
 

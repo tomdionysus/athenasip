@@ -12,6 +12,7 @@
 #include "api/api_json.h"
 #include "events/topics.h"
 #include "loggers/logger_scoped.h"
+#include "types/realm.h"
 #include "types/sip_uri.h"
 #include "types/user.h"
 #include "util.h"
@@ -64,10 +65,18 @@ boost::json::object TrunksAPI::to_json(const types::Trunk& trunk, const types::T
   return out;
 }
 
+boost::json::object TrunksAPI::local_focus(const types::Realm& realm) {
+  return boost::json::object{
+      {"kind", "local"}, {"name", realm.name}, {"prefix", realm.conference_prefix().value_or("")}, {"realms", boost::json::array{realm.name}}};
+}
+
 void TrunksAPI::_shown(std::shared_ptr<types::Trunk> trunk, std::function<void(boost::json::object)> then, bool focus) {
   auto shown = [trunk, focus](const std::optional<boost::json::object>& status) {
     const auto named = focus ? trunk->focus() : std::nullopt;
-    return named ? to_json(*trunk, *named, status) : to_json(*trunk, status);
+    if (!named) return to_json(*trunk, status);
+    auto out = to_json(*trunk, *named, status);
+    out["kind"] = "trunk";
+    return out;
   };
   if (!trunk->register_enabled) return then(shown(std::nullopt));
 
@@ -171,6 +180,7 @@ void TrunksAPI::_list(RouteContext context, bool focuses) {
       bool focuses = false;
 
       void step() {
+        if (index >= trunks.size() && focuses) return realms();
         if (index >= trunks.size()) {
           write_json(context.response, http::status::ok, out);
           return context.done();
@@ -184,6 +194,22 @@ void TrunksAPI::_list(RouteContext context, bool focuses) {
               self->step();
             },
             focuses);
+      }
+
+      // After the trunks, each realm that serves rooms of its own.
+      void realms() {
+        auto self = shared_from_this();
+        api->_datastore->realm_list(api->_executor, [self](plugins::Result<std::vector<std::shared_ptr<types::Realm>>> found) {
+          if (!found.ok) {
+            write_error(self->context.response, http::status::internal_server_error, "datastore_error", found.error);
+            return self->context.done();
+          }
+          for (const auto& realm : found.value) {
+            if (realm && realm->conference_prefix()) self->out.push_back(local_focus(*realm));
+          }
+          write_json(self->context.response, http::status::ok, self->out);
+          self->context.done();
+        });
       }
     };
 
@@ -251,10 +277,7 @@ void TrunksAPI::_focus_get(RouteContext context) {
       write_error(context.response, http::status::internal_server_error, "datastore_error", found.error);
       return context.done();
     }
-    if (!found.value || !found.value->focus()) {
-      write_error(context.response, http::status::not_found, "not_found", "no focus " + name);
-      return context.done();
-    }
+    if (!found.value || !found.value->focus()) return self->_local_focus_get(context, name);
     self->_shown(
         found.value,
         [context](boost::json::object shown) mutable {
@@ -262,6 +285,22 @@ void TrunksAPI::_focus_get(RouteContext context) {
           context.done();
         },
         true);
+  });
+}
+
+// A realm that serves rooms of its own, read when no trunk of the name is a focus.
+void TrunksAPI::_local_focus_get(RouteContext context, const std::string& name) {
+  _datastore->realm_get_by_name(_executor, name, [context, name](plugins::Result<std::shared_ptr<types::Realm>> found) mutable {
+    if (!found.ok) {
+      write_error(context.response, http::status::internal_server_error, "datastore_error", found.error);
+      return context.done();
+    }
+    if (!found.value || !found.value->conference_prefix()) {
+      write_error(context.response, http::status::not_found, "not_found", "no focus " + name);
+      return context.done();
+    }
+    write_json(context.response, http::status::ok, local_focus(*found.value));
+    context.done();
   });
 }
 

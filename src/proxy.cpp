@@ -7,8 +7,8 @@
 #include "proxy.h"
 
 #include <chrono>
-#include <sstream>
 #include <set>
+#include <sstream>
 #include <utility>
 
 #include "call.h"
@@ -543,8 +543,8 @@ void Proxy::_authenticate(const std::shared_ptr<SIPMessage>& request, const std:
   // Verify the credentials first, then that they match the From, so each failure gets its own answer.
   auto claimed = std::make_shared<SIPIdentity>("sip:" + credentials->fields["username"] + "@" + realm->name);
 
-  core->subscriber_get(claimed, [this, self, request, transaction, realm, caller, credentials, answered, from_must_match,
-                                 aor, then](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
+  core->subscriber_get(claimed, [this, self, request, transaction, realm, caller, credentials, answered, from_must_match, aor,
+                                 then](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
     auto core = _core.lock();
     if (!core) return;
 
@@ -560,8 +560,7 @@ void Proxy::_authenticate(const std::shared_ptr<SIPMessage>& request, const std:
       return _send_proxy_challenge(transaction, request, realm);
     }
 
-    if (const auto why = digest::verify(*found.value, *credentials, request->header->request_method, request->header->request_uri->to_string());
-        !why.empty()) {
+    if (const auto why = digest::verify(*found.value, *credentials, request->header->request_method, request->header->request_uri->to_string()); !why.empty()) {
       _logger->info("Request from " + caller->to_string() + " with " + why + " - challenging");
       core->auth_failed(*request, aor, why);
       return _send_proxy_challenge(transaction, request, realm);
@@ -831,6 +830,13 @@ void Proxy::_expand(const std::shared_ptr<Context>& context, std::vector<policy:
       target.focus = spec.focus;
       into->push_back(std::move(target));
     }
+    return _expand(context, std::move(specs), index + 1, std::move(into), std::move(then));
+  }
+
+  // A room this node serves (docs/design/conferencing.md, "The node is the focus"): the focus that answers it is
+  // step 5c, so until then the target is passed over and, alone, the call gets 480.
+  if (spec.kind == policy::Target::Kind::Focus) {
+    _logger->info("No focus here yet for the room " + (spec.focus ? spec.focus->to_string() : std::string("(none)")));
     return _expand(context, std::move(specs), index + 1, std::move(into), std::move(then));
   }
 
@@ -1880,8 +1886,7 @@ void Proxy::_anchor_media(const std::shared_ptr<SIPMessage>& request, const std:
       }
     }
 
-    if (flags.dtmf_from && flags.dtmf_to && *flags.dtmf_from != *flags.dtmf_to && !core->media->capabilities().transcode &&
-        !call->dtmf_conversion_warned) {
+    if (flags.dtmf_from && flags.dtmf_to && *flags.dtmf_from != *flags.dtmf_to && !core->media->capabilities().transcode && !call->dtmf_conversion_warned) {
       call->dtmf_conversion_warned = true;
       _logger->warn("Call " + call->id + " sends key presses as " + types::MediaPolicy::to_string(*flags.dtmf_from) + " on one leg and " +
                     types::MediaPolicy::to_string(*flags.dtmf_to) + " on the other, and " + core->media->name() +
@@ -2572,8 +2577,8 @@ void Proxy::_authenticate_any(const std::shared_ptr<SIPMessage>& request, const 
     }
 
     auto claimed = std::make_shared<SIPIdentity>("sip:" + credentials->fields["username"] + "@" + realm.value->name);
-    core->subscriber_get(claimed, [this, self, request, transaction, credentials, answered, then,
-                                   aor, realm = realm.value](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
+    core->subscriber_get(claimed, [this, self, request, transaction, credentials, answered, then, aor,
+                                   realm = realm.value](plugins::Result<std::shared_ptr<types::Subscriber>> found) {
       auto core = _core.lock();
       if (!core) return;
 
@@ -2627,7 +2632,8 @@ void Proxy::_send_relay_challenge(const std::shared_ptr<transactions::Transactio
     response->header->response_code = 407;
     response->header->response_message = "Proxy Authentication Required";
 
-    for (const auto& realm : realms.value) digest::add_challenges(*response->header, "Proxy-Authenticate", realm->name, digest::nonce_mint(*realm, Core::source_of(*request)), stale);
+    for (const auto& realm : realms.value)
+      digest::add_challenges(*response->header, "Proxy-Authenticate", realm->name, digest::nonce_mint(*realm, Core::source_of(*request)), stale);
     transaction->send(response);
   });
 }

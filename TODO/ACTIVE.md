@@ -9,8 +9,10 @@ update them as files move.
 **Resume here (2026-12-30).** Start a fresh session, and before its context passes about 200k
 tokens write the handoff here and ask the maintainer for a `/clear`.
 
-- State: `develop` pushed at `1b2ed16` and green on hosted CI: the `--print-config` masking, the dead-flow bindings,
-  the manual page, the plugin SDK and the image (2026-12-30, all in `TODO/COMPLETED.md`). Contract is `API_VERSION` 25.
+- State: `develop` pushed at `8f18fa5`, with the focuses view (`/api/v1/focuses`) merged on top of `1b2ed16`, which was
+  green on hosted CI: the `--print-config` masking, the dead-flow bindings, the manual page, the plugin SDK and the
+  image (2026-12-30, all in `TODO/COMPLETED.md`). Contract is `API_VERSION` 25. History from `a305ce8` on was
+  rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): ids from before then on those branches are gone.
 - Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `build/print-config/run.sh`, which resumes a
@@ -18,10 +20,9 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 - The plugin SDK (`athenasip-dev`) and the image on both architectures are on develop (`f5acae6`), with the image's
   package-lists fix (`e9a0f1c`, merged at `473b1e1`). Hosted CI for `1b2ed16` passed every job, both `image` jobs
   included (run 52779774619, 2026-12-30; in `TODO/COMPLETED.md`). Next: Milestone 7.
-- Next: the quick start's `conf-` focus with the numeric-prefix note (conferencing decision 4), now that
-  `/api/v1/focuses` shows one (merged 2026-12-30, `137a82b`). Then Milestone 7 step 5, which needs a FreeSWITCH
-  focus and sipp with three participants.
-- Basemind is dropped (the maintainer, 2026-12-30; `basemind.toml` removed, merged).
+- The conference quick start (`docs/quick-start/conference.md`) and the fix that routes a numeric room such as
+  `8100` to its focus before `trunks.route` dials it out by a carrier are merged into develop (2026-12-31, in
+  `TODO/COMPLETED.md`). Next: Milestone 7 step 5, a FreeSWITCH focus and sipp with three participants.
 - The console's API client is generated from the OpenAPI document, and the API's tests hold the server to that document
   (2026-12-25, in `TODO/COMPLETED.md`).
 - The console offers `dtmf` and `registration_max_bindings` (2026-12-25, in `TODO/COMPLETED.md`).
@@ -253,6 +254,10 @@ was silently skipped, a TURN username no browser could use.
 ## Decisions
 
 Dated, and not reopened without asking.
+
+- (2026-12-30) **No tracked file names the sessions' code-query tool, nor any commit** (the maintainer's order, relayed
+  by the Lir Development Cluster session; the rewrite confirmed by the maintainer here). Working notes about it live
+  outside the repository. Basemind is dropped (`basemind.toml` removed).
 
 - (2026-12-30) No 0.14.2 for the module-section abort: the fix ships in 0.15.0. Why: no deployment loads a
   plugin module, so no node can reach it.
@@ -852,7 +857,8 @@ The order is the milestone's own:
 
 - [ ] RFC 4579 conference focus routing (`docs/design/conferencing.md`, a focus as a trunk with
       an `attributes.focus`, eight steps). Steps 1 to 4 are in (`COMPLETED.md`). `/api/v1/focuses`
-      (decision 1) is in. Still to do before step 5: the quick start's `conf-` prefix with the numeric-prefix note
+      (decision 1) is in. Still to do before step 5: the quick start's `conf-` prefix, written on
+      `feature/quickstart-focus` with the trunk script's numeric-room fix with the numeric-prefix note
       (decision 4), which waits for a focus to show. Step 5 onward needs a FreeSWITCH as the
       focus and sipp with three participants (The harnesses, above).
 - [ ] RFC 4575 conference event package proxied to participants; roster in the admin

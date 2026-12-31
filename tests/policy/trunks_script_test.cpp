@@ -378,3 +378,29 @@ TEST(TrunksScriptTest, AConferenceUriGoesToItsFocusAndCannotRegister) {
   ASSERT_TRUE(accepted.ok) << accepted.error;
   EXPECT_NE(accepted.value.kind, policy::RegisterDecision::Kind::Reject);
 }
+
+// Conferencing decision 4: the prefix is the operator's, and a numeric one such as 8 suits phones that cannot dial
+// letters. A room whose name is all digits is still a room: it goes to its focus, not out by a carrier as a number,
+// while a number that does not start with the prefix still goes out.
+TEST(TrunksScriptTest, ANumericConferencePrefixIsARoomNotANumber) {
+  TrunksScriptFixture f;
+  f.add_trunk("rooms", "sip:192.0.2.40:5060", R"({"focus": {"prefix": "8", "realms": ["example.com"]}})", {});
+
+  auto room = f.request_of("INVITE", "sip:8100@example.com", "sip:alice@example.com", f.phone);
+  auto route = f.route(room);
+  ASSERT_TRUE(route.ok) << route.error;
+  ASSERT_EQ(route.value.kind, policy::RouteDecision::Kind::Forward);
+  ASSERT_EQ(route.value.targets.size(), 1u);
+  EXPECT_EQ(route.value.targets[0].trunk, "rooms");
+  EXPECT_EQ(route.value.targets[0].uri->to_string(), "sip:8100@192.0.2.40:5060");
+  ASSERT_NE(route.value.targets[0].focus, nullptr);
+  EXPECT_EQ(route.value.targets[0].focus->to_string(), "sip:8100@example.com");
+
+  auto number = f.request_of("INVITE", "sip:02071234567@example.com", "sip:alice@example.com", f.phone);
+  route = f.route(number);
+  ASSERT_TRUE(route.ok) << route.error;
+  ASSERT_EQ(route.value.kind, policy::RouteDecision::Kind::Forward);
+  ASSERT_FALSE(route.value.targets.empty());
+  EXPECT_EQ(route.value.targets[0].trunk, "acme");
+  EXPECT_EQ(route.value.targets[0].focus, nullptr);
+}

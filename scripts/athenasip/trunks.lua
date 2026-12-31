@@ -209,7 +209,10 @@ function trunks.route(request)
   local from = request.from
   local realm = from and a.store.realm(from.uri.host:lower())
   local user = request.uri.user
-  if realm and (trunks.is_number(user) or trunks.is_code(user)) and not a.store.subscriber(request.uri) then return trunks.outbound(request, realm) end
+  -- A room comes first: a numeric prefix such as 8 (conferencing decision 4) is a room, not a number to dial out.
+  if realm and (trunks.is_number(user) or trunks.is_code(user)) and not std.focus_for(request.uri) and not a.store.subscriber(request.uri) then
+    return trunks.outbound(request, realm)
+  end
 
   return std.route(request)
 end

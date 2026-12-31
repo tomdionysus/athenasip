@@ -18,6 +18,7 @@
 #include "global_io_context.h"
 #include "plugins/plugin.h"
 #include "types/presence_record.h"
+#include "types/room.h"
 
 // A blocking view of a datastore, for tests only. Production callers run on the Core strand and must never wait;
 // a test is not on the strand. Tests of the async behaviour itself call the datastore directly.
@@ -123,6 +124,37 @@ class SyncDatastore {
 
   bool lease(const std::string& name, const std::string& holder, std::uint32_t seconds) {
     return _value<bool>([this, name, holder, seconds](auto on, auto handler) { _store->lease(std::move(on), name, holder, seconds, std::move(handler)); });
+  }
+
+  std::optional<std::uint64_t> lease_epoch(const std::string& name, const std::string& holder, std::uint32_t seconds) {
+    return _value<std::optional<std::uint64_t>>(
+        [this, name, holder, seconds](auto on, auto handler) { _store->lease_epoch(std::move(on), name, holder, seconds, std::move(handler)); });
+  }
+
+  std::shared_ptr<athenasip::types::Room> room_get(const std::string& realm, const std::string& name) {
+    return _value<std::shared_ptr<athenasip::types::Room>>(
+        [this, realm, name](auto on, auto handler) { _store->room_get(std::move(on), realm, name, std::move(handler)); });
+  }
+
+  std::optional<std::uint64_t> room_put(const athenasip::types::Room& room) {
+    return _value<std::optional<std::uint64_t>>([this, room](auto on, auto handler) { _store->room_put(std::move(on), room, std::move(handler)); });
+  }
+
+  bool room_delete(const std::string& realm, const std::string& name) {
+    return _status([this, realm, name](auto on, auto handler) { _store->room_delete(std::move(on), realm, name, std::move(handler)); });
+  }
+
+  bool member_put(const athenasip::types::Member& member) {
+    return _status([this, member](auto on, auto handler) { _store->member_put(std::move(on), member, std::move(handler)); });
+  }
+
+  bool member_delete(const std::string& realm, const std::string& room, const std::string& id) {
+    return _status([this, realm, room, id](auto on, auto handler) { _store->member_delete(std::move(on), realm, room, id, std::move(handler)); });
+  }
+
+  std::vector<athenasip::types::Member> member_list(const std::string& realm, const std::string& room) {
+    return _value<std::vector<athenasip::types::Member>>(
+        [this, realm, room](auto on, auto handler) { _store->member_list(std::move(on), realm, room, std::move(handler)); });
   }
 
   std::int64_t counter_add(const std::string& name, std::int64_t delta, std::uint32_t seconds = 0) {

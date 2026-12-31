@@ -22,6 +22,7 @@
 #include "../types/location.h"
 #include "../types/presence_record.h"
 #include "../types/realm.h"
+#include "../types/room.h"
 #include "../types/session.h"
 #include "../types/sip_identity.h"
 #include "../types/sip_uri.h"
@@ -188,6 +189,63 @@ class Datastore : public plugins::Plugin {
     (void)holder;
     (void)seconds;
     _unsupported<bool>(std::move(on), std::move(handler), "lease");
+  }
+
+  // `lease` with its epoch (docs/design/conferencing.md, "The node is the focus"): the epoch `holder` holds the lease
+  // under, or none when another holds it. The epoch starts at 1 and is raised whenever the lease passes to a holder
+  // that did not hold it live, the same one again after a lapse included, and never goes back, a lapse included; a
+  // renewal keeps it. Optional.
+  virtual void lease_epoch(plugins::Executor on, std::string name, std::string holder, std::uint32_t seconds,
+                           plugins::Handler<std::optional<std::uint64_t>> handler) {
+    (void)name;
+    (void)holder;
+    (void)seconds;
+    _unsupported<std::optional<std::uint64_t>>(std::move(on), std::move(handler), "lease_epoch");
+  }
+
+  // Conference rooms and their members (docs/design/conferencing.md). Optional; a store without them serves no rooms.
+  //
+  // A room, or null when there is none.
+  virtual void room_get(plugins::Executor on, std::string realm, std::string name, plugins::Handler<std::shared_ptr<types::Room>> handler) {
+    (void)realm;
+    (void)name;
+    _unsupported<std::shared_ptr<types::Room>>(std::move(on), std::move(handler), "room_get");
+  }
+
+  // Writes a room if the stored one is still at `room.version` (0: none stored), and answers the version written, one
+  // more; none when another write came between, and the caller reads the room again.
+  virtual void room_put(plugins::Executor on, types::Room room, plugins::Handler<std::optional<std::uint64_t>> handler) {
+    (void)room;
+    _unsupported<std::optional<std::uint64_t>>(std::move(on), std::move(handler), "room_put");
+  }
+
+  // Removes a room and every member of it.
+  virtual void room_delete(plugins::Executor on, std::string realm, std::string name, plugins::StatusHandler handler) {
+    (void)realm;
+    (void)name;
+    _unsupported(std::move(on), std::move(handler), "room_delete");
+  }
+
+  // Writes a member, adding or replacing it by its id. Refused when its room is not stored, or when it was written
+  // under an epoch below the room's: a holder that has lost the room changes nothing in it.
+  virtual void member_put(plugins::Executor on, types::Member member, plugins::StatusHandler handler) {
+    (void)member;
+    _unsupported(std::move(on), std::move(handler), "member_put");
+  }
+
+  // Removes a member; one that is not there is not an error.
+  virtual void member_delete(plugins::Executor on, std::string realm, std::string room, std::string id, plugins::StatusHandler handler) {
+    (void)realm;
+    (void)room;
+    (void)id;
+    _unsupported(std::move(on), std::move(handler), "member_delete");
+  }
+
+  // A room's members, in the order they joined; none for a room not stored.
+  virtual void member_list(plugins::Executor on, std::string realm, std::string room, plugins::Handler<std::vector<types::Member>> handler) {
+    (void)realm;
+    (void)room;
+    _unsupported<std::vector<types::Member>>(std::move(on), std::move(handler), "member_list");
   }
 
   // A named counter the cluster shares, for a script's limits: adds `delta`, which may be negative, and answers the

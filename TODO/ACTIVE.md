@@ -15,26 +15,16 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   History from `a305ce8` on was rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): older ids on those branches are gone.
 - In progress, on `feature/focus` (pushed; it carries the meetings design too): Milestone 7 is the node as its own
   focus (`docs/design/conferencing.md`, "The node is the focus", step 5's parts a to e). 5a, the records, is done
-  (`908490c`, in `TODO/COMPLETED.md`; `API_VERSION` 26). 5b, the policy, is under way:
-  - Done: the red tests (`0fa50f8`): two in `tests/api/trunks_api_test.cpp` (a realm with
-    `attributes.conference.prefix` is a `kind` `local` focus in `/api/v1/focuses` and `/focuses/{realm}`, a trunk is
-    `kind` `trunk`) and two in `tests/policy/trunks_script_test.cpp` (a realm's room routes to a `Target::Kind::Focus`
-    ahead of a trunk's focus, cannot register, and a numeric prefix is a room, not a number out).
-    `Target::Kind::Focus` is in `src/policy/policy.h`. Written, not yet committed: `a.route.focus(uri)` in the
-    prelude, `std.room_for(uri, realm)` in `scripts/athenasip/standard.lua`, tried first in `std.route` and refused in
-    `std.register`, and in `trunks.route`'s check for a number.
-  - Next: `target_at` in `src/policy/lua_policy.cpp:135` reads `target = "focus"`; Proxy's `_expand`
-    (`src/proxy.cpp:821`) skips a Focus target until 5c, so the call gets 480; `describe_target`
-    (`src/cli_explain.cpp:110`) names it "room"; `TrunksAPI::_list` and `_focus_get` (`src/api/trunks_api.cpp:155`,
-    `:246`) add the `kind` and the realms' entries (additive, so Anghammarad's port is not broken). Then the green run,
-    `docs/scripting.md`, and the design doc's line "`std.focus_for` answers the realm's own focus", which becomes
-    `std.room_for`.
+  (`908490c`) and 5b, the policy and the API (`eba0b95`), are done (both in `TODO/COMPLETED.md`; `API_VERSION` 26).
+  Owed for 5b: the console step (`tools/ci.sh console`), which checks the hand-written `generated.ts` against the
+  generator. Next: 5c, the focus.
   - For 5c: the focus is a TU on the Notifier's pattern, owning in-dialog requests by a Contact parameter
     (`Notifier::owns`, `src/notifier.cpp:427`) and taking initial requests in `Proxy::_proceed`
     (`src/proxy.cpp:387`); a 2xx ACK in Accepted reaches the TU (RFC 6026). A member keeps its leg as a
     `types::Dialog`, the focus as callee.
 - Then 5c to 5e, steps 6 to 10, then meetings by email address. Decided today: libopus and libsrtp2 for step 8.
-- Tell AthenaPhone's session when it next runs: a WebSocket or outbound binding now goes when its connection closes, so
+- Tell AthenaPhone's session when it next runs: the subscriber configuration's `conferences` may now hold an entry
+  with an empty `trunk`, the realm's own rooms, whose focus is the node (5b). And: a WebSocket or outbound binding now goes when its connection closes, so
   a phone must re-register on reconnect (RFC 5626, RFC 7118). Not yet tried against a node.
 - Build on the cluster: neptune holds `/root/athenasip-print-config` with `one.sh` (FILTER), `run.sh` (the release
   suite) and `console.sh`; reuse it or rsync a new tree. Do not prefer mars.

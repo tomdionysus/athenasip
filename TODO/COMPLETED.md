@@ -4935,3 +4935,22 @@ keeps a room and its members in one hash, with three scripts (`docs/redis-script
 Gates, corvus-jupiter, release build: `*RoomRecords*` 28 of 30 red before the drivers (the two passing are the
 refusal for a room not stored, which an unsupporting store also gives); then `*RoomRecords*:RedisScriptsDoc*:
 *MemoryDatastore*:*RedisDatastore*` 150 passed, none skipped (Redis started). The full release suite was not run.
+
+## A realm's own rooms in the policy and the API (step 5b, 2026-12-31, `feature/focus`)
+
+A realm serves rooms of its own when `attributes.conference.prefix` is set (Decisions, 2026-12-31), read by
+`types::Realm::conference_prefix`. `policy::Target::Kind::Focus` names the room as dialled; Lua makes one with
+`athenasip.route.focus(uri)`, and `std.room_for(uri, realm)` finds a room, tried in `std.route` before a trunk's
+focus, in `trunks.route` before a number goes out, and refused by `std.register`. Until 5c the proxy passes a
+Focus target over, so alone it is a 480, and `athenasip --explain` names it "room". `/api/v1/focuses` gives each
+entry a `kind`, `trunk` or `local`, and lists the realms with a prefix after the trunks; `/api/v1/focuses/{name}`
+reads the trunk first, then the realm. The subscriber configuration's `conferences` lists the realm's own prefix
+first, with an empty `trunk`, so AthenaPhone's `{prefix, trunk}` type still reads it. `docs/api/openapi.yaml`'s
+`Focus` now requires only `kind`, `name`, `prefix` and `realms`; `console/src/api/generated.ts` was written to match
+by hand, and the console's check that it equals the generator's output has not been run.
+
+Gates, corvus-jupiter, release build: red, `TrunksApiTest` and `TrunksScriptTest` 19 passed and the 4 new tests
+failed (the list without the realm, a 404, the policy unable to read a focus target);
+`ProvisioningApiTest.TheSubscriberConfigurationNamesTheRealmsOwnRoomsFirst` was written after that run and was not
+run red. Green: the whole suite 1838 run, 1819 passed, 19 skipped (no broker); under `ATHENA_TEST_POLICY=lua` the
+same, the two conference tests that skip under `builtin://` passing.

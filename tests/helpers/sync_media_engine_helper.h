@@ -112,35 +112,37 @@ class SyncMediaEngine {
     return future.get().value;
   }
 
-  bool join(std::shared_ptr<athenasip::Call> call, std::size_t participant) {
-    std::promise<athenasip::plugins::Status> promise;
-    auto future = promise.get_future();
-
-    _engine->join(_executor(), std::move(call), participant, [&promise](athenasip::plugins::Status status) { promise.set_value(std::move(status)); });
-
-    return future.get().ok;
+  bool room_open(const std::string& room, std::uint64_t epoch) {
+    return _status([&](auto done) { _engine->room_open(_executor(), room, epoch, done); });
   }
 
-  bool leave(std::shared_ptr<athenasip::Call> call, std::size_t participant) {
-    std::promise<athenasip::plugins::Status> promise;
-    auto future = promise.get_future();
-
-    _engine->leave(_executor(), std::move(call), participant, [&promise](athenasip::plugins::Status status) { promise.set_value(std::move(status)); });
-
-    return future.get().ok;
+  athenasip::media::Result member_add(const std::string& room, const std::string& member, const std::string& sdp, const athenasip::media::Flags& flags) {
+    return _media([&](auto done) { _engine->member_add(_executor(), room, member, sdp, flags, done); });
   }
 
-  std::vector<std::string> roster(std::shared_ptr<athenasip::Call> call) {
-    std::promise<athenasip::plugins::Result<std::vector<std::string>>> promise;
-    auto future = promise.get_future();
+  athenasip::media::Result member_update(const std::string& room, const std::string& member, const std::string& sdp, const athenasip::media::Flags& flags) {
+    return _media([&](auto done) { _engine->member_update(_executor(), room, member, sdp, flags, done); });
+  }
 
-    _engine->roster(_executor(), std::move(call),
-                    [&promise](athenasip::plugins::Result<std::vector<std::string>> result) { promise.set_value(std::move(result)); });
+  bool member_remove(const std::string& room, const std::string& member) {
+    return _status([&](auto done) { _engine->member_remove(_executor(), room, member, done); });
+  }
 
-    return future.get().value;
+  bool room_close(const std::string& room) {
+    return _status([&](auto done) { _engine->room_close(_executor(), room, done); });
   }
 
  private:
+  template <typename Start>
+  bool _status(Start start) {
+    std::promise<athenasip::plugins::Status> promise;
+    auto future = promise.get_future();
+
+    start([&promise](athenasip::plugins::Status status) { promise.set_value(std::move(status)); });
+
+    return future.get().ok;
+  }
+
   template <typename Start>
   athenasip::media::Result _media(Start start) {
     std::promise<athenasip::media::Result> promise;

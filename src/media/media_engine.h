@@ -102,7 +102,7 @@ struct Result {
 };
 
 // Anchors, bridges or mixes the media for a call. offer and answer name the participant they belong to; a
-// conference-capable driver also takes join, leave and roster.
+// conference-capable driver also serves rooms (room_open and the member operations).
 //
 // Drivers register by URL scheme and are chosen by configuration: builtin:// or rtpengine://host:port.
 //
@@ -188,22 +188,44 @@ class MediaEngine : public plugins::Plugin {
     _complete(std::move(on), std::move(handler), plugins::Status::failure("this engine does not record"));
   }
 
-  // Conference operations, when capabilities().conference is set; the defaults decline.
-  virtual void join(plugins::Executor on, std::shared_ptr<Call> call, std::size_t participant, plugins::StatusHandler handler) {
-    (void)call;
-    (void)participant;
+  // A conference room, when capabilities().conference is set (docs/design/conferencing.md, "The node is the focus");
+  // the defaults decline. The focus drives them: the engine never touches the datastore or SIP. `room` names the room
+  // (`name@realm`) and `member` a participant's leg (its dialog ID). `epoch` is the room's lease epoch, carried by
+  // whatever the engine does under it.
+  virtual void room_open(plugins::Executor on, std::string room, std::uint64_t epoch, plugins::StatusHandler handler) {
+    (void)room;
+    (void)epoch;
     _complete(std::move(on), std::move(handler), plugins::Status::failure("this engine does not do conferences"));
   }
 
-  virtual void leave(plugins::Executor on, std::shared_ptr<Call> call, std::size_t participant, plugins::StatusHandler handler) {
-    (void)call;
-    (void)participant;
+  // Adds a participant from the offer its leg made, and answers with the room's SDP for it.
+  virtual void member_add(plugins::Executor on, std::string room, std::string member, std::string sdp, Flags flags, MediaHandler handler) {
+    (void)room;
+    (void)member;
+    (void)sdp;
+    (void)flags;
+    _complete(std::move(on), std::move(handler), Result::failure("this engine does not do conferences"));
+  }
+
+  // A new offer from a participant already in the room (a re-INVITE or an UPDATE), answered the same way.
+  virtual void member_update(plugins::Executor on, std::string room, std::string member, std::string sdp, Flags flags, MediaHandler handler) {
+    (void)room;
+    (void)member;
+    (void)sdp;
+    (void)flags;
+    _complete(std::move(on), std::move(handler), Result::failure("this engine does not do conferences"));
+  }
+
+  virtual void member_remove(plugins::Executor on, std::string room, std::string member, plugins::StatusHandler handler) {
+    (void)room;
+    (void)member;
     _complete(std::move(on), std::move(handler), plugins::Status::failure("this engine does not do conferences"));
   }
 
-  virtual void roster(plugins::Executor on, std::shared_ptr<Call> call, plugins::Handler<std::vector<std::string>> handler) {
-    (void)call;
-    _complete(std::move(on), std::move(handler), plugins::Result<std::vector<std::string>>::success({}));
+  // The last participant has gone.
+  virtual void room_close(plugins::Executor on, std::string room, plugins::StatusHandler handler) {
+    (void)room;
+    _complete(std::move(on), std::move(handler), plugins::Status::failure("this engine does not do conferences"));
   }
 
   template <typename T, typename = std::enable_if_t<std::is_base_of_v<MediaEngine, T>>>

@@ -211,9 +211,10 @@ and Dagda underneath: keep what that design got right, and fix what one box coul
   NAT between them. Standard SIP and RTP between the nodes; no protocol of our own.
 
 **The media: `MediaEngine`'s `conference` capability** (decision 6). The existing
-`join`/`leave`/`roster` become a room interface: `room_open(room, epoch)`, then
-`member_add(room, leg, sdp)`, which answers with SDP, then `member_set(room, leg, {mute, deaf,
-volume})`, `member_remove` and `room_close`. Events come back for talking, media starting and
+`join`/`leave`/`roster`, which no driver implemented, became a room interface (step 5c):
+`room_open(room, epoch)`, then `member_add(room, leg, sdp)`, which answers with SDP, `member_update`
+for a leg's new offer, `member_remove` and `room_close`; `member_set(room, leg, {mute, deaf,
+volume})` comes with step 6. Events come back for talking, media starting and
 ending, and keyframe needs. The engine never touches the datastore or SIP. The focus does
 those. `builtin://` implements it by hand in-tree, and `rtpengine` or any other engine can
 implement the same interface.

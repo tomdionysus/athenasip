@@ -299,11 +299,14 @@ TEST(BuiltinMediaEngineTest, QueryReportsWhatIsHeld) {
 // A bridge-only driver declines the conference operations.
 TEST(BuiltinMediaEngineTest, ConferenceOperationsAreDeclined) {
   auto engine = make_engine(23600, 23640);
-  auto call = make_call();
+  const std::string room = "conf-1@example.com";
+  const std::string member = "call-1;from-tag;to-tag";
 
-  EXPECT_FALSE(engine->join(call, 0));
-  EXPECT_FALSE(engine->leave(call, 0));
-  EXPECT_TRUE(engine->roster(call).empty());
+  EXPECT_FALSE(engine->room_open(room, 1));
+  EXPECT_FALSE(engine->member_add(room, member, kOffer, Flags{}).ok);
+  EXPECT_FALSE(engine->member_update(room, member, kOffer, Flags{}).ok);
+  EXPECT_FALSE(engine->member_remove(room, member));
+  EXPECT_FALSE(engine->room_close(room));
 }
 
 TEST(BuiltinMediaEngineTest, ResolvesThroughTheDriverRegistry) {

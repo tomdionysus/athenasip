@@ -17,13 +17,43 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
   focus (`docs/design/conferencing.md`, "The node is the focus", step 5's parts a to e). 5a, the records, is done
   (`908490c`) and 5b, the policy and the API (`eba0b95`), are done (both in `TODO/COMPLETED.md`; `API_VERSION` 26).
   Next: 5c, the focus.
-  - For 5c: the focus is a TU on the Notifier's pattern, owning in-dialog requests by a Contact parameter
-    (`Notifier::owns`, `src/notifier.cpp:427`) and taking initial requests in `Proxy::_proceed`
-    (`src/proxy.cpp:387`); a 2xx ACK in Accepted reaches the TU (RFC 6026). A member keeps its leg as a
-    `types::Dialog`, the focus as callee.
-    `Core::notifier()` makes its Notifier on first use (`src/core.cpp:1116`), against the IoC rule: the focus is
-    made and started in the composition root and handed to Core and Proxy, not made there the same way. Report the
-    Notifier's case to the maintainer with 5c rather than fixing it unasked.
+  - 5c's shape, worked out on 2027-01-01 from the code (nothing written yet):
+    - The engine: `MediaEngine`'s unused `join`, `leave` and `roster` (no driver implements them; only
+      `tests/helpers/sync_media_engine_helper.h` wraps them, and no test calls the wrappers) are replaced within
+      `API_VERSION` 26 by `room_open(room, epoch)`, `member_add(room, member, sdp, flags)` answering SDP,
+      `member_update` (re-INVITE, UPDATE), `member_remove` and `room_close`, declining by default. The room key is
+      `name@realm`, the member the leg's `Dialog::id()`. `member_set` and the engine's events wait for step 6.
+    - `Focus` (`src/focus.h`, `.cpp`) implements `TransactionUser` (`src/transaction_user.h`, as Proxy and
+      Registrar do). Built in the composition root (`src/main.cpp`, after `core->media_register`), never inside
+      Core, from ports only: the strand's executor, the `Datastore`, the `MediaEngine`, the `TimerSource`, the node
+      id and `transactions::Timers`, a send function wrapping `Core::local_request`, and a function that makes this
+      node's Record-Route for a channel. Core gains `focus_register` and `focus()`; main stops it on the strand
+      before `media_engine->close()`. The tests' fixture builds it the same way, with `lua://` registered so they
+      run in every suite run, and a fake room engine.
+    - The hand-off: in `Proxy::_determine_targets`, after the policy's decision (`src/proxy.cpp:780`), a decision
+      whose first target is `Kind::Focus` goes whole to `focus()->take(request, transaction, room)`, for any method,
+      and `_expand`'s skip at `src/proxy.cpp:838` goes. In-dialog: `Core::_deliver_to_tu` (`src/core.cpp:1136`)
+      asks `Focus::owns` (a Request-URI parameter) first, before it reads a call record from the datastore. A 2xx's
+      ACK has a new branch, matches no transaction (`src/core.cpp:838`) and arrives with none.
+    - The INVITE, serially per room (as `Notifier::_serially`): `lease_epoch("conference/<key>")` (none: 480 until
+      step 7), `room_get` then a conditional `room_put` with the node and epoch, `room_open` once, `member_add`
+      (refused: 488), `member_put`. The 200: one To tag made for the leg (`generate_response` draws a new one each
+      call), Contact `<sip[s]:name@realm;athena-focus>;isfocus` (sips when the Request-URI was, RFC 3261 12.1.1),
+      the focus's own Allow, the engine's SDP, and at the top of Record-Route this node's own entry with the flow
+      token of the member's channel. Take `Proxy::_route_to_this_node` (`src/proxy.cpp:2641`) out as a free function
+      for both. The member's requests then come back by that Route, and the focus's BYE leaves by it through
+      `local_request`, over the member's own flow, as `LocalUA::hang_up` does.
+    - The 2xx is sent again on the INVITE transaction at T1 doubling to T2 until the ACK; at 64*T1 without one, a
+      BYE and the member goes (RFC 3261 13.3.1.4, RFC 6026 7.1). A BYE: 200, `member_delete`, `member_remove`, and
+      the last closes the room (`room_close`, `room_delete`; the lease lapses, no release exists). No member: 481.
+      re-INVITE and UPDATE from `member_update`; a re-INVITE with none keeps the last answer. OPTIONS: 200. A lower
+      CSeq: 500 (12.2.2). Other methods: 405 with the focus's Allow. An open room renews its lease.
+    - Left out, to record as known deviations when it lands: an INVITE without an offer (RFC 3261 13.2.1), session
+      timers for a member that vanishes (RFC 4028), a `Call` record and the RFC 4235 dialog state for a member.
+  - For the maintainer, with 5c: every TU, not only the Notifier, is made inside Core on first use
+    (`Core::_ensure_transaction_users` at `src/core.cpp:873` for the registrar and proxy, `local_ua()` at 1070,
+    `notifier()` at 1116), and Core's default timer source too (`src/core.h:398`), against the IoC rule. The focus
+    is built the right way; moving the others is a change of its own, not made unasked.
 - Then 5c to 5e, steps 6 to 10, then meetings by email address. Decided today: libopus and libsrtp2 for step 8.
 - Tell AthenaPhone's session when it next runs: the subscriber configuration's `conferences` may now hold an entry
   with an empty `trunk`, the realm's own rooms, whose focus is the node (5b). And: a WebSocket or outbound binding now goes when its connection closes, so

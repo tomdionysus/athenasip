@@ -55,6 +55,7 @@
 #include "events/event_system.h"
 #include "events/event_system_drivers.h"
 #include "events/topics.h"
+#include "focus.h"
 #include "global_io_context.h"
 #include "loggers/logger_scoped.h"
 #include "loggers/logger_stdio.h"
@@ -560,6 +561,25 @@ int main(int argc, char* argv[]) {
   for (const auto& service : push_services) core->push_register(service);
   core->policy_register(policy);
 
+  // The node's own conference focus (docs/design/conferencing.md, "The node is the focus"), for the rooms realms
+  // serve. It reaches the node only through these two functions.
+  Focus::Settings focus_settings;
+  focus_settings.node_id = config->sip_node_id;
+  focus_settings.timers = transactions::Timers::from_config(*config);
+  if (!config->public_address().empty()) focus_settings.via_host = config->public_address();
+
+  std::weak_ptr<Core> focus_core = core;
+  auto focus = std::make_shared<Focus>(
+      logger, core->strand(), datastore, media_engine, core->timer_source(), []() { return std::time(nullptr); }, focus_settings,
+      [focus_core](std::shared_ptr<SIPMessage> request, transactions::TransactionBase::SendFn on_final) {
+        if (auto node = focus_core.lock()) node->local_request(std::move(request), std::move(on_final));
+      },
+      [focus_core](const Channel& facing, bool secure) -> std::shared_ptr<headers::SIPIdentityHeader> {
+        auto node = focus_core.lock();
+        return node ? node->route_to_this_node(facing, secure) : nullptr;
+      });
+  core->focus_register(focus);
+
   // The HTTP listener: admin API and static files.
   std::shared_ptr<api::Router> api_router;
   std::shared_ptr<api::ProvisioningAPI> provisioning;
@@ -772,6 +792,7 @@ int main(int argc, char* argv[]) {
         core->node_status_stop();
 
         core->call_on_strand([core]() { core->address_discovery()->stop(); });
+        core->call_on_strand([focus]() { focus->stop(); });
         media_engine->close();
         for (const auto& service : push_services) service->close();
         datastore->close();

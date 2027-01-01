@@ -33,6 +33,7 @@
 #include "expiry_set.h"
 #include "flow_tokens.h"
 #include "global_io_context.h"
+#include "headers/sip_identity_header.h"
 #include "loggers/logger.h"
 #include "loggers/logger_scoped.h"
 #include "media/media_engine.h"
@@ -64,6 +65,7 @@ class Proxy;
 class Qualifier;
 class LocalUA;
 class Notifier;
+class Focus;
 class Registrar;
 
 // The composition root. Core owns one strand, the registries (channels, transactions,
@@ -294,6 +296,18 @@ class Core : public std::enable_shared_from_this<Core> {
   // Media engine
   void media_register(std::shared_ptr<media::MediaEngine> engine);
 
+  // The node's own conference focus (docs/design/conferencing.md), made and stopped by the composition root. Without
+  // one, a request the policy routes to a room is declined.
+  void focus_register(std::shared_ptr<Focus> focus);
+  std::shared_ptr<Focus> focus() const { return _focus; }
+
+  // This node as a Record-Route or Path names it to the end a channel faces: its advertised address for that channel,
+  // `token` as the user part (RFC 5626 5.1), lr, and the transport when not udp. sips over TLS or when `secure`.
+  std::shared_ptr<headers::SIPIdentityHeader> route_to_this_node(const std::string& transport, const Channel& facing, const std::string& token,
+                                                                 bool secure) const;
+  // The same over the channel's own transport, with its own flow token.
+  std::shared_ptr<headers::SIPIdentityHeader> route_to_this_node(const Channel& facing, bool secure) const;
+
   // Routing and authorisation policy (policy.url). builtin:// until one is registered, so a Core built without
   // one, as the tests build it, behaves as a node with no script.
   void policy_register(std::shared_ptr<policy::Policy> policy);
@@ -402,6 +416,7 @@ class Core : public std::enable_shared_from_this<Core> {
   std::shared_ptr<Qualifier> _qualifier;
   std::shared_ptr<LocalUA> _local_ua;
   std::shared_ptr<Notifier> _notifier;
+  std::shared_ptr<Focus> _focus;
   std::shared_ptr<PushRefresher> _push_refresher;
   std::shared_ptr<TrunkRegistrar> _trunk_registrar;
 

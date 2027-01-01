@@ -4955,3 +4955,37 @@ failed (the list without the realm, a 404, the policy unable to read a focus tar
 `ProvisioningApiTest.TheSubscriberConfigurationNamesTheRealmsOwnRoomsFirst` was written after that run and was not
 run red. Green: the whole suite 1838 run, 1819 passed, 19 skipped (no broker); under `ATHENA_TEST_POLICY=lua` the
 same, the two conference tests that skip under `builtin://` passing.
+
+## The node as its own focus (step 5c, 2027-01-01, `feature/focus`)
+
+`Focus` (`src/focus.h`, `src/focus.cpp`) is a `TransactionUser` built in the composition root (`src/main.cpp`) from
+ports only: the strand, the `Datastore`, the `MediaEngine`, the `TimerSource`, a wall clock, the node id and
+`transactions::Timers`, a send function over `Core::local_request`, and a function that makes this node's
+Record-Route for a channel (`Core::route_to_this_node`, taken out of the proxy for both). Main stops it on the strand
+before the engine closes. A decision whose first target is a room goes whole to `Focus::take`, whatever the method;
+a room behind another target is passed over. Inside a leg, `Core::_deliver_to_tu` hands the request to the focus
+when its Request-URI carries `athena-focus` and a To tag and every Route names this node.
+
+An INVITE, serially per room: the lease `conference/<name@realm>` (another holder: 480 until step 7), the room
+written with this node and the epoch by a conditional put, `room_open` once, `member_add` (refused: 488, and an
+empty room closes), `member_put`. The 200 carries one To tag made for the leg, Contact
+`<sip[s]:name@realm;athena-focus>;isfocus`, the focus's own Allow, the engine's SDP, and the route set as
+Record-Route with this node's entry, carrying the caller's flow, at its head. It is sent again at T1 doubling to T2
+until the ACK; with none by 64*T1 the focus sends a BYE by the route set and the member goes. In the leg: BYE
+ends it (the last member closes the room and deletes its record), a re-INVITE or UPDATE is answered by
+`member_update`, OPTIONS is answered with the room's Allow, a CSeq below the last is 500, a request for no leg 481.
+The lease is renewed every third of its term; a lost one is logged, and step 7 hands the members over.
+
+`MediaEngine`'s `join`, `leave` and `roster`, which no driver implemented, became `room_open`, `member_add`,
+`member_update`, `member_remove` and `room_close` within contract 26, declining by default;
+`BuiltinMediaEngineTest.ConferenceOperationsAreDeclined` was rewritten against them.
+
+Deviations, each for a later step: an INVITE without an offer is 488 (the room makes no offer of its own yet); no
+RFC 4028 session timers for members; a CANCEL of the joining INVITE gets nothing to cancel, since the focus answers
+at once; no `Call` record or RFC 4235 state for members; the Via host of the focus's BYE is `sip.public_address` as
+read at start, not an address learnt later.
+
+Gates, corvus-jupiter, release build: red, with a do-nothing focus, `FocusTest.*` 14 failed, each for want of an
+answer. Green: `FocusTest.*:BuiltinMediaEngineTest.*:ProxyTest.*` 70 passed, 1 skipped (the lua-only conference
+test), after the OPTIONS test was made to read every Allow value; the whole suite 1852 run, 1833 passed, 19 skipped
+(no broker); under `ATHENA_TEST_POLICY=lua` the same.

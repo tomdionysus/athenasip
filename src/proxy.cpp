@@ -15,6 +15,7 @@
 #include "channel.h"
 #include "core.h"
 #include "digest.h"
+#include "focus.h"
 #include "headers/authorization_header.h"
 #include "headers/cseq_header.h"
 #include "headers/session_expires_header.h"
@@ -779,6 +780,15 @@ void Proxy::_determine_targets(const std::shared_ptr<SIPMessage>& request, const
     auto& decision = decided.value;
     if (decision.kind == policy::RouteDecision::Kind::Reply) return _send_status(context->server, request, decision.code, decision.reason);
 
+    // A room this node serves (docs/design/conferencing.md, "The node is the focus"): the node's focus answers it,
+    // whatever the method, and nothing is forwarded.
+    if (!decision.targets.empty() && decision.targets.front().kind == policy::Target::Kind::Focus) {
+      const auto& room = decision.targets.front().focus;
+      if (auto focus = core->focus()) return focus->take(request, context->server, room);
+      _logger->info("No focus on this node for the room " + (room ? room->to_string() : std::string("(none)")) + " - 480");
+      return _send_status(context->server, request, 480, "Temporarily Unavailable");
+    }
+
     context->edits = view->edits;
 
     // Read once here rather than per message with a body, and kept on the call for in-dialog requests, which ask
@@ -833,10 +843,10 @@ void Proxy::_expand(const std::shared_ptr<Context>& context, std::vector<policy:
     return _expand(context, std::move(specs), index + 1, std::move(into), std::move(then));
   }
 
-  // A room this node serves (docs/design/conferencing.md, "The node is the focus"): the focus that answers it is
-  // step 5c, so until then the target is passed over and, alone, the call gets 480.
+  // A room that heads the targets goes to the focus before this (_determine_targets). One behind another target is
+  // not forked to: a room is the far end of a leg of its own, never one branch among several.
   if (spec.kind == policy::Target::Kind::Focus) {
-    _logger->info("No focus here yet for the room " + (spec.focus ? spec.focus->to_string() : std::string("(none)")));
+    _logger->info("The room " + (spec.focus ? spec.focus->to_string() : std::string("(none)")) + " is not the first target, and is passed over");
     return _expand(context, std::move(specs), index + 1, std::move(into), std::move(then));
   }
 
@@ -2005,10 +2015,10 @@ bool Proxy::_prepare_forward(const std::shared_ptr<SIPMessage>& copy, const std:
     // add_start prepends, so the bottom value is added first.
     if (inbound && inbound->_connection) {
       header->add_start("Record-Route",
-                        _route_to_this_node(*core, Util::to_lower(inbound->_connection->transport_name()), *inbound, inbound->flow_token(), secure_request));
+                        core->route_to_this_node(Util::to_lower(inbound->_connection->transport_name()), *inbound, inbound->flow_token(), secure_request));
     }
 
-    header->add_start("Record-Route", _route_to_this_node(*core, transport, *channel, channel->flow_token(), secure_request));
+    header->add_start("Record-Route", core->route_to_this_node(transport, *channel, channel->flow_token(), secure_request));
   }
 
   // RFC 3327 5.2: a forwarded REGISTER puts this node on the Path, if the client supports it, so the far
@@ -2020,8 +2030,8 @@ bool Proxy::_prepare_forward(const std::shared_ptr<SIPMessage>& copy, const std:
 
     if (inbound && inbound->_connection && (has_option_tag(copy, "Supported", "path") || outbound)) {
       const bool first_hop = header->headers_map["Via"].size() <= 1;
-      auto path = _route_to_this_node(*core, Util::to_lower(inbound->_connection->transport_name()), *inbound, first_hop ? inbound->flow_token() : "",
-                                      Util::to_lower(header->request_uri->scheme) == "sips");
+      auto path = core->route_to_this_node(Util::to_lower(inbound->_connection->transport_name()), *inbound, first_hop ? inbound->flow_token() : "",
+                                           Util::to_lower(header->request_uri->scheme) == "sips");
       if (first_hop) path->value->uri->set_parameter("ob", "");
       header->add_start("Path", path);
     }
@@ -2636,29 +2646,6 @@ void Proxy::_send_relay_challenge(const std::shared_ptr<transactions::Transactio
       digest::add_challenges(*response->header, "Proxy-Authenticate", realm->name, digest::nonce_mint(*realm, Core::source_of(*request)), stale);
     transaction->send(response);
   });
-}
-
-std::shared_ptr<headers::SIPIdentityHeader> Proxy::_route_to_this_node(Core& core, const std::string& transport, const Channel& facing,
-                                                                       const std::string& token, bool secure) const {
-  const auto advertised = core.route_for(facing);
-  auto uri = std::make_shared<SIPUri>();
-  uri->valid = true;
-  uri->scheme = (transport == "tls" || secure) ? "sips" : "sip";
-  uri->host = advertised.host;
-  uri->port = advertised.port;
-
-  // RFC 5626 5.1: the flow token is the user part.
-  uri->user = token;
-
-  // 19.1.1: lr marks this node as a loose router.
-  uri->set_parameter("lr", "");
-  if (transport != "udp") uri->set_parameter("transport", transport);
-
-  auto identity = std::make_shared<SIPIdentity>();
-  identity->wrapped = true;
-  identity->uri = uri;
-
-  return std::make_shared<SIPIdentityHeader>(identity);
 }
 
 bool Proxy::_names_this_node(const SIPUri& uri) const {

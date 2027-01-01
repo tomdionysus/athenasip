@@ -253,7 +253,7 @@ error, which `pcall` catches like any other.
 | `{ring_timeout = seconds}` | On any target: how long an INVITE may ring there before the node moves on, with a CANCEL if it rang. Unset is timer C, three minutes. |
 | `athenasip.route.uri(uri, {next_hop = uri, trunk = name, dtmf = d})` | One URI, located by RFC 3263; with `trunk`, the node answers that trunk's challenges. `dtmf` says how that leg sends key presses when the script knows ([Behaviour](behaviour.md#dtmf)). |
 | `athenasip.route.trunk(trunk, {user = number, dtmf = d})` | Out by a trunk: its URI with the number as the user part. `athenasip.trunks` passes the trunk's `dtmf` attribute. |
-| `athenasip.route.focus(uri)` | A room this node serves itself, named by its conference URI as dialled ([Conferencing](design/conferencing.md), "The node is the focus"). Until the node's focus is built, such a target is passed over, so alone it is a 480. |
+| `athenasip.route.focus(uri)` | A room this node serves itself, named by its conference URI as dialled ([Conferencing](design/conferencing.md), "The node is the focus"). As the first target, the request goes to the node's focus, which answers it; behind another target it is passed over. |
 | `athenasip.route.forward(targets, {media = m, rewrite_contact = r, caller_dtmf = d})` | `media` as `config.behaviour` and `behaviour_effective` give it. `caller_dtmf` is how the caller's leg sends key presses when the policy knows better than its subscriber or realm: the trunk's attribute, for a call in by a trunk ([Behaviour](behaviour.md#dtmf)). |
 | `athenasip.route.reply(code, reason)` | Also `athenasip.route.reject` |
 | `athenasip.register.accept{realm =, max_expires =, min_expires =, qualify =}` | |

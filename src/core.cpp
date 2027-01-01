@@ -22,6 +22,7 @@
 #include "channel.h"
 #include "events/topics.h"
 #include "expiry_set.h"
+#include "focus.h"
 #include "headers/sip_identity_header.h"
 #include "local_ua.h"
 #include "notifier.h"
@@ -953,6 +954,33 @@ Core::Advertised Core::route_for(const Channel& channel) const {
   return out;
 }
 
+std::shared_ptr<headers::SIPIdentityHeader> Core::route_to_this_node(const std::string& transport, const Channel& facing, const std::string& token,
+                                                                     bool secure) const {
+  const auto advertised = route_for(facing);
+  auto uri = std::make_shared<SIPUri>();
+  uri->valid = true;
+  uri->scheme = (transport == "tls" || secure) ? "sips" : "sip";
+  uri->host = advertised.host;
+  uri->port = advertised.port;
+
+  // RFC 5626 5.1: the flow token is the user part.
+  uri->user = token;
+
+  // 19.1.1: lr marks this node as a loose router.
+  uri->set_parameter("lr", "");
+  if (transport != "udp") uri->set_parameter("transport", transport);
+
+  auto identity = std::make_shared<SIPIdentity>();
+  identity->wrapped = true;
+  identity->uri = uri;
+
+  return std::make_shared<headers::SIPIdentityHeader>(identity);
+}
+
+std::shared_ptr<headers::SIPIdentityHeader> Core::route_to_this_node(const Channel& facing, bool secure) const {
+  return route_to_this_node(Util::to_lower(facing._connection->transport_name()), facing, facing.flow_token(), secure);
+}
+
 namespace {
 
 // What a policy decides with: the datastore through the strand, and the node's own addresses and configuration.
@@ -1135,6 +1163,21 @@ bool Core::names_this_node(const SIPUri& uri) const { return _proxy && _proxy->n
 
 void Core::_deliver_to_tu(const std::shared_ptr<SIPMessage>& request, const std::shared_ptr<transactions::TransactionBase>& transaction) {
   _ensure_transaction_users();
+
+  // Inside a leg of a room this node's focus answers: addressed to its Contact, with no Route left but this node's.
+  if (_focus && Focus::owns(*request)) {
+    bool here = true;
+    if (request->header->contains("Route")) {
+      for (const auto& route : request->header->headers_map["Route"]) {
+        auto named = route->as<SIPIdentityHeader>();
+        if (!named || !named->value || !named->value->uri || !names_this_node(*named->value->uri)) {
+          here = false;
+          break;
+        }
+      }
+    }
+    if (here) return _focus->on_request(request, transaction);
+  }
 
   // A request in a dialog this node does not hold may be in one another node began, or one this node began before
   // it restarted: the call record says (all state lives in the datastore). Read once, before anything sees the
@@ -1489,6 +1532,8 @@ void Core::media_register(std::shared_ptr<media::MediaEngine> engine) {
   // The media half of the call sweep needs an engine.
   _call_sweep_schedule();
 }
+
+void Core::focus_register(std::shared_ptr<Focus> focus) { _focus = std::move(focus); }
 
 // The status is published on an interval and retained, so a late monitor still learns it;
 // the bus's last-will message covers a node that dies.

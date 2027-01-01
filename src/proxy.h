@@ -353,11 +353,6 @@ class Proxy : public TransactionUser {
   void _send_relay_challenge(const std::shared_ptr<transactions::TransactionBase>& transaction, const std::shared_ptr<SIPMessage>& request,
                              bool stale = false);
 
-  // This node as the side facing `facing` sees it, with a flow token in the user part (RFC 5626 5.1): for
-  // Record-Route and Path.
-  std::shared_ptr<headers::SIPIdentityHeader> _route_to_this_node(Core& core, const std::string& transport, const Channel& facing, const std::string& token,
-                                                                  bool secure) const;
-
   bool _names_this_node(const SIPUri& uri) const;
   std::shared_ptr<Channel> _flow_to(const SIPUri& uri) const;
 

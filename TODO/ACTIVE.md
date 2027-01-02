@@ -11,7 +11,7 @@ tokens write the handoff here and ask the maintainer for a `/clear`.
 
 - State: `develop` pushed at `5fe40dc`: the focuses view, the conference quick start and the numeric-room fix
   (2026-12-30 and 31, in `TODO/COMPLETED.md`) on top of `1b2ed16`, whose hosted CI passed every job, both `image`
-  jobs included (run 52779774619). Hosted CI for `5fe40dc` is to be read when it ends. Contract is `API_VERSION` 25 on develop, 26 on `feature/focus`.
+  jobs included (run 52779774619). Hosted CI for `5fe40dc` passed (read 2027-01-02). Contract is `API_VERSION` 25 on develop, 26 on `feature/focus`.
   History from `a305ce8` on was rewritten on 2026-12-30 (in `TODO/COMPLETED.md`): older ids on those branches are gone.
 - In progress, on `feature/focus` (pushed; it carries the meetings design too): Milestone 7 is the node as its own
   focus (`docs/design/conferencing.md`, "The node is the focus", step 5's parts a to e). 5a, the records, is done
